@@ -28,6 +28,8 @@ Läsionen werden als Liste pro Gefäß gespeichert. Stenosegrade, pathologische 
 
 Eine Abstromzahl wird nur ausgegeben, wenn für A. tibialis anterior, A. tibialis posterior und A. fibularis derselben Seite jeweils explizit ein durchgängiger oder fehlender distaler Abstrom dokumentiert wurde. Eine Normalmarkierung oder ein Verschluss allein wird nicht zu einer Abstromzahl umgedeutet. Bei dokumentiertem distalem Abstrom trotz proximalem Verschluss zählt die explizite distale Durchgängigkeit. Widersprüchliche Abstromangaben desselben Gefäßes sperren die Übernahme bis zum Abgleich; aus reduzierten oder nicht beurteilbaren Abstromangaben wird keine Gefäßzahl abgeleitet.
 
+Die Beurteilung ist eine Zusammenfassung, keine Kopie des Befundtexts. Pro Läsion nennt sie Stenosegrad (mit Ausdehnung) und benannte Pathologien in einem Satz mit Lage, dazu nur das entscheidende Maß: die geschätzte Lumeneinengung bei Stenosen und den maximalen Durchmesser bei Aneurysma/Ektasie. Länge, Kollateralen, Rekonstitution, Abstrom und Freitext stehen nur im Befund; eine sonstige Pathologie behält ihren Freitext. „Keine Stenose“ entfällt neben einer Pathologie. Läsionen ohne Grad und ohne benannte Pathologie (z. B. nur Freitext) behalten ihre vollständige Beschreibung ohne Länge, damit kein Inhalt verloren geht. Gleichlautende Sätze erscheinen einmal. Nicht beurteilbare Gefäße werden ohne Begründung genannt; die Begründung steht im Befund.
+
 Die Beurteilung priorisiert Dissektion, vollständigen/subtotalen Verschluss, Thrombose, Aneurysma und höhergradige Stenosen. Diese feste Reihenfolge ist eine Sortierregel; sie nimmt keine undokumentierte Akuität an.
 
 ## Manuelle Texte und Übernahme
@@ -40,6 +42,6 @@ Die vorhandene optionale Entwurfsspeicherung speichert Regionen, Gefäßbefunde,
 
 ## Tests
 
-`tests/engine/mra-engine.cjs` prüft Anatomie, Regionsgrenzen, Deduplication, Seiten, Normalbefunde, optionale Abschnitte, Mehrfachläsionen, Verschlüsse, Einschränkungen, nicht untersuchte Abschnitte, Grammatik, Maße, Priorisierung, Abstromregeln, Plausibilitätsgrenzen, Validierung und Zustandssicherung.
+`tests/engine/mra-engine.cjs` prüft Anatomie, Regionsgrenzen, Deduplication, Seiten, Normalbefunde, optionale Abschnitte, Mehrfachläsionen, Verschlüsse, Einschränkungen, nicht untersuchte Abschnitte, Grammatik, Maße, Priorisierung, Abstromregeln, die zusammenfassende Beurteilung, Plausibilitätsgrenzen, Validierung und Zustandssicherung.
 
 `tests/ui/mra-ui.cjs` prüft Regionsauswahl, Detailerfassung, Entwurf/Wiederherstellung, manuelle Texte, Übernahme, Fixierungen, Rückgängig, Reset, Sperre bei widersprüchlichem Abstrom, Dark Mode und mobile Darstellung.

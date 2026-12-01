@@ -240,11 +240,7 @@
   const withoutEndPunctuation = text => text.trim().replace(/[.!?]+$/, '');
 
   function stenosisSentence(v, l, targetText) {
-    const extent = l.extent === 'short' ? 'Kurzstreckige' : l.extent === 'long' ? 'Langstreckige' : '';
-    let term = gradeLabels[l.stenosis];
-    if (extent && ['mild', 'moderate', 'severe'].includes(l.stenosis)) term = extent + ', ' + lowerFirst(term);
-    else if (extent && ['occlusion', 'subtotal'].includes(l.stenosis)) term = extent.slice(0, -1) + 'er ' + lowerFirst(term);
-    let text = term + ' ' + targetText;
+    let text = stenosisTerm(l) + ' ' + targetText;
     if (l.percent && l.stenosis !== 'occlusion') text += ' (geschätzte Lumeneinengung ' + dec(l.percent) + ' %)';
     if (l.length) text += ' über eine Länge von ' + dec(l.length) + ' mm';
     if (l.multifocal) text += ' mit multifokalem Befall';
@@ -288,6 +284,35 @@
       sentences.push('Zusatzbefund ' + locative(v, l) + ': ' + withoutEndPunctuation(l.note) + '.');
     }
     return sentences.join(' ') || 'Nicht näher charakterisierte Gefäßveränderung ' + locative(v, l) + '.';
+  }
+
+  function stenosisTerm(l) {
+    const term = gradeLabels[l.stenosis];
+    if (l.extent === 'short' && ['occlusion', 'subtotal'].includes(l.stenosis)) return 'Kurzstreckiger ' + lowerFirst(term);
+    if (l.extent === 'long' && ['occlusion', 'subtotal'].includes(l.stenosis)) return 'Langstreckiger ' + lowerFirst(term);
+    if (l.extent && ['mild', 'moderate', 'severe'].includes(l.stenosis)) {
+      return (l.extent === 'short' ? 'Kurzstreckige' : 'Langstreckige') + ', ' + lowerFirst(term);
+    }
+    return term;
+  }
+
+  // Short impression form: grade and named pathologies with location and the decisive measure.
+  // Length, collaterals, reconstitution, runoff and notes stay in the findings text.
+  // Lesions without a positive grade or named pathology keep their full description, so that
+  // a free-text or "no stenosis" lesion never loses its only content.
+  function impressionText(v, l) {
+    const named = l.pathologies.filter(p => p !== 'other');
+    const graded = !['unspecified', 'none'].includes(l.stenosis);
+    if (!graded && !named.length) return lesionText(v, { ...l, length: '' });
+    const terms = [];
+    if (graded) terms.push(stenosisTerm(l));
+    for (const p of named) terms.push(config.pathologies.find(x => x[0] === p)[1]);
+    const details = [];
+    if (l.percent && graded && l.stenosis !== 'occlusion') details.push('geschätzte Lumeneinengung ' + dec(l.percent) + ' %');
+    if (l.diameter && named.some(p => ['aneurysm', 'ectasia'].includes(p))) details.push('maximaler Durchmesser ' + dec(l.diameter) + ' mm');
+    const sentences = [join(terms) + ' ' + target(v, l) + (details.length ? ' (' + details.join(', ') + ')' : '') + '.'];
+    if (l.pathologies.includes('other')) sentences.push(pathologySentence(v, l, 'other', target(v, l)));
+    return sentences.join(' ');
   }
 
   // Fixed sort order for the impression; it does not imply undocumented acuity.
@@ -449,31 +474,32 @@
           continue;
         }
         if (f.status === 'unassessable') {
-          limited.push(A.label(v) + (f.note.trim() ? ' (' + f.note.trim() + ')' : ''));
+          limited.push(v);
           continue;
         }
         for (const l of f.lesions.length ? f.lesions : [newLesion()]) {
           abnormal.push(lesionText(v, l));
-          summary.push({ text: lesionText(v, { ...l, length: '' }), priority: severity(l) });
+          summary.push({ text: impressionText(v, l), priority: severity(l) });
         }
       }
       const parts = [...abnormal];
       if (region.id === 'calf') parts.push(...runoff.texts);
       if (normal.length) parts.push('Regelrechte Darstellung ' + join(normalNames(normal)) + '.');
       if (limited.length) {
-        const text = 'Nicht beurteilbar: ' + join(limited) + '.';
-        parts.push(text);
-        summary.push({ text, priority: 15 });
+        const reason = v => finding(s, v.id).note.trim();
+        parts.push('Nicht beurteilbar: ' + join(limited.map(v => A.label(v) + (reason(v) ? ' (' + reason(v) + ')' : ''))) + '.');
+        // The reason stays in the findings text.
+        summary.push({ text: 'Nicht beurteilbar: ' + join(limited.map(A.label)) + '.', priority: 15 });
       }
       if (parts.length) paragraphs.push(region.label + ': ' + parts.join(' '));
     }
     const pending = selected.filter(v => finding(s, v.id).status === 'pending').length;
     if (!summary.length && assessed) summary.push({ text: 'Kein pathologischer Gefäßbefund in den beurteilten Abschnitten.', priority: 0 });
     const relevant = summary.some(y => y.priority > 5);
-    const beurteilung = summary
+    const beurteilung = [...new Set(summary
       .filter(x => x.priority > 5 || !relevant)
       .sort((a, b) => b.priority - a.priority)
-      .map(x => x.text)
+      .map(x => x.text))]
       .join(' ');
     return { befund: paragraphs.join('\n\n'), beurteilung, issues, assessed, pending, total: selected.length };
   }
@@ -491,6 +517,6 @@
 
   return {
     config, limits, emptyState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
-    resetVessel, generate, validate, syncPreview, lesionText, severity
+    resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });
