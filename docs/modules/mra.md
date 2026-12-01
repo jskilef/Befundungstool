@@ -23,7 +23,8 @@ Läsionen werden als Liste pro Gefäß gespeichert. Stenosegrade, pathologische 
 - unvollständige Läsionen und sonstige Pathologie ohne Freitext;
 - Maße außerhalb der Plausibilitätsgrenzen (`MRAEngine.limits`): Länge > 0 bis 1000 mm, Durchmesser > 0 bis 200 mm, Stenose > 0 bis 100 %;
 - Grad-/Prozentkonflikte: keine Stenose mit Prozentangabe, geringgradig ≥ 50 %, mittelgradig außerhalb 50–69 %, hochgradig außerhalb 70–99 %, subtotaler Verschluss außerhalb 90–99 %, vollständiger Verschluss ≠ 100 %;
-- Ausdehnung und Länge im Widerspruch: „kurzstreckig“ über 100 mm, „langstreckig“ unter 5 mm.
+- Ausdehnung und Länge im Widerspruch: „kurzstreckig“ über 100 mm, „langstreckig“ unter 5 mm;
+- ein als unauffällig markiertes Gefäß mit reduziertem oder fehlendem distalem Abstrom. Bis zur Korrektur wird für dieses Gefäß keine „Regelrechte Darstellung“ ausgegeben (klinische Invariante 4).
 
 Eine Abstromzahl wird nur ausgegeben, wenn für A. tibialis anterior, A. tibialis posterior und A. fibularis derselben Seite jeweils explizit ein durchgängiger oder fehlender distaler Abstrom dokumentiert wurde. Eine Normalmarkierung oder ein Verschluss allein wird nicht zu einer Abstromzahl umgedeutet. Bei dokumentiertem distalem Abstrom trotz proximalem Verschluss zählt die explizite distale Durchgängigkeit. Widersprüchliche Abstromangaben desselben Gefäßes sperren die Übernahme bis zum Abgleich; aus reduzierten oder nicht beurteilbaren Abstromangaben wird keine Gefäßzahl abgeleitet.
 
@@ -41,4 +42,4 @@ Die vorhandene optionale Entwurfsspeicherung speichert Regionen, Gefäßbefunde,
 
 `tests/engine/mra-engine.cjs` prüft Anatomie, Regionsgrenzen, Deduplication, Seiten, Normalbefunde, optionale Abschnitte, Mehrfachläsionen, Verschlüsse, Einschränkungen, nicht untersuchte Abschnitte, Grammatik, Maße, Priorisierung, Abstromregeln, Plausibilitätsgrenzen, Validierung und Zustandssicherung.
 
-`tests/ui/mra-ui.cjs` prüft Regionsauswahl, Detailerfassung, Entwurf/Wiederherstellung, manuelle Texte, Übernahme, Fixierungen, Rückgängig, Reset, Dark Mode und mobile Darstellung.
+`tests/ui/mra-ui.cjs` prüft Regionsauswahl, Detailerfassung, Entwurf/Wiederherstellung, manuelle Texte, Übernahme, Fixierungen, Rückgängig, Reset, Sperre bei widersprüchlichem Abstrom, Dark Mode und mobile Darstellung.

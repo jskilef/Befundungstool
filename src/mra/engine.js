@@ -309,6 +309,11 @@
     return values.length === 1 ? values[0] : '';
   }
 
+  // A normal vessel cannot have reduced or absent distal runoff (clinical invariant 4).
+  function contradictsNormal(f) {
+    return f.status === 'normal' && ['reduced', 'absent'].includes(f.runoff);
+  }
+
   const lesionDetailKeys = ['length', 'diameter', 'percent', 'extent', 'multifocal', 'collaterals', 'reconstitution', 'runoff', 'note'];
 
   function lesionIssues(v, l) {
@@ -357,6 +362,9 @@
       const f = finding(raw, v.id);
       if (['normal', 'abnormal'].includes(f.status) && runoffObservations(f).length > 1) {
         issues.push(A.label(v) + ': Abstromangaben widersprechen sich; bitte die dokumentierten Abschnitte abgleichen.');
+      }
+      if (contradictsNormal(f)) {
+        issues.push(A.label(v) + ': Als unauffällig markiert, aber distaler Abstrom „' + runoffLabel(f.runoff) + '“ dokumentiert; bitte Status oder Abstrom anpassen.');
       }
       if (f.diameter && !number(f.diameter)) issues.push(A.label(v) + ': Durchmesser muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
       if (f.status !== 'abnormal') continue;
@@ -436,7 +444,8 @@
           if (f.runoff !== 'patent') summary.push({ text, priority: f.runoff === 'absent' ? 82 : f.runoff === 'reduced' ? 60 : 15 });
         }
         if (f.status === 'normal') {
-          if (!runoff.covered.has(v.id)) normal.push(v);
+          // The contradiction is reported by validate(); the normal statement is suppressed meanwhile.
+          if (!runoff.covered.has(v.id) && !contradictsNormal(f)) normal.push(v);
           continue;
         }
         if (f.status === 'unassessable') {
