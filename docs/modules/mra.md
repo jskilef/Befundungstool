@@ -7,10 +7,10 @@
 - `ui.js`: Regionsauswahl, Gefäßmatrix, Status, Läsionsdetails und bearbeitbare Vorschau. Der Adapter erhält vom Editor Funktionen für Zustandszugriff, Aktualisierung, Kopieren und Textübernahme.
 - `styles.css`: kompakte Oberfläche mit Rechts-links-Matrix und responsiven Detailfeldern.
 - `theme.css`: gemeinsame Variablen für Hell/Dunkel/System, einschließlich des bestehenden Editors.
-- `../src/editor.html`: vorhandener Editor mit schmaler MRA-Integration. `reportState`, lokale Entwürfe und Rückgängig enthalten auch `mraState`.
-- `../scripts/build.cjs`: bettet die Module in `index.html` ein. Die veröffentlichte Datei bleibt vollständig eigenständig und ohne Laufzeitabhängigkeiten.
+- `src/core/editor.js`: Editor mit schmaler MRA-Integration. `reportState`, lokale Entwürfe und Rückgängig enthalten auch `mraState`.
+- `scripts/build.cjs`: bettet die Module in `dist/befundungstool.html` ein. Die veröffentlichte Datei bleibt vollständig eigenständig und ohne Laufzeitabhängigkeiten.
 
-Änderungen am Editor in `src/editor.html` vornehmen; `index.html` anschließend mit `npm run build` erzeugen. Nicht ausschließlich die generierte Datei bearbeiten.
+Änderungen in `src/` vornehmen und mit `npm run build` erzeugen; die generierte Datei nie direkt bearbeiten.
 
 ## Dokumentationsregeln
 
@@ -18,7 +18,12 @@ Die Auswahl einer Region bietet ihre Gefäße an und setzt keine Normalbefunde. 
 
 Optionale Abschnitte (z. B. Aortenwurzel und akzessorische Nierenarterien) müssen zunächst einzeln beurteilt werden und werden bei einer pauschalen Normalmarkierung nicht automatisch eingeschlossen.
 
-Läsionen werden als Liste pro Gefäß gespeichert. Stenosegrade, pathologische Morphologie, Lokalisation, Maße, Ausdehnung, Kollateralen, Rekonstitution und Abstrom sind voneinander unabhängige, ausdrücklich dokumentierte Angaben. Eine nicht gewählte Zusatzangabe wird nicht ergänzt. Grad-/Prozentkonflikte, unvollständige Läsionen und ungültige Maße sperren die Übernahme, bis die Eingabe korrigiert wurde.
+Läsionen werden als Liste pro Gefäß gespeichert. Stenosegrade, pathologische Morphologie, Lokalisation, Maße, Ausdehnung, Kollateralen, Rekonstitution und Abstrom sind voneinander unabhängige, ausdrücklich dokumentierte Angaben. Eine nicht gewählte Zusatzangabe wird nicht ergänzt. Folgende Eingaben sperren die Übernahme, bis sie korrigiert sind (gespeicherte Werte bleiben erhalten und werden nicht verworfen):
+
+- unvollständige Läsionen und sonstige Pathologie ohne Freitext;
+- Maße außerhalb der Plausibilitätsgrenzen (`MRAEngine.limits`): Länge > 0 bis 1000 mm, Durchmesser > 0 bis 200 mm, Stenose > 0 bis 100 %;
+- Grad-/Prozentkonflikte: keine Stenose mit Prozentangabe, geringgradig ≥ 50 %, mittelgradig außerhalb 50–69 %, hochgradig außerhalb 70–99 %, subtotaler Verschluss außerhalb 90–99 %, vollständiger Verschluss ≠ 100 %;
+- Ausdehnung und Länge im Widerspruch: „kurzstreckig“ über 100 mm, „langstreckig“ unter 5 mm.
 
 Eine Abstromzahl wird nur ausgegeben, wenn für A. tibialis anterior, A. tibialis posterior und A. fibularis derselben Seite jeweils explizit ein durchgängiger oder fehlender distaler Abstrom dokumentiert wurde. Eine Normalmarkierung oder ein Verschluss allein wird nicht zu einer Abstromzahl umgedeutet. Bei dokumentiertem distalem Abstrom trotz proximalem Verschluss zählt die explizite distale Durchgängigkeit. Widersprüchliche Abstromangaben desselben Gefäßes sperren die Übernahme bis zum Abgleich; aus reduzierten oder nicht beurteilbaren Abstromangaben wird keine Gefäßzahl abgeleitet.
 
@@ -34,6 +39,6 @@ Die vorhandene optionale Entwurfsspeicherung speichert Regionen, Gefäßbefunde,
 
 ## Tests
 
-`tests/mra-engine.cjs` prüft Anatomie, Regionsgrenzen, Deduplication, Seiten, Normalbefunde, optionale Abschnitte, Mehrfachläsionen, Verschlüsse, Einschränkungen, nicht untersuchte Abschnitte, Grammatik, Maße, Priorisierung, Abstromregeln, Validierung und Zustandssicherung.
+`tests/engine/mra-engine.cjs` prüft Anatomie, Regionsgrenzen, Deduplication, Seiten, Normalbefunde, optionale Abschnitte, Mehrfachläsionen, Verschlüsse, Einschränkungen, nicht untersuchte Abschnitte, Grammatik, Maße, Priorisierung, Abstromregeln, Plausibilitätsgrenzen, Validierung und Zustandssicherung.
 
-`tests/mra-ui.cjs` prüft Regionsauswahl, Detailerfassung, Entwurf/Wiederherstellung, manuelle Texte, Übernahme, Fixierungen, Rückgängig, Reset, Dark Mode und mobile Darstellung. Die bisherigen vier Browser-Suiten bleiben Bestandteil von `npm test`.
+`tests/ui/mra-ui.cjs` prüft Regionsauswahl, Detailerfassung, Entwurf/Wiederherstellung, manuelle Texte, Übernahme, Fixierungen, Rückgängig, Reset, Dark Mode und mobile Darstellung.

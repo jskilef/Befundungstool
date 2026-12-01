@@ -58,6 +58,16 @@
     ]
   };
 
+  // Plausibility bounds (mm / %). Values outside block the transfer; nothing is discarded.
+  const limits = {
+    length: 1000, // longest plausible lesion, e.g. a dissection from the arch to the groin
+    diameter: 200, // above the largest reported aortic aneurysms
+    percent: 100,
+    shortMaxLength: 100, // "kurzstreckig" over more than 10 cm contradicts itself
+    longMinLength: 5, // "langstreckig" under 5 mm contradicts itself, even intracranially
+    subtotalMinPercent: 90
+  };
+
   const clone = x => JSON.parse(JSON.stringify(x));
 
   function emptyState() {
@@ -102,7 +112,7 @@
   // Stored measurements may be numbers (older drafts) or strings (form input).
   const measure = v => str(typeof v === 'number' ? String(v) : v, 30);
 
-  function number(v, max = 100000) {
+  function number(v, max = limits.diameter) {
     if (v === '' || v == null) return '';
     const n = Number(String(v).replace(',', '.'));
     return Number.isFinite(n) && n > 0 && n <= max ? String(n) : '';
@@ -310,15 +320,29 @@
     if (l.pathologies?.includes('other') && !l.note?.trim()) {
       issues.push(name + ': Bitte die sonstige Pathologie im Freitext beschreiben.');
     }
-    for (const [key, title, max] of [['length', 'Länge', 100000], ['diameter', 'Durchmesser', 100000], ['percent', 'Stenose in %', 100]]) {
-      if (l[key] !== '' && l[key] != null && !number(l[key], max)) {
-        issues.push(name + ': ' + title + ' muss größer als 0 und höchstens ' + max + ' sein.');
+    for (const [key, title, unit] of [['length', 'Länge', ' mm'], ['diameter', 'Durchmesser', ' mm'], ['percent', 'Stenose in %', '']]) {
+      if (l[key] !== '' && l[key] != null && !number(l[key], limits[key])) {
+        issues.push(name + ': ' + title + ' muss größer als 0 und höchstens ' + limits[key] + unit + ' sein.');
       }
     }
-    if (l.percent && number(l.percent, 100)) {
-      const n = Number(number(l.percent, 100));
-      const conflict = { none: true, mild: n >= 50, moderate: n < 50 || n >= 70, severe: n < 70 || n >= 100, occlusion: n !== 100 }[l.stenosis];
+    if (l.percent && number(l.percent, limits.percent)) {
+      const n = Number(number(l.percent, limits.percent));
+      const conflict = {
+        none: true,
+        mild: n >= 50,
+        moderate: n < 50 || n >= 70,
+        severe: n < 70 || n >= 100,
+        subtotal: n < limits.subtotalMinPercent || n >= 100,
+        occlusion: n !== 100
+      }[l.stenosis];
       if (conflict) issues.push(name + ': Prozentangabe und Stenosegrad widersprechen sich.');
+    }
+    const length = number(l.length, limits.length);
+    if (length && l.extent === 'short' && Number(length) > limits.shortMaxLength) {
+      issues.push(name + ': „kurzstreckig“ und eine Länge über ' + limits.shortMaxLength + ' mm widersprechen sich.');
+    }
+    if (length && l.extent === 'long' && Number(length) < limits.longMinLength) {
+      issues.push(name + ': „langstreckig“ und eine Länge unter ' + limits.longMinLength + ' mm widersprechen sich.');
     }
     if (l.pathologies?.includes('aneurysm') && l.pathologies?.includes('ectasia')) {
       issues.push(name + ': Aneurysma und Ektasie für dieselbe Läsion bitte differenzieren.');
@@ -334,7 +358,7 @@
       if (['normal', 'abnormal'].includes(f.status) && runoffObservations(f).length > 1) {
         issues.push(A.label(v) + ': Abstromangaben widersprechen sich; bitte die dokumentierten Abschnitte abgleichen.');
       }
-      if (f.diameter && !number(f.diameter)) issues.push(A.label(v) + ': Durchmesser muss größer als 0 und höchstens 100000 mm sein.');
+      if (f.diameter && !number(f.diameter)) issues.push(A.label(v) + ': Durchmesser muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
       if (f.status !== 'abnormal') continue;
       if (!f.lesions?.length) issues.push(A.label(v) + ': Pathologie noch nicht spezifiziert.');
       for (const l of f.lesions || []) issues.push(...lesionIssues(v, l));
@@ -346,7 +370,7 @@
     for (const f of Object.values(s.findings)) {
       f.diameter = number(f.diameter);
       for (const l of f.lesions) {
-        for (const key of ['length', 'diameter', 'percent']) l[key] = number(l[key], key === 'percent' ? 100 : 100000);
+        for (const key of ['length', 'diameter', 'percent']) l[key] = number(l[key], limits[key]);
       }
     }
   }
@@ -457,7 +481,7 @@
   }
 
   return {
-    config, emptyState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, emptyState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, severity
   };
 });
