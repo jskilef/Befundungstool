@@ -92,6 +92,22 @@
       ['graft', 'Bypassverlauf'],
       ['distal', 'Distale Anastomose']
     ],
+    // Aortic endografts; the anchor region decides visibility and paragraph.
+    endografts: [
+      ['evar', 'EVAR (infrarenal)', 'abdomen', 'aorta-abdominal-mid'],
+      ['fevar', 'FEVAR/BEVAR (fenestriert/gebrancht)', 'abdomen', 'aorta-abdominal-mid'],
+      ['tevar', 'TEVAR (thorakal)', 'thorax', 'aorta-descending-mid']
+    ],
+    endoleaks: [
+      ['none', 'Kein Endoleak'],
+      ['1a', 'Typ Ia (proximale Verankerung)'],
+      ['1b', 'Typ Ib (distale Verankerung)'],
+      ['2', 'Typ II (Seitenäste)'],
+      ['3', 'Typ III (Modulverbindung/Materialdefekt)'],
+      ['4', 'Typ IV (Porosität)'],
+      ['unclear', 'Unklarer Typ'],
+      ['unassessable', 'Nicht beurteilbar']
+    ],
     // CT angiography only: plaque composition is visible, and calcium blooming can limit grading.
     plaques: [
       ['', 'Nicht angegeben'],
@@ -128,7 +144,8 @@
     longMinLength: 5, // "langstreckig" under 5 mm contradicts itself, even intracranially
     subtotalMinPercent: 90,
     devices: 10, // stents per segment
-    bypasses: 10
+    bypasses: 10,
+    endografts: 5
   };
 
   const clone = x => JSON.parse(JSON.stringify(x));
@@ -142,6 +159,7 @@
       regions: [],
       findings: {},
       bypasses: [],
+      endografts: [],
       preview: { befund: '', beurteilung: '', lastBefund: '', lastBeurteilung: '', pending: false },
       lastTransfer: null
     };
@@ -172,6 +190,10 @@
 
   function newBypass() {
     return { from: '', to: '', material: '', patency: '', grade: '', site: '', note: '' };
+  }
+
+  function newEndograft() {
+    return { type: 'evar', endoleaks: [], sac: '', note: '' };
   }
 
   function emptyFinding() {
@@ -240,6 +262,16 @@
     };
   }
 
+  function sanitizeEndograft(e) {
+    e = e && typeof e === 'object' ? e : {};
+    return {
+      type: enumValue(e.type, config.endografts, 'evar'),
+      endoleaks: config.endoleaks.filter(x => Array.isArray(e.endoleaks) && e.endoleaks.includes(x[0])).map(x => x[0]),
+      sac: measure(e.sac),
+      note: str(e.note)
+    };
+  }
+
   function sanitize(raw) {
     const s = emptyState();
     if (!raw || typeof raw !== 'object') return s;
@@ -262,6 +294,7 @@
         devices: (Array.isArray(f.devices) ? f.devices : []).slice(0, limits.devices).map(sanitizeDevice)
       };
     }
+    s.endografts = (Array.isArray(raw.endografts) ? raw.endografts : []).slice(0, limits.endografts).map(sanitizeEndograft);
     s.bypasses = (Array.isArray(raw.bypasses) ? raw.bypasses : []).slice(0, limits.bypasses).map(sanitizeBypass);
     const p = raw.preview || {};
     for (const key of ['befund', 'beurteilung', 'lastBefund', 'lastBeurteilung']) s.preview[key] = str(p[key], 100000);
@@ -551,6 +584,41 @@
     return !!b.from && !!b.to && selected.some(v => v.id === b.from) && selected.some(v => v.id === b.to);
   }
 
+  const endograftInfo = type => {
+    const [, label, region, vessel] = config.endografts.find(x => x[0] === type);
+    return { name: label.split(' ')[0], region, vessel };
+  };
+  const endoleakTypes = { '1a': 'Typ Ia', '1b': 'Typ Ib', 2: 'Typ II', 3: 'Typ III', 4: 'Typ IV' };
+  const exclusiveEndoleaks = ['none', 'unassessable'];
+
+  function endograftSentence(e) {
+    let text = 'Z. n. ' + endograftInfo(e.type).name;
+    if (e.endoleaks.includes('none')) text += ' ohne nachweisbares Endoleak';
+    else if (e.endoleaks.includes('unassessable')) text += ', Endoleak nicht beurteilbar';
+    else if (e.endoleaks.length) {
+      const kinds = e.endoleaks.filter(x => endoleakTypes[x]).map(x => endoleakTypes[x]);
+      if (e.endoleaks.includes('unclear')) kinds.push('unklaren Typs');
+      text += ' mit Endoleak ' + join(kinds);
+    }
+    if (e.sac) text += ' (maximaler Durchmesser des Aneurysmasacks ' + dec(e.sac) + ' mm)';
+    return text;
+  }
+
+  function endograftText(e) {
+    const note = withoutEndPunctuation(e.note);
+    return endograftSentence(e) + (note ? '; ' + note : '') + '.';
+  }
+
+  // Type I and III need treatment, so they sort with occlusions; the order implies no acuity.
+  function endograftSeverity(e) {
+    const ranks = { '1a': 92, '1b': 92, 3: 92, unclear: 60, 2: 50, 4: 30, unassessable: 15, none: 7 };
+    return Math.max(7, ...e.endoleaks.map(x => ranks[x]));
+  }
+
+  function endograftVisible(e, regions) {
+    return regions.includes(endograftInfo(e.type).region);
+  }
+
   // An untouched lesion next to a documented stent is the placeholder from setStatus, not a finding.
   function isEmptyLesion(l) {
     return l.stenosis === 'unspecified' && !l.pathologies.length && !lesionDetailKeys.some(k => l[k]);
@@ -656,6 +724,18 @@
         if (!d.patency) issues.push(A.label(v) + ': ' + (d.kind === 'stentgraft' ? 'Stentgraft' : 'Stent') + ' – bitte die Durchgängigkeit angeben.');
       }
     }
+    raw.endografts.forEach((e, i) => {
+      if (!endograftVisible(e, raw.regions)) return; // not in the text while its region is deselected
+      const info = endograftInfo(e.type), name = 'Aortenprothese ' + (i + 1) + ' (' + info.name + ')';
+      if (!e.endoleaks.length) issues.push(name + ': bitte den Endoleak-Befund angeben.');
+      if (e.endoleaks.length > 1 && e.endoleaks.some(x => exclusiveEndoleaks.includes(x))) {
+        issues.push(name + ': „kein Endoleak“ bzw. „nicht beurteilbar“ widerspricht weiteren Endoleak-Angaben.');
+      }
+      if (e.sac && !number(e.sac)) issues.push(name + ': Durchmesser des Aneurysmasacks muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
+      if (finding(raw, info.vessel).status === 'normal') {
+        issues.push(name + ': ' + A.label(A.byId[info.vessel]) + ' ist als unauffällig markiert; bitte den Status anpassen.');
+      }
+    });
     const selected = A.selectedVessels(raw.regions);
     raw.bypasses.forEach((b, i) => {
       const name = 'Bypass ' + (i + 1);
@@ -668,6 +748,7 @@
   }
 
   function normalizeMeasurements(s) {
+    for (const e of s.endografts) e.sac = number(e.sac);
     for (const f of Object.values(s.findings)) {
       f.diameter = number(f.diameter);
       for (const l of f.lesions) {
@@ -720,10 +801,18 @@
   // segment it covers was explicitly assessed (clinical invariant 1): the whole region, its
   // non-optional segments (majorGenitive), or one side of a region without unpaired segments.
   // Otherwise the normal segments are listed one by one.
-  function normalStatement(region, vessels, s, normal) {
+  // Normal-marked segments whose normal statement would contradict other documentation:
+  // reduced/absent runoff, or the aortic segment of a reported endograft.
+  function contradictedNormals(s) {
+    const ids = new Set(s.endografts.filter(e => endograftVisible(e, s.regions)).map(e => endograftInfo(e.type).vessel));
+    for (const [id, f] of Object.entries(s.findings)) if (contradictsNormal(f)) ids.add(id);
+    return new Set([...ids].filter(id => finding(s, id).status === 'normal'));
+  }
+
+  function normalStatement(region, vessels, s, normal, contradicted) {
     const f = v => finding(s, v.id);
-    const assessed = v => f(v).status !== 'pending' && !contradictsNormal(f(v));
-    const isNormal = v => f(v).status === 'normal' && !contradictsNormal(f(v));
+    const assessed = v => f(v).status !== 'pending' && !contradicted.has(v.id);
+    const isNormal = v => f(v).status === 'normal' && !contradicted.has(v.id);
     const covers = set => set.length > 0 && set.every(assessed) && set.some(isNormal);
     let covered = [], phrase = '';
     const major = vessels.filter(v => !v.optional);
@@ -755,6 +844,7 @@
     let assessed = 0;
     const runoff = calfRunoff(s, selected);
     const summary = [...runoff.summary], variantSummary = [];
+    const contradicted = contradictedNormals(s);
     for (const { region, vessels } of groups) {
       const normal = [], limited = [], abnormal = [], variants = [];
       for (const v of vessels) {
@@ -773,7 +863,7 @@
         }
         if (f.status === 'normal') {
           // The contradiction is reported by validate(); the normal statement is suppressed meanwhile.
-          if (!runoff.covered.has(v.id) && !contradictsNormal(f)) normal.push(v);
+          if (!runoff.covered.has(v.id) && !contradicted.has(v.id)) normal.push(v);
           continue;
         }
         if (f.status === 'unassessable') {
@@ -788,6 +878,10 @@
           abnormal.push(deviceText(v, d));
           summary.push({ text: deviceSentence(v, d) + '.', priority: deviceSeverity(d) });
         }
+      }
+      for (const e of s.endografts.filter(x => endograftVisible(x, s.regions) && region.scope.includes(endograftInfo(x.type).region))) {
+        abnormal.unshift(endograftText(e)); // the endograft frames the region's findings
+        summary.push({ text: endograftSentence(e) + '.', priority: endograftSeverity(e) });
       }
       const bypasses = s.bypasses.filter(b => b.from !== b.to && bypassVisible(b, selected) && vessels.some(v => v.id === b.from));
       for (const b of bypasses) {
@@ -804,7 +898,7 @@
         summary.push({ text: 'Nicht beurteilbar: ' + join(limited.map(A.label)) + '.', priority: 15 });
       }
       // Last, so that "Im Übrigen" follows every finding and limitation of the region.
-      const normalText = normalStatement(region, vessels, s, normal);
+      const normalText = normalStatement(region, vessels, s, normal, contradicted);
       if (normalText) parts.push(normalText);
       if (parts.length) paragraphs.push(region.label + ': ' + parts.join(' '));
     }
@@ -832,7 +926,7 @@
   }
 
   return {
-    config, limits, emptyState, newDevice, newBypass, modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, emptyState, newDevice, newBypass, newEndograft, modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });

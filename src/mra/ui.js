@@ -85,6 +85,8 @@
     panel.append(matrix);
     const bypassSection = el('section', null, { class: 'mra-region', id: 'mraBypasses' });
     panel.append(bypassSection);
+    const endograftSection = el('section', null, { class: 'mra-region', id: 'mraEndografts' });
+    panel.append(endograftSection);
 
     const preview = el('section', null, { class: 'mra-preview' });
     preview.append(el('h3', 'Live-Vorschau · deutsche Befundtexte'));
@@ -403,6 +405,49 @@
       state.bypasses.forEach((b, i) => bypassSection.append(bypassEditor(b, i, selected)));
     }
 
+    // Endografts belong to the thoracic or abdominal aorta region (E.config.endografts).
+    const endograftRegions = [...new Set(E.config.endografts.map(x => x[2]))];
+
+    function endograftEditor(e, index, regionIds) {
+      const card = el('div', null, { class: 'mra-lesion', 'data-endograft-index': index });
+      const head = el('div', null, { class: 'mra-actions' });
+      head.append(el('strong', 'Aortenprothese ' + (index + 1)), button('Entfernen', () => commit(s => s.endografts.splice(index, 1)), { 'data-action': 'remove-endograft' }));
+      card.append(head);
+      const change = (key, value, redraw = false) => commit(s => { s.endografts[index][key] = value; }, redraw);
+      card.append(select('Art', E.config.endografts.map(([id, label]) => [id, label]), e.type, value => change('type', value, true), { 'data-field': 'endograft-type' }));
+      const leaks = el('div', null, { class: 'mra-pathologies', role: 'group', 'aria-label': 'Endoleak' });
+      for (const [id, name] of E.config.endoleaks) {
+        leaks.append(checkbox(name, e.endoleaks.includes(id), value => commit(s => {
+          const list = s.endografts[index].endoleaks;
+          s.endografts[index].endoleaks = value ? [...list, id] : list.filter(x => x !== id);
+        }, false), { 'data-endoleak': id }));
+      }
+      card.append(
+        el('strong', 'Endoleak'),
+        leaks,
+        textField('Maximaler Durchmesser des Aneurysmasacks (mm, optional)', e.sac, value => change('sac', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-sac' }),
+        textField('Zusatz (optional)', e.note, value => change('note', value), { 'data-field': 'endograft-note', maxlength: '3000' })
+      );
+      const anchor = E.config.endografts.find(x => x[0] === e.type)[2];
+      if (!regionIds.includes(anchor)) {
+        card.append(el('p', 'Nicht im Befundtext, solange die Region „' + A.regions.find(r => r.id === anchor).label + '“ nicht ausgewählt ist.', { class: 'hint' }));
+      }
+      return card;
+    }
+
+    function renderEndografts() {
+      endograftSection.replaceChildren();
+      const state = E.sanitize(get());
+      const available = state.regions.some(id => endograftRegions.includes(id));
+      const heading = el('div', null, { class: 'mra-region-heading' });
+      heading.append(el('h3', 'Aortale Endoprothesen (' + state.endografts.length + ')'), button('+ Aortenprothese', () => commit(s => {
+        if (s.endografts.length < E.limits.endografts) s.endografts.push({ ...E.newEndograft(), type: s.regions.includes('abdomen') ? 'evar' : 'tevar' });
+      }), { 'data-action': 'add-endograft', disabled: !available || state.endografts.length >= E.limits.endografts }));
+      endograftSection.append(heading);
+      if (!available && !state.endografts.length) endograftSection.append(el('p', 'Verfügbar mit der Region „Thorakale Aorta“ oder „Abdominelle Aorta“.', { class: 'hint' }));
+      state.endografts.forEach((e, i) => endograftSection.append(endograftEditor(e, i, state.regions)));
+    }
+
     function renderPreview() {
       latest = E.generate(get());
       stats.textContent = latest.assessed + ' von ' + latest.total + ' Gefäßabschnitten beurteilt · ' + latest.pending + ' noch offen';
@@ -424,6 +469,7 @@
       renderRegions();
       renderVessels();
       renderBypasses();
+      renderEndografts();
       renderPreview();
     }
 
