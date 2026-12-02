@@ -14,9 +14,11 @@
 
 ## Dokumentationsregeln
 
-Die Auswahl einer Region bietet ihre Gefäße an und setzt keine Normalbefunde. Jeder Gefäßabschnitt beginnt mit `pending`. `normal`, `abnormal` und `unassessable` werden nur ausdrücklich gesetzt. Der Textgenerator filtert immer erneut nach der aktuellen Regionsauswahl; abgewählte Gefäße bleiben zum späteren Wiederaufnehmen im Entwurf, erscheinen aber nicht im Text.
+Die Auswahl einer Region bietet ihre Gefäße an und setzt keine Normalbefunde. Jeder Gefäßabschnitt beginnt mit `pending`. `normal`, `variant`, `abnormal` und `unassessable` werden nur ausdrücklich gesetzt. Der Textgenerator filtert immer erneut nach der aktuellen Regionsauswahl; abgewählte Gefäße bleiben zum späteren Wiederaufnehmen im Entwurf, erscheinen aber nicht im Text.
 
 Optionale Abschnitte (z. B. Aortenwurzel und akzessorische Nierenarterien) müssen zunächst einzeln beurteilt werden und werden bei einer pauschalen Normalmarkierung nicht automatisch eingeschlossen.
+
+Normvarianten haben einen eigenen Status (`variant`, Schaltfläche „~“) mit Art (Hypoplasie, Aplasie, Fenestrierung, Doppelung, Abgangs-, Verlaufs- oder sonstige Normvariante), optionaler Beschreibung und optionalem Durchmesser. Sie werden nie automatisch aus Pathologien abgeleitet: „Hypoplasie“ in der Läsionsliste bleibt für pathologische Fälle (z. B. hypoplastische Aorta) und wird weiterhin als Pathologie berichtet. Im Befund steht die Variante mit „(Normvariante)“; gleiche Varianten beider Seiten werden mit „beidseits“ zusammengefasst. In der Beurteilung folgt sie der pathologischen bzw. negativen Aussage und ersetzt diese nie („Kein pathologischer Gefäßbefund … Hypoplasie … (Normvariante).“). „Alle unauffällig“ und „Region unauffällig“ behalten dokumentierte Normvarianten. Eine Normvariante ohne Art und Beschreibung sowie eine sonstige Normvariante ohne Freitext sperren die Übernahme. Für die Abstromzahl zählt eine Normvariante nicht als Abstromangabe.
 
 Läsionen werden als Liste pro Gefäß gespeichert. Stenosegrade, pathologische Morphologie, Lokalisation, Maße, Ausdehnung, Kollateralen, Rekonstitution und Abstrom sind voneinander unabhängige, ausdrücklich dokumentierte Angaben. Eine nicht gewählte Zusatzangabe wird nicht ergänzt. Folgende Eingaben sperren die Übernahme, bis sie korrigiert sind (gespeicherte Werte bleiben erhalten und werden nicht verworfen):
 
@@ -42,6 +44,6 @@ Die vorhandene optionale Entwurfsspeicherung speichert Regionen, Gefäßbefunde,
 
 ## Tests
 
-`tests/engine/mra-engine.cjs` prüft Anatomie, Regionsgrenzen, Deduplication, Seiten, Normalbefunde, optionale Abschnitte, Mehrfachläsionen, Verschlüsse, Einschränkungen, nicht untersuchte Abschnitte, Grammatik, Maße, Priorisierung, Abstromregeln, die zusammenfassende Beurteilung, Plausibilitätsgrenzen, Validierung und Zustandssicherung.
+`tests/engine/mra-engine.cjs` prüft Anatomie, Regionsgrenzen, Deduplication, Seiten, Normalbefunde, optionale Abschnitte, Mehrfachläsionen, Verschlüsse, Einschränkungen, nicht untersuchte Abschnitte, Grammatik, Maße, Priorisierung, Abstromregeln, Normvarianten, die zusammenfassende Beurteilung, Plausibilitätsgrenzen, Validierung und Zustandssicherung.
 
-`tests/ui/mra-ui.cjs` prüft Regionsauswahl, Detailerfassung, Entwurf/Wiederherstellung, manuelle Texte, Übernahme, Fixierungen, Rückgängig, Reset, Sperre bei widersprüchlichem Abstrom, Dark Mode und mobile Darstellung.
+`tests/ui/mra-ui.cjs` prüft Regionsauswahl, Detailerfassung, Entwurf/Wiederherstellung, manuelle Texte, Übernahme, Fixierungen, Rückgängig, Reset, Sperre bei widersprüchlichem Abstrom, Normvarianten, Dark Mode und mobile Darstellung.

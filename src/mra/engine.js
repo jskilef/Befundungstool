@@ -16,6 +16,7 @@
     statuses: [
       ['pending', 'Noch nicht beurteilt'],
       ['normal', 'Unauffällig'],
+      ['variant', 'Normvariante'],
       ['abnormal', 'Pathologisch'],
       ['unassessable', 'Nicht beurteilbar']
     ],
@@ -37,6 +38,16 @@
       ['hypoplasia', 'Hypoplasie'],
       ['anomaly', 'Gefäßanomalie'],
       ['other', 'Sonstige Pathologie']
+    ],
+    // Documented explicitly as a normal variant; "Hypoplasie" under pathologies stays for pathological cases.
+    variants: [
+      ['hypoplasia', 'Hypoplasie'],
+      ['aplasia', 'Aplasie'],
+      ['fenestration', 'Fenestrierung'],
+      ['duplication', 'Doppelung'],
+      ['origin', 'Abgangsvariante'],
+      ['course', 'Verlaufsvariante'],
+      ['other', 'Sonstige Normvariante']
     ],
     positions: [
       ['', 'Nicht angegeben'],
@@ -100,7 +111,7 @@
   }
 
   function emptyFinding() {
-    return { status: 'pending', lesions: [], note: '', runoff: '', diameter: '' };
+    return { status: 'pending', lesions: [], note: '', runoff: '', diameter: '', variants: [], variantNote: '' };
   }
 
   function finding(s, id) {
@@ -152,7 +163,9 @@
         note: str(f.note),
         diameter: measure(f.diameter),
         runoff: enumValue(f.runoff, config.runoffs),
-        lesions: (Array.isArray(f.lesions) ? f.lesions : []).slice(0, 30).map(sanitizeLesion)
+        lesions: (Array.isArray(f.lesions) ? f.lesions : []).slice(0, 30).map(sanitizeLesion),
+        variants: config.variants.filter(x => Array.isArray(f.variants) && f.variants.includes(x[0])).map(x => x[0]),
+        variantNote: str(f.variantNote)
       };
     }
     const p = raw.preview || {};
@@ -182,7 +195,9 @@
       status,
       runoff: ['normal', 'abnormal'].includes(status) ? old.runoff || '' : '',
       lesions: status === 'abnormal' ? (old.lesions.length ? old.lesions : [newLesion()]) : [],
-      note: status === 'unassessable' ? old.note : ''
+      note: status === 'unassessable' ? old.note : '',
+      variants: status === 'variant' ? old.variants || [] : [],
+      variantNote: status === 'variant' ? old.variantNote || '' : ''
     };
     return s;
   }
@@ -194,6 +209,8 @@
       if (region && !v.regions.some(id => scope.includes(id))) continue;
       // Optional segments must be assessed individually before a bulk normal includes them.
       if (v.optional && finding(s, v.id).status === 'pending') continue;
+      // A documented normal variant is not a pathology; "all normal" keeps it.
+      if (finding(s, v.id).status === 'variant') continue;
       s = setStatus(s, v.id, 'normal');
     }
     return s;
@@ -315,6 +332,29 @@
     return sentences.join(' ');
   }
 
+  function variantText(v, f, genitive) {
+    const labels = f.variants.filter(x => x !== 'other').map(x => config.variants.find(y => y[0] === x)[1]);
+    const head = labels.length ? join(labels) + ' ' + genitive : 'Normvariante im Bereich ' + genitive;
+    const details = labels.length ? ['Normvariante'] : [];
+    if (f.diameter) details.push('maximaler Durchmesser ' + dec(f.diameter) + ' mm');
+    const note = withoutEndPunctuation(f.variantNote);
+    return head + (details.length ? ' (' + details.join(', ') + ')' : '') + (note ? ': ' + note : '') + '.';
+  }
+
+  // Identical variants on both sides are reported once with "beidseits".
+  function variantTexts(vessels, s) {
+    const texts = [], used = new Set();
+    const key = v => { const f = finding(s, v.id); return JSON.stringify([f.variants, f.variantNote.trim(), f.diameter]); };
+    for (const v of vessels) {
+      if (used.has(v.id)) continue;
+      used.add(v.id);
+      const pair = vessels.find(n => n.baseId === v.baseId && n.side !== v.side && v.side !== 'mid' && !used.has(n.id) && key(n) === key(v));
+      if (pair) used.add(pair.id);
+      texts.push(variantText(v, finding(s, v.id), pair ? v.genitive + ' beidseits' : A.genitive(v)));
+    }
+    return texts;
+  }
+
   // Fixed sort order for the impression; it does not imply undocumented acuity.
   function severity(l) {
     if (l.pathologies.includes('dissection')) return 100;
@@ -392,6 +432,10 @@
         issues.push(A.label(v) + ': Als unauffällig markiert, aber distaler Abstrom „' + runoffLabel(f.runoff) + '“ dokumentiert; bitte Status oder Abstrom anpassen.');
       }
       if (f.diameter && !number(f.diameter)) issues.push(A.label(v) + ': Durchmesser muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
+      if (f.status === 'variant') {
+        if (!f.variants.length && !f.variantNote.trim()) issues.push(A.label(v) + ': Normvariante noch nicht spezifiziert.');
+        if (f.variants.includes('other') && !f.variantNote.trim()) issues.push(A.label(v) + ': Bitte die sonstige Normvariante im Freitext beschreiben.');
+      }
       if (f.status !== 'abnormal') continue;
       if (!f.lesions?.length) issues.push(A.label(v) + ': Pathologie noch nicht spezifiziert.');
       for (const l of f.lesions || []) issues.push(...lesionIssues(v, l));
@@ -455,13 +499,17 @@
     const paragraphs = [], issues = validate(raw);
     let assessed = 0;
     const runoff = calfRunoff(s, selected);
-    const summary = [...runoff.summary];
+    const summary = [...runoff.summary], variantSummary = [];
     for (const { region, vessels } of groups) {
-      const normal = [], limited = [], abnormal = [];
+      const normal = [], limited = [], abnormal = [], variants = [];
       for (const v of vessels) {
         const f = finding(s, v.id);
         if (f.status === 'pending') continue;
         assessed++;
+        if (f.status === 'variant') {
+          variants.push(v);
+          continue;
+        }
         if (f.diameter && f.status !== 'unassessable') abnormal.push('Maximaler Gefäßdurchmesser ' + A.genitive(v) + ': ' + dec(f.diameter) + ' mm.');
         if (['normal', 'abnormal'].includes(f.status) && f.runoff && !runoff.covered.has(v.id)) {
           const text = 'Distaler Abstrom ' + locative(v, {}) + ': ' + runoffLabel(f.runoff) + '.';
@@ -482,7 +530,8 @@
           summary.push({ text: impressionText(v, l), priority: severity(l) });
         }
       }
-      const parts = [...abnormal];
+      const parts = [...abnormal, ...variantTexts(variants, s)];
+      variantSummary.push(...variantTexts(variants, s));
       if (region.id === 'calf') parts.push(...runoff.texts);
       if (normal.length) parts.push('Regelrechte Darstellung ' + join(normalNames(normal)) + '.');
       if (limited.length) {
@@ -496,10 +545,11 @@
     const pending = selected.filter(v => finding(s, v.id).status === 'pending').length;
     if (!summary.length && assessed) summary.push({ text: 'Kein pathologischer Gefäßbefund in den beurteilten Abschnitten.', priority: 0 });
     const relevant = summary.some(y => y.priority > 5);
-    const beurteilung = [...new Set(summary
+    // Variants follow the pathological (or negative) statement; they never replace it.
+    const beurteilung = [...new Set([...summary
       .filter(x => x.priority > 5 || !relevant)
       .sort((a, b) => b.priority - a.priority)
-      .map(x => x.text))]
+      .map(x => x.text), ...variantSummary])]
       .join(' ');
     return { befund: paragraphs.join('\n\n'), beurteilung, issues, assessed, pending, total: selected.length };
   }
