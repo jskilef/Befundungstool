@@ -198,6 +198,12 @@
       card.append(head);
       const change = (key, value, redraw = false) => commit(s => { s.findings[v.id].lesions[index][key] = value; }, redraw);
       card.append(select('Stenosegrad', E.config.stenoses, lesion.stenosis, value => change('stenosis', value), { 'data-field': 'stenosis' }));
+      // CT-only fields; shown for MRA only while a value is set, so it can be reviewed and removed.
+      const cta = E.sanitize(get()).modality === 'cta';
+      if (cta || lesion.plaque) card.append(select('Plaque', E.config.plaques, lesion.plaque, value => change('plaque', value), { 'data-field': 'plaque' }));
+      if (cta || lesion.calcificationLimited) {
+        card.append(checkbox('Stenosegrad durch Verkalkung eingeschränkt (Blooming)', lesion.calcificationLimited, value => change('calcificationLimited', value), { 'data-field': 'calcificationLimited' }));
+      }
 
       const pathologies = el('div', null, { class: 'mra-pathologies' });
       for (const [id, name] of E.config.pathologies) {

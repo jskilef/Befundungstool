@@ -55,6 +55,13 @@
       ['course', 'Verlaufsvariante'],
       ['other', 'Sonstige Normvariante']
     ],
+    // CT angiography only: plaque composition is visible, and calcium blooming can limit grading.
+    plaques: [
+      ['', 'Nicht angegeben'],
+      ['calcified', 'verkalkt'],
+      ['mixed', 'gemischt'],
+      ['noncalcified', 'nicht verkalkt']
+    ],
     positions: [
       ['', 'Nicht angegeben'],
       ['proximal', 'proximal'],
@@ -113,7 +120,9 @@
       collaterals: false,
       reconstitution: false,
       runoff: '',
-      note: ''
+      note: '',
+      plaque: '',
+      calcificationLimited: false
     };
   }
 
@@ -152,7 +161,9 @@
       multifocal: l.multifocal === true,
       collaterals: l.collaterals === true,
       reconstitution: l.reconstitution === true,
-      note: str(l.note)
+      note: str(l.note),
+      plaque: enumValue(l.plaque, config.plaques),
+      calcificationLimited: l.calcificationLimited === true
     };
   }
 
@@ -283,7 +294,10 @@
 
   function stenosisSentence(v, l, targetText) {
     let text = stenosisTerm(l) + ' ' + targetText;
-    if (l.percent && l.stenosis !== 'occlusion') text += ' (geschätzte Lumeneinengung ' + dec(l.percent) + ' %)';
+    const details = [];
+    if (l.percent && l.stenosis !== 'occlusion') details.push('geschätzte Lumeneinengung ' + dec(l.percent) + ' %');
+    if (l.calcificationLimited) details.push('Graduierung durch Verkalkung eingeschränkt');
+    if (details.length) text += ' (' + details.join(', ') + ')';
     if (l.length) text += ' über eine Länge von ' + dec(l.length) + ' mm';
     if (l.multifocal) text += ' mit multifokalem Befall';
     return text + '.';
@@ -302,12 +316,25 @@
     return text + '.';
   }
 
+  const plaqueAdjectives = { calcified: 'Verkalkte', mixed: 'Gemischte', noncalcified: 'Nicht verkalkte' };
+
+  function calcificationSentences(v, l) {
+    const sentences = [];
+    if (l.plaque) sentences.push(plaqueAdjectives[l.plaque] + ' Plaque ' + locative(v, l) + '.');
+    // With a grade, the limitation is part of the stenosis sentence.
+    if (l.calcificationLimited && l.stenosis === 'unspecified') {
+      sentences.push('Stenosegrad ' + target(v, l) + ' wegen Verkalkung nicht sicher bestimmbar.');
+    }
+    return sentences;
+  }
+
   function lesionText(v, l) {
     const sentences = [];
     const targetText = target(v, l);
     const unspecified = l.stenosis === 'unspecified';
     if (!unspecified) sentences.push(stenosisSentence(v, l, targetText));
     for (const p of l.pathologies) sentences.push(pathologySentence(v, l, p, targetText));
+    sentences.push(...calcificationSentences(v, l));
     if (l.percent && unspecified) sentences.push('Geschätzte Lumeneinengung ' + targetText + ' von ' + dec(l.percent) + ' %.');
     if (l.diameter && !l.pathologies.some(p => ['aneurysm', 'ectasia'].includes(p))) {
       sentences.push('Maximaler Gefäßdurchmesser ' + locative(v, l) + ': ' + dec(l.diameter) + ' mm.');
@@ -345,12 +372,19 @@
   function impressionText(v, l) {
     const named = l.pathologies.filter(p => p !== 'other');
     const graded = !['unspecified', 'none'].includes(l.stenosis);
-    if (!graded && !named.length) return lesionText(v, { ...l, length: '' });
+    if (!graded && !named.length) {
+      // A non-stenotic plaque stays one short sentence.
+      if (l.stenosis === 'none' && l.plaque && !l.note.trim() && !l.calcificationLimited) {
+        return plaqueAdjectives[l.plaque] + ' Plaque ' + target(v, l) + ' ohne Stenose.';
+      }
+      return lesionText(v, { ...l, length: '' });
+    }
     const terms = [];
     if (graded) terms.push(stenosisTerm(l));
     for (const p of named) terms.push(config.pathologies.find(x => x[0] === p)[1]);
     const details = [];
     if (l.percent && graded && l.stenosis !== 'occlusion') details.push('geschätzte Lumeneinengung ' + dec(l.percent) + ' %');
+    if (l.calcificationLimited && graded) details.push('Graduierung durch Verkalkung eingeschränkt');
     if (l.diameter && named.some(p => ['aneurysm', 'ectasia'].includes(p))) details.push('maximaler Durchmesser ' + dec(l.diameter) + ' mm');
     const sentences = [join(terms) + ' ' + target(v, l) + (details.length ? ' (' + details.join(', ') + ')' : '') + '.'];
     if (l.pathologies.includes('other')) sentences.push(pathologySentence(v, l, 'other', target(v, l)));
@@ -404,11 +438,15 @@
     return f.status === 'normal' && ['reduced', 'absent'].includes(f.runoff);
   }
 
-  const lesionDetailKeys = ['length', 'diameter', 'percent', 'extent', 'multifocal', 'collaterals', 'reconstitution', 'runoff', 'note'];
+  const lesionDetailKeys = ['length', 'diameter', 'percent', 'extent', 'multifocal', 'collaterals', 'reconstitution', 'runoff', 'note', 'plaque', 'calcificationLimited'];
 
-  function lesionIssues(v, l) {
+  function lesionIssues(v, l, modality) {
     const issues = [];
     const name = A.label(v);
+    // Kept visible for review instead of being dropped when the modality changes (clinical invariant 7).
+    if (modality !== 'cta' && (l.plaque || l.calcificationLimited)) {
+      issues.push(name + ': Verkalkungsangaben sind nur bei der CT-Angiographie vorgesehen; bitte entfernen oder die Modalität prüfen.');
+    }
     if (l.stenosis === 'unspecified' && !l.pathologies?.length && !lesionDetailKeys.some(k => l[k])) {
       issues.push(name + ': Läsion noch nicht spezifiziert.');
     }
@@ -463,7 +501,7 @@
       }
       if (f.status !== 'abnormal') continue;
       if (!f.lesions?.length) issues.push(A.label(v) + ': Pathologie noch nicht spezifiziert.');
-      for (const l of f.lesions || []) issues.push(...lesionIssues(v, l));
+      for (const l of f.lesions || []) issues.push(...lesionIssues(v, l, raw.modality));
     }
     return issues;
   }

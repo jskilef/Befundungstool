@@ -2,6 +2,8 @@
 
 Ein Baukasten für beide Modalitäten. `state.modality` (`mra` Standard, `cta`) wählt Titel, die Untersuchungsbezeichnung bei der Übernahme („MR angiography“ / „CT angiography“) und modalitätsspezifische Optionen. Anatomie, Regeln und Formulierungen sind modalitätsneutral; ohne modalitätsspezifische Angaben sind die Texte identisch. Entwürfe ohne Modalität laden als MRA. Zurücksetzen und „Neuer Befund“ behalten die gewählte Modalität. Intern bleibt die Kennung `mra` (Zustand, Entwürfe, Funktionsschalter).
 
+CT-spezifisch pro Läsion: Plaque (verkalkt, gemischt, nicht verkalkt) und „Stenosegrad durch Verkalkung eingeschränkt (Blooming)“. Die Plaque steht als eigener Satz im Befund („Gemischte Plaque im Bereich der …“), ohne Ursachenzuschreibung zur Stenose. Die Einschränkung steht in der Klammer des Stenosesatzes und der Beurteilung („geschätzte Lumeneinengung 75 %, Graduierung durch Verkalkung eingeschränkt“); ohne Grad lautet sie „Stenosegrad der … wegen Verkalkung nicht sicher bestimmbar.“ Eine Plaque ohne Stenose erscheint in der Beurteilung kurz („Verkalkte Plaque der … ohne Stenose.“). Bei MRA werden diese Felder nur angezeigt, solange ein Wert gesetzt ist; solche Werte bleiben erhalten und sperren die Übernahme, bis sie entfernt oder die Modalität geändert wird.
+
 ## Architektur
 
 - `anatomy.js`: unabhängige Definitionen der 12 Regionen und 101 Gefäßabschnitte. Jeder Abschnitt hat eine stabile ID, eine Basis-ID, Seite, Regionszuordnungen und eine explizite Genitivform. `selectedVessels` arbeitet ausschließlich mit den ausgewählten Regionen; `groups` verhindert doppelte Zeilen und stellt bei beidseitiger Auswahl die oberen Extremitäten gemeinsam dar.
@@ -50,6 +52,6 @@ Die vorhandene optionale Entwurfsspeicherung speichert Regionen, Gefäßbefunde,
 
 ## Tests
 
-`tests/engine/mra-engine.cjs` prüft Anatomie, Regionsgrenzen, Deduplication, Seiten, Normalbefunde, optionale Abschnitte, Mehrfachläsionen, Verschlüsse, Einschränkungen, nicht untersuchte Abschnitte, Grammatik, Maße, Priorisierung, Abstromregeln, Sammelaussagen, Normvarianten, die zusammenfassende Beurteilung, Plausibilitätsgrenzen, Validierung und Zustandssicherung.
+`tests/engine/mra-engine.cjs` prüft Anatomie, Regionsgrenzen, Deduplication, Seiten, Normalbefunde, optionale Abschnitte, Mehrfachläsionen, Verschlüsse, Einschränkungen, nicht untersuchte Abschnitte, Grammatik, Maße, Priorisierung, Abstromregeln, Modalität und Verkalkung, Sammelaussagen, Normvarianten, die zusammenfassende Beurteilung, Plausibilitätsgrenzen, Validierung und Zustandssicherung.
 
-`tests/ui/mra-ui.cjs` prüft Regionsauswahl, Detailerfassung, Entwurf/Wiederherstellung, manuelle Texte, Übernahme, Fixierungen, Rückgängig, Reset, Sperre bei widersprüchlichem Abstrom, Normvarianten, Dark Mode und mobile Darstellung.
+`tests/ui/mra-ui.cjs` prüft Regionsauswahl, Detailerfassung, Entwurf/Wiederherstellung, manuelle Texte, Übernahme, Fixierungen, Rückgängig, Reset, Sperre bei widersprüchlichem Abstrom, Normvarianten, Modalitätswechsel, Verkalkungsfelder, Dark Mode und mobile Darstellung.
