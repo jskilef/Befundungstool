@@ -28,6 +28,8 @@ Normvarianten haben einen eigenen Status (`variant`, Schaltfläche „~“) mit 
 
 Die Lage einer Läsion wird als Adjektiv in den Gefäßnamen eingefügt („Hochgradige Stenose der proximalen extrakraniellen A. carotis interna links“, „des distalen M1-Segments“), nicht als verschachtelter Abschnitt. Abgänge und Karotisbifurkation (`sectionPosition`) haben keinen eigenen proximalen/distalen Verlauf und behalten „des proximalen Abschnitts des Abgangs …“.
 
+Stents und Stentgrafts werden am behandelten Gefäß unter „Pathologisch“ dokumentiert (bis zu 10 pro Abschnitt, beide Modalitäten): Art, Lage, Durchgängigkeit (regelrecht durchgängig, Restenose mit optionalem Grad, verschlossen, Lumen nicht beurteilbar) und Zusatz. Befund: „Hochgradige In-Stent-Restenose im Bereich der distalen A. femoralis superficialis links: Intimahyperplasie.“; die Beurteilung lässt den Zusatz weg. Sortierung: Verschluss vor Restenose nach Grad; ein durchgängiger Stent folgt den pathologischen Befunden, verhindert aber die Aussage „Kein pathologischer Gefäßbefund“. Ohne angegebene Durchgängigkeit ist die Übernahme gesperrt. Die beim Wechsel auf „Pathologisch“ angelegte leere Läsion wird neben einem Stent ignoriert; jede ausgefüllte Läsion erscheint weiterhin.
+
 Läsionen werden als Liste pro Gefäß gespeichert. Stenosegrade, pathologische Morphologie, Lokalisation, Maße, Ausdehnung, Kollateralen, Rekonstitution und Abstrom sind voneinander unabhängige, ausdrücklich dokumentierte Angaben. Eine nicht gewählte Zusatzangabe wird nicht ergänzt. Folgende Eingaben sperren die Übernahme, bis sie korrigiert sind (gespeicherte Werte bleiben erhalten und werden nicht verworfen):
 
 - unvollständige Läsionen und sonstige Pathologie ohne Freitext;
@@ -52,6 +54,6 @@ Die vorhandene optionale Entwurfsspeicherung speichert Regionen, Gefäßbefunde,
 
 ## Tests
 
-`tests/engine/mra-engine.cjs` prüft Anatomie, Regionsgrenzen, Deduplication, Seiten, Normalbefunde, optionale Abschnitte, Mehrfachläsionen, Verschlüsse, Einschränkungen, nicht untersuchte Abschnitte, Grammatik, Maße, Priorisierung, Abstromregeln, Modalität und Verkalkung, Sammelaussagen, Normvarianten, die zusammenfassende Beurteilung, Plausibilitätsgrenzen, Validierung und Zustandssicherung.
+`tests/engine/mra-engine.cjs` prüft Anatomie, Regionsgrenzen, Deduplication, Seiten, Normalbefunde, optionale Abschnitte, Mehrfachläsionen, Verschlüsse, Einschränkungen, nicht untersuchte Abschnitte, Grammatik, Maße, Priorisierung, Abstromregeln, Modalität und Verkalkung, Stents, Sammelaussagen, Normvarianten, die zusammenfassende Beurteilung, Plausibilitätsgrenzen, Validierung und Zustandssicherung.
 
-`tests/ui/mra-ui.cjs` prüft Regionsauswahl, Detailerfassung, Entwurf/Wiederherstellung, manuelle Texte, Übernahme, Fixierungen, Rückgängig, Reset, Sperre bei widersprüchlichem Abstrom, Normvarianten, Modalitätswechsel, Verkalkungsfelder, Dark Mode und mobile Darstellung.
+`tests/ui/mra-ui.cjs` prüft Regionsauswahl, Detailerfassung, Entwurf/Wiederherstellung, manuelle Texte, Übernahme, Fixierungen, Rückgängig, Reset, Sperre bei widersprüchlichem Abstrom, Normvarianten, Modalitätswechsel, Verkalkungsfelder, Stents, Dark Mode und mobile Darstellung.

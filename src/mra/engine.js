@@ -55,6 +55,24 @@
       ['course', 'Verlaufsvariante'],
       ['other', 'Sonstige Normvariante']
     ],
+    // Stents and stent grafts documented on the treated segment (status "abnormal").
+    devices: [
+      ['stent', 'Stent'],
+      ['stentgraft', 'Stentgraft']
+    ],
+    devicePatency: [
+      ['', 'Nicht angegeben'],
+      ['patent', 'Regelrecht durchgängig'],
+      ['restenosis', 'Restenose'],
+      ['occluded', 'Verschlossen'],
+      ['unassessable', 'Lumen nicht beurteilbar']
+    ],
+    restenosisGrades: [
+      ['', 'Nicht angegeben'],
+      ['mild', 'Geringgradig (<50 %)'],
+      ['moderate', 'Mittelgradig (50–69 %)'],
+      ['severe', 'Hochgradig (≥70 %)']
+    ],
     // CT angiography only: plaque composition is visible, and calcium blooming can limit grading.
     plaques: [
       ['', 'Nicht angegeben'],
@@ -89,7 +107,8 @@
     percent: 100,
     shortMaxLength: 100, // "kurzstreckig" over more than 10 cm contradicts itself
     longMinLength: 5, // "langstreckig" under 5 mm contradicts itself, even intracranially
-    subtotalMinPercent: 90
+    subtotalMinPercent: 90,
+    devices: 10 // stents per segment
   };
 
   const clone = x => JSON.parse(JSON.stringify(x));
@@ -126,8 +145,12 @@
     };
   }
 
+  function newDevice() {
+    return { kind: 'stent', position: '', patency: '', grade: '', note: '' };
+  }
+
   function emptyFinding() {
-    return { status: 'pending', lesions: [], note: '', runoff: '', diameter: '', variants: [], variantNote: '' };
+    return { status: 'pending', lesions: [], note: '', runoff: '', diameter: '', variants: [], variantNote: '', devices: [] };
   }
 
   function finding(s, id) {
@@ -167,6 +190,17 @@
     };
   }
 
+  function sanitizeDevice(d) {
+    d = d && typeof d === 'object' ? d : {};
+    return {
+      kind: enumValue(d.kind, config.devices, 'stent'),
+      position: enumValue(d.position, config.positions),
+      patency: enumValue(d.patency, config.devicePatency),
+      grade: enumValue(d.grade, config.restenosisGrades),
+      note: str(d.note)
+    };
+  }
+
   function sanitize(raw) {
     const s = emptyState();
     if (!raw || typeof raw !== 'object') return s;
@@ -185,7 +219,8 @@
         runoff: enumValue(f.runoff, config.runoffs),
         lesions: (Array.isArray(f.lesions) ? f.lesions : []).slice(0, 30).map(sanitizeLesion),
         variants: config.variants.filter(x => Array.isArray(f.variants) && f.variants.includes(x[0])).map(x => x[0]),
-        variantNote: str(f.variantNote)
+        variantNote: str(f.variantNote),
+        devices: (Array.isArray(f.devices) ? f.devices : []).slice(0, limits.devices).map(sanitizeDevice)
       };
     }
     const p = raw.preview || {};
@@ -226,7 +261,8 @@
       lesions: status === 'abnormal' ? (old.lesions.length ? old.lesions : [newLesion()]) : [],
       note: status === 'unassessable' ? old.note : '',
       variants: status === 'variant' ? old.variants || [] : [],
-      variantNote: status === 'variant' ? old.variantNote || '' : ''
+      variantNote: status === 'variant' ? old.variantNote || '' : '',
+      devices: status === 'abnormal' ? old.devices || [] : []
     };
     return s;
   }
@@ -414,6 +450,44 @@
     return texts;
   }
 
+  const restenosisAdjectives = { mild: 'Geringgradige', moderate: 'Mittelgradige', severe: 'Hochgradige' };
+
+  // Impression form without the free-text note; the findings text appends it.
+  function deviceSentence(v, d) {
+    const place = locative(v, d);
+    const noun = d.kind === 'stentgraft' ? 'Stentgraft' : 'Stent';
+    if (d.patency === 'patent') return 'Regelrecht durchgängiger ' + noun + ' ' + place;
+    if (d.patency === 'occluded') return 'Verschlossener ' + noun + ' ' + place;
+    if (d.patency === 'unassessable') return noun + ' ' + place + ', Lumen nicht beurteilbar';
+    if (d.patency === 'restenosis') {
+      const term = d.kind === 'stentgraft' ? 'Restenose im Stentgraft' : 'In-Stent-Restenose';
+      return (restenosisAdjectives[d.grade] ? restenosisAdjectives[d.grade] + ' ' : '') + term + ' ' + place;
+    }
+    return noun + ' ' + place;
+  }
+
+  function deviceText(v, d) {
+    const note = withoutEndPunctuation(d.note);
+    return deviceSentence(v, d) + (note ? ': ' + note : '') + '.';
+  }
+
+  function deviceSeverity(d) {
+    if (d.patency === 'occluded') return 95;
+    if (d.patency === 'restenosis') return { severe: 80, moderate: 60, mild: 40 }[d.grade] || 50;
+    if (d.patency === 'unassessable') return 15;
+    return 7; // a patent stent is reported after pathological findings
+  }
+
+  // An untouched lesion next to a documented stent is the placeholder from setStatus, not a finding.
+  function isEmptyLesion(l) {
+    return l.stenosis === 'unspecified' && !l.pathologies.length && !lesionDetailKeys.some(k => l[k]);
+  }
+
+  function reportedLesions(f) {
+    const lesions = f.devices.length ? f.lesions.filter(l => !isEmptyLesion(l)) : f.lesions;
+    return lesions.length || f.devices.length ? lesions : [newLesion()];
+  }
+
   // Fixed sort order for the impression; it does not imply undocumented acuity.
   function severity(l) {
     if (l.pathologies.includes('dissection')) return 100;
@@ -500,8 +574,14 @@
         if (f.variants.includes('other') && !f.variantNote.trim()) issues.push(A.label(v) + ': Bitte die sonstige Normvariante im Freitext beschreiben.');
       }
       if (f.status !== 'abnormal') continue;
-      if (!f.lesions?.length) issues.push(A.label(v) + ': Pathologie noch nicht spezifiziert.');
-      for (const l of f.lesions || []) issues.push(...lesionIssues(v, l, raw.modality));
+      if (!f.lesions.length && !f.devices.length) issues.push(A.label(v) + ': Pathologie noch nicht spezifiziert.');
+      for (const l of f.lesions) {
+        if (f.devices.length && isEmptyLesion(l)) continue;
+        issues.push(...lesionIssues(v, l, raw.modality));
+      }
+      for (const d of f.devices) {
+        if (!d.patency) issues.push(A.label(v) + ': ' + (d.kind === 'stentgraft' ? 'Stentgraft' : 'Stent') + ' – bitte die Durchgängigkeit angeben.');
+      }
     }
     return issues;
   }
@@ -619,9 +699,13 @@
           limited.push(v);
           continue;
         }
-        for (const l of f.lesions.length ? f.lesions : [newLesion()]) {
+        for (const l of reportedLesions(f)) {
           abnormal.push(lesionText(v, l));
           summary.push({ text: impressionText(v, l), priority: severity(l) });
+        }
+        for (const d of f.devices) {
+          abnormal.push(deviceText(v, d));
+          summary.push({ text: deviceSentence(v, d) + '.', priority: deviceSeverity(d) });
         }
       }
       const parts = [...abnormal, ...variantTexts(variants, s)];
@@ -662,7 +746,7 @@
   }
 
   return {
-    config, limits, emptyState, modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, emptyState, newDevice, modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });

@@ -236,6 +236,30 @@
       return card;
     }
 
+    function deviceEditor(v, f, index) {
+      const device = f.devices[index], card = el('div', null, { class: 'mra-lesion', 'data-device-index': index });
+      const name = device.kind === 'stentgraft' ? 'Stentgraft' : 'Stent';
+      const head = el('div', null, { class: 'mra-actions' });
+      head.append(el('strong', name + ' ' + (index + 1)), button('Entfernen', () => commit(s => s.findings[v.id].devices.splice(index, 1)), { 'data-action': 'remove-device' }));
+      card.append(head);
+      const change = (key, value, redraw = false) => commit(s => {
+        const d = s.findings[v.id].devices[index];
+        d[key] = value;
+        if (key === 'patency' && value !== 'restenosis') d.grade = ''; // the grade belongs to a restenosis only
+      }, redraw);
+      const grid = el('div', null, { class: 'mra-input-grid' });
+      grid.append(
+        select('Art', E.config.devices, device.kind, value => change('kind', value, true), { 'data-field': 'device-kind' }),
+        select('Lage', E.config.positions, device.position, value => change('position', value), { 'data-field': 'device-position' }),
+        select('Durchgängigkeit', E.config.devicePatency, device.patency, value => change('patency', value, true), { 'data-field': 'device-patency' })
+      );
+      if (device.patency === 'restenosis') {
+        grid.append(select('Restenosegrad', E.config.restenosisGrades, device.grade, value => change('grade', value), { 'data-field': 'device-grade' }));
+      }
+      card.append(grid, textField('Zusatz (optional)', device.note, value => change('note', value), { 'data-field': 'device-note', maxlength: '3000' }));
+      return card;
+    }
+
     function variantEditor(v, f) {
       const box = el('div', null, { class: 'mra-pathologies' });
       for (const [id, name] of E.config.variants) {
@@ -291,6 +315,13 @@
           if (s.findings[v.id].lesions.length < 30) s.findings[v.id].lesions.push(E.newLesion());
         }), { 'data-action': 'add-lesion' }));
         cell.append(details);
+        const stents = el('details', null, { open: f.devices.length > 0, 'data-section': 'devices' });
+        stents.append(el('summary', 'Stent / Stentgraft (' + f.devices.length + ')'));
+        f.devices.forEach((_, i) => stents.append(deviceEditor(v, f, i)));
+        stents.append(button('+ Stent / Stentgraft', () => commit(s => {
+          if (s.findings[v.id].devices.length < E.limits.devices) s.findings[v.id].devices.push(E.newDevice());
+        }), { 'data-action': 'add-device' }));
+        cell.append(stents);
       }
       return cell;
     }
