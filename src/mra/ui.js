@@ -83,6 +83,8 @@
     panel.append(legend);
     const matrix = el('div', null, { id: 'mraVessels' });
     panel.append(matrix);
+    const bypassSection = el('section', null, { class: 'mra-region', id: 'mraBypasses' });
+    panel.append(bypassSection);
 
     const preview = el('section', null, { class: 'mra-preview' });
     preview.append(el('h3', 'Live-Vorschau · deutsche Befundtexte'));
@@ -356,6 +358,51 @@
       }
     }
 
+    function bypassEditor(b, index, selected) {
+      const card = el('div', null, { class: 'mra-lesion', 'data-bypass-index': index });
+      const head = el('div', null, { class: 'mra-actions' });
+      head.append(el('strong', 'Bypass ' + (index + 1)), button('Entfernen', () => commit(s => s.bypasses.splice(index, 1)), { 'data-action': 'remove-bypass' }));
+      card.append(head);
+      const change = (key, value, redraw = false) => commit(s => {
+        s.bypasses[index][key] = value;
+        if (key === 'patency' && value !== 'stenosis') Object.assign(s.bypasses[index], { grade: '', site: '' });
+      }, redraw);
+      // Endpoints from the selected regions; a stored endpoint outside them stays visible.
+      const endpoints = value => {
+        const items = [['', 'Bitte wählen'], ...selected.map(v => [v.id, A.label(v)])];
+        if (value && !selected.some(v => v.id === value)) items.push([value, A.label(A.byId[value]) + ' (Region nicht ausgewählt)']);
+        return items;
+      };
+      const grid = el('div', null, { class: 'mra-input-grid' });
+      grid.append(
+        select('Von', endpoints(b.from), b.from, value => change('from', value, true), { 'data-field': 'bypass-from' }),
+        select('Nach', endpoints(b.to), b.to, value => change('to', value, true), { 'data-field': 'bypass-to' }),
+        select('Material', E.config.bypassMaterials, b.material, value => change('material', value), { 'data-field': 'bypass-material' }),
+        select('Durchgängigkeit', E.config.bypassPatency, b.patency, value => change('patency', value, true), { 'data-field': 'bypass-patency' })
+      );
+      if (b.patency === 'stenosis') {
+        grid.append(
+          select('Stenosegrad', E.config.restenosisGrades, b.grade, value => change('grade', value), { 'data-field': 'bypass-grade' }),
+          select('Lokalisation', E.config.bypassSites, b.site, value => change('site', value), { 'data-field': 'bypass-site' })
+        );
+      }
+      card.append(grid, textField('Zusatz (optional)', b.note, value => change('note', value), { 'data-field': 'bypass-note', maxlength: '3000' }));
+      const hidden = b.from && b.to && ![b.from, b.to].every(id => selected.some(v => v.id === id));
+      if (hidden) card.append(el('p', 'Nicht im Befundtext, solange die Region eines Endpunkts nicht ausgewählt ist.', { class: 'hint' }));
+      return card;
+    }
+
+    function renderBypasses() {
+      bypassSection.replaceChildren();
+      const state = E.sanitize(get()), selected = A.selectedVessels(state.regions);
+      const heading = el('div', null, { class: 'mra-region-heading' });
+      heading.append(el('h3', 'Bypässe (' + state.bypasses.length + ')'), button('+ Bypass', () => commit(s => {
+        if (s.bypasses.length < E.limits.bypasses) s.bypasses.push(E.newBypass());
+      }), { 'data-action': 'add-bypass', disabled: !selected.length || state.bypasses.length >= E.limits.bypasses }));
+      bypassSection.append(heading);
+      state.bypasses.forEach((b, i) => bypassSection.append(bypassEditor(b, i, selected)));
+    }
+
     function renderPreview() {
       latest = E.generate(get());
       stats.textContent = latest.assessed + ' von ' + latest.total + ' Gefäßabschnitten beurteilt · ' + latest.pending + ' noch offen';
@@ -376,6 +423,7 @@
       modality.querySelector('select').value = E.sanitize(get()).modality;
       renderRegions();
       renderVessels();
+      renderBypasses();
       renderPreview();
     }
 

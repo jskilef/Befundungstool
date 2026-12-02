@@ -73,6 +73,25 @@
       ['moderate', 'Mittelgradig (50–69 %)'],
       ['severe', 'Hochgradig (≥70 %)']
     ],
+    // Bypasses connect two segments and are stored per examination.
+    bypassMaterials: [
+      ['', 'Nicht angegeben'],
+      ['vein', 'Autologe Vene'],
+      ['prosthetic', 'Kunststoffprothese']
+    ],
+    bypassPatency: [
+      ['', 'Nicht angegeben'],
+      ['patent', 'Regelrecht durchgängig'],
+      ['stenosis', 'Stenose'],
+      ['occluded', 'Verschlossen'],
+      ['unassessable', 'Nicht beurteilbar']
+    ],
+    bypassSites: [
+      ['', 'Nicht angegeben'],
+      ['proximal', 'Proximale Anastomose'],
+      ['graft', 'Bypassverlauf'],
+      ['distal', 'Distale Anastomose']
+    ],
     // CT angiography only: plaque composition is visible, and calcium blooming can limit grading.
     plaques: [
       ['', 'Nicht angegeben'],
@@ -108,7 +127,8 @@
     shortMaxLength: 100, // "kurzstreckig" over more than 10 cm contradicts itself
     longMinLength: 5, // "langstreckig" under 5 mm contradicts itself, even intracranially
     subtotalMinPercent: 90,
-    devices: 10 // stents per segment
+    devices: 10, // stents per segment
+    bypasses: 10
   };
 
   const clone = x => JSON.parse(JSON.stringify(x));
@@ -121,6 +141,7 @@
       reportStructure: 'separate',
       regions: [],
       findings: {},
+      bypasses: [],
       preview: { befund: '', beurteilung: '', lastBefund: '', lastBeurteilung: '', pending: false },
       lastTransfer: null
     };
@@ -147,6 +168,10 @@
 
   function newDevice() {
     return { kind: 'stent', position: '', patency: '', grade: '', note: '' };
+  }
+
+  function newBypass() {
+    return { from: '', to: '', material: '', patency: '', grade: '', site: '', note: '' };
   }
 
   function emptyFinding() {
@@ -201,6 +226,20 @@
     };
   }
 
+  function sanitizeBypass(b) {
+    b = b && typeof b === 'object' ? b : {};
+    const vessel = id => (typeof id === 'string' && A.byId[id] ? id : '');
+    return {
+      from: vessel(b.from),
+      to: vessel(b.to),
+      material: enumValue(b.material, config.bypassMaterials),
+      patency: enumValue(b.patency, config.bypassPatency),
+      grade: enumValue(b.grade, config.restenosisGrades),
+      site: enumValue(b.site, config.bypassSites),
+      note: str(b.note)
+    };
+  }
+
   function sanitize(raw) {
     const s = emptyState();
     if (!raw || typeof raw !== 'object') return s;
@@ -223,6 +262,7 @@
         devices: (Array.isArray(f.devices) ? f.devices : []).slice(0, limits.devices).map(sanitizeDevice)
       };
     }
+    s.bypasses = (Array.isArray(raw.bypasses) ? raw.bypasses : []).slice(0, limits.bypasses).map(sanitizeBypass);
     const p = raw.preview || {};
     for (const key of ['befund', 'beurteilung', 'lastBefund', 'lastBeurteilung']) s.preview[key] = str(p[key], 100000);
     s.preview.pending = p.pending === true;
@@ -478,6 +518,39 @@
     return 7; // a patent stent is reported after pathological findings
   }
 
+  const bypassNouns = { vein: 'Venenbypass', prosthetic: 'Kunststoffbypass' };
+  const bypassSiteTexts = { proximal: 'an der proximalen Anastomose', graft: 'im Bypassverlauf', distal: 'an der distalen Anastomose' };
+
+  // Endpoints by name (nominative), which avoids case agreement for any segment pair.
+  function bypassSentence(b) {
+    const head = (bypassNouns[b.material] || 'Bypass') + ' ' + A.label(A.byId[b.from]) + ' – ' + A.label(A.byId[b.to]);
+    if (b.patency === 'patent') return head + ': regelrecht durchgängig';
+    if (b.patency === 'occluded') return head + ': verschlossen';
+    if (b.patency === 'unassessable') return head + ': nicht beurteilbar';
+    if (b.patency === 'stenosis') {
+      const grade = restenosisAdjectives[b.grade] ? lowerFirst(restenosisAdjectives[b.grade]) + ' ' : '';
+      return head + ': ' + grade + 'Stenose' + (bypassSiteTexts[b.site] ? ' ' + bypassSiteTexts[b.site] : '');
+    }
+    return head;
+  }
+
+  function bypassText(b) {
+    const note = withoutEndPunctuation(b.note);
+    return bypassSentence(b) + (note ? '; ' + note : '') + '.';
+  }
+
+  function bypassSeverity(b) {
+    if (b.patency === 'occluded') return 95;
+    if (b.patency === 'stenosis') return { severe: 80, moderate: 60, mild: 40 }[b.grade] || 50;
+    if (b.patency === 'unassessable') return 15;
+    return 7;
+  }
+
+  // Like deselected segments, a bypass leaves the text while an endpoint's region is deselected.
+  function bypassVisible(b, selected) {
+    return !!b.from && !!b.to && selected.some(v => v.id === b.from) && selected.some(v => v.id === b.to);
+  }
+
   // An untouched lesion next to a documented stent is the placeholder from setStatus, not a finding.
   function isEmptyLesion(l) {
     return l.stenosis === 'unspecified' && !l.pathologies.length && !lesionDetailKeys.some(k => l[k]);
@@ -583,6 +656,14 @@
         if (!d.patency) issues.push(A.label(v) + ': ' + (d.kind === 'stentgraft' ? 'Stentgraft' : 'Stent') + ' – bitte die Durchgängigkeit angeben.');
       }
     }
+    const selected = A.selectedVessels(raw.regions);
+    raw.bypasses.forEach((b, i) => {
+      const name = 'Bypass ' + (i + 1);
+      if (!b.from || !b.to) issues.push(name + ': bitte Ursprungs- und Zielgefäß angeben.');
+      else if (b.from === b.to) issues.push(name + ': Ursprungs- und Zielgefäß müssen sich unterscheiden.');
+      else if (!bypassVisible(b, selected)) return; // not in the text while a region is deselected
+      if (!b.patency) issues.push(name + ': bitte die Durchgängigkeit angeben.');
+    });
     return issues;
   }
 
@@ -708,6 +789,11 @@
           summary.push({ text: deviceSentence(v, d) + '.', priority: deviceSeverity(d) });
         }
       }
+      const bypasses = s.bypasses.filter(b => b.from !== b.to && bypassVisible(b, selected) && vessels.some(v => v.id === b.from));
+      for (const b of bypasses) {
+        abnormal.push(bypassText(b));
+        summary.push({ text: bypassSentence(b) + '.', priority: bypassSeverity(b) });
+      }
       const parts = [...abnormal, ...variantTexts(variants, s)];
       variantSummary.push(...variantTexts(variants, s));
       if (region.id === 'calf') parts.push(...runoff.texts);
@@ -746,7 +832,7 @@
   }
 
   return {
-    config, limits, emptyState, newDevice, modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, emptyState, newDevice, newBypass, modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });
