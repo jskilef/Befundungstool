@@ -53,7 +53,10 @@
     let latest;
 
     const panel = el('details', null, { class: 'card mra-panel', id: 'mraPanel' });
-    panel.append(el('summary', 'MR-Angiographie · strukturierter Befund'));
+    const summary = el('summary', '');
+    panel.append(summary);
+    const modality = select('Modalität', E.config.modalities, get().modality, value => commit(s => { s.modality = value; }), { id: 'mraModality' });
+    panel.append(modality);
     const intro = el('p', 'Zuerst ausschließlich die untersuchten Regionen auswählen. Ohne ausdrückliche Beurteilung entstehen keine Normalbefunde.', { class: 'hint' });
     panel.append(intro);
     const regions = el('div', null, { class: 'mra-regions', id: 'mraRegions' });
@@ -63,8 +66,8 @@
     tools.append(
       button('Alle untersuchten Gefäße unauffällig', () => bulk(null), { id: 'mraAllNormal' }),
       button('Untersuchung zurücksetzen', () => {
-        if (get().regions.length && !confirm('MR-Angiographie vollständig zurücksetzen? Die Texte im Befundeditor bleiben erhalten.')) return;
-        bridge.setState(E.emptyState());
+        if (get().regions.length && !confirm(E.modalityLabel(get()) + ' vollständig zurücksetzen? Die Texte im Befundeditor bleiben erhalten.')) return;
+        bridge.setState(E.resetState(get()));
         render();
       }, { id: 'mraReset' })
     );
@@ -332,6 +335,8 @@
     }
 
     function render() {
+      summary.textContent = E.modalityLabel(get()) + ' · strukturierter Befund';
+      modality.querySelector('select').value = E.sanitize(get()).modality;
       renderRegions();
       renderVessels();
       renderPreview();

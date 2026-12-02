@@ -13,6 +13,12 @@
   const config = {
     id: 'arterial-mra',
     label: 'Arterielle MR-Angiographie',
+    // The anatomy, rules and wording are modality-neutral; the modality selects the study
+    // name and the modality-specific options (CT: calcification).
+    modalities: [
+      ['mra', 'MR-Angiographie'],
+      ['cta', 'CT-Angiographie']
+    ],
     statuses: [
       ['pending', 'Noch nicht beurteilt'],
       ['normal', 'Unauffällig'],
@@ -85,6 +91,7 @@
     return {
       version: 1,
       examType: config.id,
+      modality: 'mra',
       reportStructure: 'separate',
       regions: [],
       findings: {},
@@ -152,6 +159,8 @@
   function sanitize(raw) {
     const s = emptyState();
     if (!raw || typeof raw !== 'object') return s;
+    // Drafts from before the modality switch are MR angiographies.
+    s.modality = enumValue(raw.modality, config.modalities, 'mra');
     s.regions = A.regions
       .filter(r => Array.isArray(raw.regions) && raw.regions.includes(r.id))
       .map(r => r.id);
@@ -178,6 +187,15 @@
       };
     }
     return s;
+  }
+
+  function modalityLabel(state) {
+    return config.modalities.find(m => m[0] === (state && state.modality))?.[1] || config.modalities[0][1];
+  }
+
+  // A reset or new report starts a new examination of the same modality.
+  function resetState(state) {
+    return { ...emptyState(), modality: sanitize(state).modality };
   }
 
   function setRegions(state, regions) {
@@ -606,7 +624,7 @@
   }
 
   return {
-    config, limits, emptyState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, emptyState, modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });

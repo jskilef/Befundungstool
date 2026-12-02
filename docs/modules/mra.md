@@ -1,4 +1,6 @@
-# Arterielles MR-Angiographie-Modul
+# Arterielles MR-/CT-Angiographie-Modul
+
+Ein Baukasten für beide Modalitäten. `state.modality` (`mra` Standard, `cta`) wählt Titel, die Untersuchungsbezeichnung bei der Übernahme („MR angiography“ / „CT angiography“) und modalitätsspezifische Optionen. Anatomie, Regeln und Formulierungen sind modalitätsneutral; ohne modalitätsspezifische Angaben sind die Texte identisch. Entwürfe ohne Modalität laden als MRA. Zurücksetzen und „Neuer Befund“ behalten die gewählte Modalität. Intern bleibt die Kennung `mra` (Zustand, Entwürfe, Funktionsschalter).
 
 ## Architektur
 
