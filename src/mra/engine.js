@@ -229,14 +229,21 @@
   const dec = v => String(v).replace('.', ',');
   const positionAdjectives = { proximal: 'proximalen', middle: 'mittleren', distal: 'distalen' };
 
+  // The position adjective goes into the vessel name ("der proximalen A. femoralis superficialis"),
+  // which avoids nesting like "des proximalen Abschnitts des extrakraniellen Abschnitts".
+  // Origins and the bifurcation have no proximal/distal part of their own and keep "Abschnitt".
   function target(v, l) {
     const pos = positionAdjectives[l.position];
-    return pos ? 'des ' + pos + ' Abschnitts ' + A.genitive(v) : A.genitive(v);
+    if (!pos) return A.genitive(v);
+    if (v.sectionPosition) return 'des ' + pos + ' Abschnitts ' + A.genitive(v);
+    const [article, ...rest] = A.genitive(v).split(' ');
+    return article + ' ' + pos + ' ' + rest.join(' ');
   }
 
   function locative(v, l) {
     const pos = positionAdjectives[l.position];
-    return (pos ? 'im ' + pos + ' Abschnitt ' : 'im Bereich ') + A.genitive(v);
+    if (pos && v.sectionPosition) return 'im ' + pos + ' Abschnitt ' + A.genitive(v);
+    return 'im Bereich ' + target(v, l);
   }
 
   function cap(s) {
