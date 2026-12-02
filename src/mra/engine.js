@@ -499,6 +499,37 @@
     return names;
   }
 
+  // A summary phrase ("Regelrechte Darstellung der Beckenarterien") is used only when every
+  // segment it covers was explicitly assessed (clinical invariant 1): the whole region, its
+  // non-optional segments (majorGenitive), or one side of a region without unpaired segments.
+  // Otherwise the normal segments are listed one by one.
+  function normalStatement(region, vessels, s, normal) {
+    const f = v => finding(s, v.id);
+    const assessed = v => f(v).status !== 'pending' && !contradictsNormal(f(v));
+    const isNormal = v => f(v).status === 'normal' && !contradictsNormal(f(v));
+    const covers = set => set.length > 0 && set.every(assessed) && set.some(isNormal);
+    let covered = [], phrase = '';
+    const major = vessels.filter(v => !v.optional);
+    if (covers(vessels)) [covered, phrase] = [vessels, region.genitive];
+    else if (region.majorGenitive && covers(major)) [covered, phrase] = [major, region.majorGenitive];
+    else if (!vessels.some(v => v.side === 'mid')) {
+      for (const side of ['r', 'l']) {
+        const own = vessels.filter(v => v.side === side);
+        if (!covers(own)) continue;
+        covered = own;
+        phrase = region.sideGenitive?.[side] || region.genitive + ' ' + (side === 'r' ? 'rechts' : 'links');
+        break;
+      }
+    }
+    const inCover = new Set(covered.map(v => v.id));
+    const extras = normal.filter(v => !inCover.has(v.id));
+    if (!phrase) return extras.length ? 'Regelrechte Darstellung ' + join(normalNames(extras)) + '.' : '';
+    // "Im Übrigen" only when the covered segments include documented findings or limitations.
+    const rest = covered.some(v => f(v).status !== 'normal');
+    return (rest ? 'Im Übrigen regelrechte' : 'Regelrechte') + ' Darstellung ' + phrase +
+      (extras.length ? ' sowie ' + join(normalNames(extras)) : '') + '.';
+  }
+
   function generate(raw) {
     const s = sanitize(raw);
     normalizeMeasurements(s);
@@ -540,13 +571,15 @@
       const parts = [...abnormal, ...variantTexts(variants, s)];
       variantSummary.push(...variantTexts(variants, s));
       if (region.id === 'calf') parts.push(...runoff.texts);
-      if (normal.length) parts.push('Regelrechte Darstellung ' + join(normalNames(normal)) + '.');
       if (limited.length) {
         const reason = v => finding(s, v.id).note.trim();
         parts.push('Nicht beurteilbar: ' + join(limited.map(v => A.label(v) + (reason(v) ? ' (' + reason(v) + ')' : ''))) + '.');
         // The reason stays in the findings text.
         summary.push({ text: 'Nicht beurteilbar: ' + join(limited.map(A.label)) + '.', priority: 15 });
       }
+      // Last, so that "Im Übrigen" follows every finding and limitation of the region.
+      const normalText = normalStatement(region, vessels, s, normal);
+      if (normalText) parts.push(normalText);
       if (parts.length) paragraphs.push(region.label + ': ' + parts.join(' '));
     }
     const pending = selected.filter(v => finding(s, v.id).status === 'pending').length;
