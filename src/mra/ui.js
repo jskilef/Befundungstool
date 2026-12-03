@@ -474,7 +474,7 @@
       state.endografts.forEach((e, i) => endograftSection.append(endograftEditor(e, i, state.regions)));
     }
 
-    // Acute aortic syndromes span aortic levels (E.config.aorticLevels) from the thorax to the pelvis.
+    // Acute aortic syndromes span SVS/STS zones (E.config.aorticZones) from the thorax to the pelvis.
     const syndromeRegions = ['thorax', 'abdomen'];
 
     function branchEditor(x, index, j, selected) {
@@ -497,17 +497,22 @@
       card.append(head);
       // Type-specific values stay stored when the type changes; the engine ignores them.
       const change = (key, value, redraw = false) => commit(s => { s.aorticSyndromes[index][key] = value; }, redraw);
-      const levels = E.config.aorticLevels.map(([id, label]) => [id, label]);
+      // Editing the extent or entry replaces a legacy description from an older draft.
+      const zoneChange = (key, value) => commit(s => Object.assign(s.aorticSyndromes[index], { [key]: value, legacy: '' }));
+      const zones = E.config.aorticZones.map(([id, label]) => [id, label]);
       const pau = x.type === 'pau';
       const grid = el('div', null, { class: 'mra-input-grid' });
       grid.append(
         select('Art', E.config.aorticSyndromes, x.type, value => change('type', value, true), { 'data-field': 'syndrome-type' }),
-        select(pau ? 'Lokalisation' : 'Von (proximal)', [['', 'Bitte wählen'], ...levels.filter(l => !l[0].startsWith('iliac'))], x.from, value => change('from', value, true), { 'data-field': 'syndrome-from' })
+        select(pau ? 'Lokalisation' : 'Von (proximale Zone)', [['', 'Bitte wählen'], ...zones.slice(0, 10)], x.proximal, value => zoneChange('proximal', value), { 'data-field': 'syndrome-proximal' })
       );
-      if (!pau) grid.append(select('Bis (distal)', [['', 'Bitte wählen'], ...levels], x.to, value => change('to', value, true), { 'data-field': 'syndrome-to' }));
+      if (!pau) {
+        grid.append(select('Bis (distale Zone)', [['', 'Bitte wählen'], ...zones], x.distal, value => zoneChange('distal', value), { 'data-field': 'syndrome-distal' }));
+        if (Number(x.distal) >= 10) grid.append(select('Seite (Beckenarterie)', E.config.zoneSides, x.distalSide, value => change('distalSide', value, true), { 'data-field': 'syndrome-side' }));
+      }
       if (x.type === 'dissection') {
         grid.append(
-          select('Entry', E.config.entries, x.entry, value => change('entry', value), { 'data-field': 'syndrome-entry' }),
+          select('Entry', [E.config.entries[0], ...zones, E.config.entries[1]], x.entry, value => zoneChange('entry', value), { 'data-field': 'syndrome-entry' }),
           select('Falsches Lumen', E.config.falseLumens, x.falseLumen, value => change('falseLumen', value), { 'data-field': 'syndrome-false-lumen' })
         );
       }
@@ -516,11 +521,14 @@
       if (x.type === 'imh') grid.append(measure('Maximale Wanddicke (mm, optional)', 'thickness', E.limits.wall));
       if (pau) grid.append(measure('Ulkustiefe (mm, optional)', 'depth', E.limits.wall));
       card.append(grid);
-      if (!pau && x.from && x.to) {
-        const type = E.aorticSyndromeStanford(x, state);
-        card.append(el('p', type
-          ? 'Stanford-Klassifikation (aus der Ausdehnung): Typ ' + type
-          : 'Keine Stanford-Klassifikation: Dafür muss die Aorta ascendens beteiligt oder ausdrücklich beurteilt sein.', { class: 'hint', 'data-field': 'syndrome-stanford' }));
+      if (!pau && x.proximal === '0') card.append(checkbox('Aortenwurzel beteiligt', x.root, value => change('root', value, true), { 'data-field': 'syndrome-root' }));
+      if (x.legacy) card.append(el('p', x.legacy + ' – bitte als Zonen angeben.', { class: 'hint', 'data-field': 'syndrome-legacy' }));
+      if (!pau && E.aorticSyndromeZones(x).length) {
+        const c = E.aorticSyndromeClassification(x, state);
+        const parts = [['Stanford', c.stanford], ['SVS/STS', c.svsSts], ['TEM', c.tem]].filter(y => y[1]).map(y => y[0] + ' ' + y[1]);
+        card.append(el('p', parts.length
+          ? 'Klassifikation (aus Zonen und Entry): ' + parts.join(' · ')
+          : 'Keine Klassifikation: Dafür muss die Aorta ascendens beteiligt oder ausdrücklich beurteilt sein.', { class: 'hint', 'data-field': 'syndrome-classification' }));
       }
       if (x.type === 'dissection') {
         const candidates = E.config.dissectionBranches.filter(id => selected.some(v => v.id === id));
@@ -533,8 +541,7 @@
         card.append(branches);
       }
       card.append(textField('Zusatz (optional)', x.note, value => change('note', value), { 'data-field': 'syndrome-note', maxlength: '3000' }));
-      const levelIds = E.aorticSyndromeLevels(x);
-      const regions = [...new Set(levelIds.map(id => E.config.aorticLevels.find(l => l[0] === id)[2]))];
+      const regions = E.aorticSyndromeRegions(x);
       if (regions.length && !regions.some(r => state.regions.includes(r))) {
         card.append(el('p', 'Nicht im Befundtext, solange keine Region der Ausdehnung ausgewählt ist.', { class: 'hint' }));
       }

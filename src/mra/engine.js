@@ -142,25 +142,31 @@
       ['imh', 'Intramurales Hämatom'],
       ['pau', 'Penetrierendes Aortenulkus']
     ],
-    // Extent levels in anatomical order: [id, label, region, vessel, genitive, "von …", "bis in …", "in …"].
-    // Iliac levels only end an extent; side-specific wording avoids an undocumented "beidseits".
-    aorticLevels: [
-      ['root', 'Aortenwurzel', 'thorax', 'aortic-root-mid', 'der Aortenwurzel', 'von der Aortenwurzel', 'bis in die Aortenwurzel', 'in der Aortenwurzel'],
-      ['ascending', 'Aorta ascendens', 'thorax', 'aorta-ascending-mid', 'der Aorta ascendens', 'von der Aorta ascendens', 'bis in die Aorta ascendens', 'in der Aorta ascendens'],
-      ['arch', 'Aortenbogen', 'thorax', 'aortic-arch-mid', 'des Aortenbogens', 'vom Aortenbogen', 'bis in den Aortenbogen', 'im Aortenbogen'],
-      ['descending', 'Aorta descendens', 'thorax', 'aorta-descending-mid', 'der Aorta descendens', 'von der Aorta descendens', 'bis in die Aorta descendens', 'in der Aorta descendens'],
-      ['abdominal', 'Aorta abdominalis', 'abdomen', 'aorta-abdominal-mid', 'der Aorta abdominalis', 'von der Aorta abdominalis', 'bis in die Aorta abdominalis', 'in der Aorta abdominalis'],
-      ['iliac-r', 'A. iliaca communis rechts', 'pelvis', 'iliac-common-r', '', '', 'bis in die A. iliaca communis rechts', ''],
-      ['iliac-l', 'A. iliaca communis links', 'pelvis', 'iliac-common-l', '', '', 'bis in die A. iliaca communis links', ''],
-      ['iliac-both', 'Aa. iliacae communes beidseits', 'pelvis', '', '', '', 'bis in die Aa. iliacae communes beidseits', '']
+    // SVS/STS aortic zones 0–11. Zones 0–9 are aortic; 10 and 11 (iliac) only end an extent and
+    // need a side. [zone, label, segment]
+    aorticZones: [
+      ['0', 'Zone 0 – Aorta ascendens', 'ascending'],
+      ['1', 'Zone 1 – Aortenbogen bis A. carotis communis links', 'arch'],
+      ['2', 'Zone 2 – Aortenbogen bis A. subclavia links', 'arch'],
+      ['3', 'Zone 3 – proximale Aorta descendens (bis Th4)', 'descending'],
+      ['4', 'Zone 4 – mittlere Aorta descendens (bis Th6)', 'descending'],
+      ['5', 'Zone 5 – distale Aorta descendens bis Truncus coeliacus', 'descending'],
+      ['6', 'Zone 6 – Truncus coeliacus bis A. mesenterica superior', 'abdominal'],
+      ['7', 'Zone 7 – A. mesenterica superior bis Nierenarterien', 'abdominal'],
+      ['8', 'Zone 8 – Nierenarterienabgänge', 'abdominal'],
+      ['9', 'Zone 9 – infrarenale Aorta bis Bifurkation', 'abdominal'],
+      ['10', 'Zone 10 – A. iliaca communis', 'iliacCommon'],
+      ['11', 'Zone 11 – A. iliaca externa', 'iliacExternal']
     ],
+    zoneSides: [
+      ['', 'Bitte wählen'],
+      ['r', 'rechts'],
+      ['l', 'links'],
+      ['both', 'beidseits']
+    ],
+    // The entry is a zone, "not identifiable" (TEM E0) or not documented.
     entries: [
       ['', 'Nicht angegeben'],
-      ['root', 'Aortenwurzel'],
-      ['ascending', 'Aorta ascendens'],
-      ['arch', 'Aortenbogen'],
-      ['descending', 'Aorta descendens'],
-      ['abdominal', 'Aorta abdominalis'],
       ['unclear', 'Nicht sicher abgrenzbar']
     ],
     falseLumens: [
@@ -271,7 +277,7 @@
   }
 
   function newAorticSyndrome() {
-    return { type: 'dissection', from: '', to: '', entry: '', falseLumen: '', diameter: '', thickness: '', depth: '', branches: [], note: '' };
+    return { type: 'dissection', proximal: '', root: false, distal: '', distalSide: '', entry: '', falseLumen: '', diameter: '', thickness: '', depth: '', branches: [], note: '', legacy: '' };
   }
 
   function emptyFinding() {
@@ -357,15 +363,42 @@
     };
   }
 
+  const zoneIds = config.aorticZones.map(z => z[0]);
+  const zoneValue = (v, max) => (typeof v === 'string' && zoneIds.includes(v) && Number(v) <= max ? v : '');
+
+  // Drafts from the first version stored coarse levels. Only unambiguous ones become zones; the
+  // rest stays visible as text for review until the zones are entered (clinical invariant 7).
+  const legacyLabels = { root: 'Aortenwurzel', ascending: 'Aorta ascendens', arch: 'Aortenbogen', descending: 'Aorta descendens', abdominal: 'Aorta abdominalis', 'iliac-r': 'A. iliaca communis rechts', 'iliac-l': 'A. iliaca communis links', 'iliac-both': 'Aa. iliacae communes beidseits' };
+
+  function migrateLevels(x, out) {
+    const legacy = [];
+    if (legacyLabels[x.from]) {
+      if (['root', 'ascending'].includes(x.from)) Object.assign(out, { proximal: '0', root: x.from === 'root' });
+      else legacy.push((x.type === 'pau' ? 'Lokalisation ' : 'von ') + legacyLabels[x.from]);
+    }
+    if (legacyLabels[x.to] && x.type !== 'pau') {
+      const iliac = { 'iliac-r': 'r', 'iliac-l': 'l', 'iliac-both': 'both' }[x.to];
+      if (iliac) Object.assign(out, { distal: '10', distalSide: iliac });
+      else if (x.to === 'root' || (x.to === 'ascending' && out.proximal === '0')) out.distal = '0';
+      else legacy.push('bis ' + legacyLabels[x.to]);
+    }
+    if (legacyLabels[x.entry]) {
+      if (['root', 'ascending'].includes(x.entry)) out.entry = '0';
+      else legacy.push('Entry ' + legacyLabels[x.entry]);
+    }
+    out.legacy = legacy.length ? 'Ältere Angabe: ' + legacy.join(', ') : '';
+  }
+
   function sanitizeAorticSyndrome(x) {
     x = x && typeof x === 'object' ? x : {};
-    const level = (v, iliac) => (config.aorticLevels.some(l => l[0] === v && (iliac || !v.startsWith('iliac'))) ? v : '');
     const branch = b => (b && typeof b === 'object' ? b : {});
-    return {
+    const out = {
       type: enumValue(x.type, config.aorticSyndromes, 'dissection'),
-      from: level(x.from, false),
-      to: level(x.to, true),
-      entry: enumValue(x.entry, config.entries),
+      proximal: zoneValue(x.proximal, 9),
+      root: x.root === true,
+      distal: zoneValue(x.distal, 11),
+      distalSide: enumValue(x.distalSide, config.zoneSides),
+      entry: x.entry === 'unclear' ? 'unclear' : zoneValue(x.entry, 11),
       falseLumen: enumValue(x.falseLumen, config.falseLumens),
       diameter: measure(x.diameter),
       thickness: measure(x.thickness),
@@ -374,8 +407,11 @@
         vessel: config.dissectionBranches.includes(b.vessel) ? b.vessel : '',
         supply: enumValue(b.supply, config.branchSupply)
       })),
-      note: str(x.note)
+      note: str(x.note),
+      legacy: str(x.legacy, 300)
     };
+    if (!('proximal' in x) && ('from' in x || 'to' in x)) migrateLevels(x, out);
+    return out;
   }
 
   function sanitize(raw) {
@@ -801,31 +837,45 @@
     return regions.includes(endograftInfo(e.type).region);
   }
 
-  const levelIndex = id => config.aorticLevels.findIndex(l => l[0] === id);
-  const level = id => {
-    const [, label, region, vessel, genitive, from, to, at] = config.aorticLevels[levelIndex(id)];
-    return { id, label, region, vessel, genitive, from, to, at };
+  // Wording per anatomical segment: [genitive, "von …", "bis in …", "in …"]; iliac ones take a side.
+  const segments = {
+    ascending: { region: 'thorax', vessels: () => ['aorta-ascending-mid'], words: ['der Aorta ascendens', 'von der Aorta ascendens', 'bis in die Aorta ascendens', 'in der Aorta ascendens'] },
+    arch: { region: 'thorax', vessels: () => ['aortic-arch-mid'], words: ['des Aortenbogens', 'vom Aortenbogen', 'bis in den Aortenbogen', 'im Aortenbogen'] },
+    descending: { region: 'thorax', vessels: () => ['aorta-descending-mid'], words: ['der Aorta descendens', 'von der Aorta descendens', 'bis in die Aorta descendens', 'in der Aorta descendens'] },
+    abdominal: { region: 'abdomen', vessels: () => ['aorta-abdominal-mid'], words: ['der Aorta abdominalis', 'von der Aorta abdominalis', 'bis in die Aorta abdominalis', 'in der Aorta abdominalis'] },
+    iliacCommon: { region: 'pelvis', vessels: sides => sides.map(x => 'iliac-common-' + x), iliac: ['A. iliaca communis', 'Aa. iliacae communes'] },
+    iliacExternal: { region: 'pelvis', vessels: sides => sides.flatMap(x => ['iliac-common-' + x, 'iliac-external-' + x]), iliac: ['A. iliaca externa', 'Aa. iliacae externae'] }
   };
+  const segmentOf = zone => segments[config.aorticZones[Number(zone)][2]];
+  const sidesOf = side => (side === 'both' ? ['r', 'l'] : side ? [side] : []);
+
+  // [genitive, from, to, at] for a zone; iliac zones name the documented side.
+  function zoneWords(zone, side) {
+    const seg = segmentOf(zone);
+    if (seg.words) return seg.words;
+    const name = side === 'both' ? seg.iliac[1] + ' beidseits' : seg.iliac[0] + (side === 'r' ? ' rechts' : side === 'l' ? ' links' : '');
+    return ['der ' + name, 'von der ' + name, 'bis in die ' + name, (side === 'both' ? 'in den ' : 'in der ') + name];
+  }
+
   const syndromeLabel = type => config.aorticSyndromes.find(x => x[0] === type)[1];
 
-  // Levels from the proximal to the distal end; a PAU has one location.
-  function syndromeLevels(x) {
-    if (!x.from) return [];
-    const end = x.type === 'pau' || !x.to ? x.from : x.to;
-    const a = levelIndex(x.from), b = levelIndex(end);
-    if (b < a) return [];
-    // "Beidseits" covers both iliac levels; a one-sided end covers only its own side.
-    return config.aorticLevels.slice(a, b + 1).map(l => l[0])
-      .filter(id => !id.startsWith('iliac') || id === end || (end === 'iliac-both'));
+  // The documented zone range; a PAU has one location. Empty while incomplete or reversed.
+  function syndromeZones(x) {
+    if (!x.proximal) return [];
+    const end = x.type === 'pau' ? x.proximal : x.distal;
+    if (!end || Number(end) < Number(x.proximal)) return [];
+    return zoneIds.slice(Number(x.proximal), Number(end) + 1);
   }
 
   function syndromeVessels(x) {
-    const ids = syndromeLevels(x).flatMap(id => id === 'iliac-both' ? ['iliac-common-r', 'iliac-common-l'] : [level(id).vessel]);
-    return [...new Set(ids.filter(Boolean))];
+    const zones = syndromeZones(x), sides = sidesOf(x.distalSide);
+    const ids = zones.flatMap(z => segmentOf(z).vessels(sides));
+    if (x.root && x.proximal === '0' && x.type !== 'pau') ids.unshift('aortic-root-mid');
+    return [...new Set(ids)];
   }
 
   function syndromeRegions(x) {
-    return [...new Set(syndromeLevels(x).map(id => level(id).region))];
+    return [...new Set(syndromeZones(x).map(z => segmentOf(z).region))];
   }
 
   // Shown while any region of its extent is selected; a partly deselected extent blocks the transfer.
@@ -833,37 +883,76 @@
     return syndromeRegions(x).some(r => regions.includes(r));
   }
 
-  // Stanford A needs documented involvement of the ascending aorta (or root). Stanford B needs an
-  // explicitly assessed ascending aorta outside the extent; otherwise no classification is given.
+  // A segment counts as uninvolved only when it was explicitly assessed (invariant 1).
+  const assessedSegment = (s, id) => s.regions.includes('thorax') && ['normal', 'variant', 'abnormal'].includes(finding(s, id).status);
+  const ascendingAssessed = s => assessedSegment(s, 'aorta-ascending-mid');
+
+  // Stanford: A with zone 0 involvement, B with an explicitly assessed ascending aorta outside it.
   function stanford(x, s) {
-    if (x.type === 'pau') return '';
-    const levels = syndromeLevels(x);
-    if (levels.includes('root') || levels.includes('ascending')) return 'A';
-    if (!s.regions.includes('thorax')) return '';
-    return ['normal', 'variant', 'abnormal'].includes(finding(s, 'aorta-ascending-mid').status) ? 'B' : '';
+    if (x.type === 'pau' || !syndromeZones(x).length) return '';
+    if (x.proximal === '0') return 'A';
+    return ascendingAssessed(s) ? 'B' : '';
+  }
+
+  // SVS/STS (2020): the entry decides A (zone 0) or B (zone 1 or beyond) with proximal and distal
+  // zones as B(p,d); an unidentifiable entry with zone 0 involvement beyond zone 0 is "I".
+  // Without zone 0 involvement the entry lies in zone 1 or beyond by definition.
+  function svsSts(x, s) {
+    const zones = syndromeZones(x);
+    if (x.type !== 'dissection' || !zones.length) return '';
+    const b = 'B' + x.proximal + ',' + x.distal;
+    if (x.proximal !== '0') return ascendingAssessed(s) ? b : '';
+    if (x.entry === '0') return 'A';
+    if (x.entry === 'unclear') return x.distal === '0' ? 'A' : 'I';
+    return x.entry ? b : '';
+  }
+
+  // TEM (type, entry): A with zone 0 involvement, non-A non-B with arch involvement (zone 1–2),
+  // otherwise B; non-A non-B needs an explicitly assessed ascending aorta, B also an assessed
+  // arch. Malperfusion is
+  // clinical and never derived.
+  function tem(x, s) {
+    if (x.type !== 'dissection' || !syndromeZones(x).length) return '';
+    let type = '';
+    if (x.proximal === '0') type = 'A';
+    else if (ascendingAssessed(s) && Number(x.proximal) <= 2) type = 'non-A non-B';
+    else if (ascendingAssessed(s) && assessedSegment(s, 'aortic-arch-mid')) type = 'B';
+    if (!type) return '';
+    const entry = x.entry === 'unclear' ? 'E0' : x.entry === '' ? '' : x.entry === '0' ? 'E1' : Number(x.entry) <= 2 ? 'E2' : 'E3';
+    return type + (entry ? ', ' + entry : '');
   }
 
   function extentText(x) {
-    const levels = syndromeLevels(x);
-    if (!levels.length) return '';
-    const first = level(x.from);
-    if (levels.length === 1 || x.type === 'pau') return first.genitive;
-    return first.from + ' ' + level(x.to).to;
+    const zones = syndromeZones(x);
+    if (!zones.length) return '';
+    const end = x.type === 'pau' ? x.proximal : x.distal;
+    const first = zoneWords(x.proximal, ''), last = zoneWords(end, x.distalSide);
+    const from = x.root && x.proximal === '0' && x.type !== 'pau' ? 'von der Aortenwurzel' : first[1];
+    if (first[0] === last[0] && !(x.root && x.proximal === '0' && x.type !== 'pau')) return first[0];
+    if (zones.length === 1 && x.root) return 'der Aortenwurzel und der Aorta ascendens';
+    return from + ' ' + last[2];
+  }
+
+  function zoneText(x) {
+    const end = x.type === 'pau' ? x.proximal : x.distal;
+    return 'Zone ' + x.proximal + (end !== x.proximal ? ' bis ' + end : '');
   }
 
   const falseLumenTexts = { patent: 'Perfundiertes falsches Lumen', partial: 'Teilthrombosiertes falsches Lumen', thrombosed: 'Vollständig thrombosiertes falsches Lumen' };
   const supplyTexts = { true: 'aus dem wahren Lumen', false: 'aus dem falschen Lumen', both: 'aus beiden Lumina', dissected: 'mit Dissektion des Abgangs' };
 
   // Impression form: type, classification, extent and the decisive measures.
+  // Classifications are listed side by side because they disagree for arch and retrograde cases.
   function syndromeSentence(x, s) {
     const type = stanford(x, s);
-    let text = syndromeLabel(x.type) + (type ? ' Stanford Typ ' + type : '') + ' ' + extentText(x);
-    const details = [];
+    const text = syndromeLabel(x.type) + (type ? ' Stanford Typ ' + type : '') + ' ' + extentText(x);
+    const details = [zoneText(x)];
+    if (svsSts(x, s)) details.push('SVS/STS ' + svsSts(x, s));
+    if (tem(x, s)) details.push('TEM ' + tem(x, s));
     if (x.type === 'imh' && x.thickness) details.push('maximale Wanddicke ' + dec(x.thickness) + ' mm');
     if (x.type === 'pau' && x.depth) details.push('Tiefe ' + dec(x.depth) + ' mm');
     if (x.diameter) details.push('maximaler Aortendurchmesser ' + dec(x.diameter) + ' mm');
-    if (details.length) text += ' (' + details.join(', ') + ')';
-    return text;
+    return text + ' (' + details.join('; ') + ')';
   }
 
   // Branches are named in the nominative, like bypass endpoints; a deselected branch is left out.
@@ -876,7 +965,7 @@
     const sentences = [syndromeSentence(x, s) + '.'];
     if (x.type === 'dissection') {
       if (x.entry === 'unclear') sentences.push('Entry nicht sicher abgrenzbar.');
-      else if (x.entry) sentences.push('Entry ' + level(x.entry).at + '.');
+      else if (x.entry) sentences.push('Entry ' + zoneWords(x.entry, '')[3] + ' (Zone ' + x.entry + ').');
       if (x.falseLumen) sentences.push(falseLumenTexts[x.falseLumen] + '.');
       const branches = syndromeBranches(x, selected);
       if (branches.length) sentences.push('Gefäßabgänge: ' + branches.map(b => A.label(A.byId[b.vessel]) + ' ' + supplyTexts[b.supply]).join('; ') + '.');
@@ -1011,12 +1100,17 @@
     const selectedIds = A.selectedVessels(raw.regions);
     raw.aorticSyndromes.forEach((x, i) => {
       const name = 'Aortensyndrom ' + (i + 1) + ' (' + syndromeLabel(x.type) + ')';
-      if (!x.from || (x.type !== 'pau' && !x.to)) {
-        issues.push(name + ': bitte die Ausdehnung angeben.');
+      if (x.legacy) issues.push(name + ': ' + x.legacy + ' – bitte als Zonen angeben.');
+      if (!x.proximal || (x.type !== 'pau' && !x.distal)) {
+        if (!x.legacy) issues.push(name + ': bitte die Ausdehnung angeben.');
         return;
       }
-      if (!syndromeLevels(x).length) {
-        issues.push(name + ': Der distale Endpunkt liegt vor dem proximalen; bitte die Ausdehnung korrigieren.');
+      if (!syndromeZones(x).length) {
+        issues.push(name + ': Die distale Zone liegt vor der proximalen; bitte die Ausdehnung korrigieren.');
+        return;
+      }
+      if (x.type !== 'pau' && Number(x.distal) >= 10 && !x.distalSide) {
+        issues.push(name + ': bitte die Seite der Beckenarterie angeben.');
         return;
       }
       if (!syndromeVisible(x, raw.regions)) return; // not in the text while its regions are deselected
@@ -1033,7 +1127,7 @@
         if (x[key] && !number(x[key], max)) issues.push(name + ': ' + title + ' muss größer als 0 und höchstens ' + max + ' mm sein.');
       }
       if (x.type !== 'dissection') return;
-      if (x.entry && x.entry !== 'unclear' && !syndromeLevels(x).includes(x.entry)) {
+      if (x.entry && x.entry !== 'unclear' && !syndromeZones(x).includes(x.entry)) {
         issues.push(name + ': Das Entry liegt außerhalb der angegebenen Ausdehnung.');
       }
       const seen = new Set();
@@ -1287,7 +1381,7 @@
   }
 
   return {
-    config, limits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeLevels: syndromeLevels, aorticSyndromeStanford: stanford, endograftLinks: state => endograftLinks(sanitize(state)), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeZones: syndromeZones, aorticSyndromeRegions: syndromeRegions, aorticSyndromeVessels: syndromeVessels, aorticSyndromeClassification: (x, state) => ({ stanford: stanford(x, sanitize(state)), svsSts: svsSts(x, sanitize(state)), tem: tem(x, sanitize(state)) }), endograftLinks: state => endograftLinks(sanitize(state)), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });
