@@ -108,6 +108,48 @@
       ['unclear', 'Unklarer Typ'],
       ['unassessable', 'Nicht beurteilbar']
     ],
+    // Acute aortic syndromes span several aortic segments and are stored per examination.
+    aorticSyndromes: [
+      ['dissection', 'Aortendissektion'],
+      ['imh', 'Intramurales Hämatom'],
+      ['pau', 'Penetrierendes Aortenulkus']
+    ],
+    // Extent levels in anatomical order: [id, label, region, vessel, genitive, "von …", "bis in …", "in …"].
+    // Iliac levels only end an extent; side-specific wording avoids an undocumented "beidseits".
+    aorticLevels: [
+      ['root', 'Aortenwurzel', 'thorax', 'aortic-root-mid', 'der Aortenwurzel', 'von der Aortenwurzel', 'bis in die Aortenwurzel', 'in der Aortenwurzel'],
+      ['ascending', 'Aorta ascendens', 'thorax', 'aorta-ascending-mid', 'der Aorta ascendens', 'von der Aorta ascendens', 'bis in die Aorta ascendens', 'in der Aorta ascendens'],
+      ['arch', 'Aortenbogen', 'thorax', 'aortic-arch-mid', 'des Aortenbogens', 'vom Aortenbogen', 'bis in den Aortenbogen', 'im Aortenbogen'],
+      ['descending', 'Aorta descendens', 'thorax', 'aorta-descending-mid', 'der Aorta descendens', 'von der Aorta descendens', 'bis in die Aorta descendens', 'in der Aorta descendens'],
+      ['abdominal', 'Aorta abdominalis', 'abdomen', 'aorta-abdominal-mid', 'der Aorta abdominalis', 'von der Aorta abdominalis', 'bis in die Aorta abdominalis', 'in der Aorta abdominalis'],
+      ['iliac-r', 'A. iliaca communis rechts', 'pelvis', 'iliac-common-r', '', '', 'bis in die A. iliaca communis rechts', ''],
+      ['iliac-l', 'A. iliaca communis links', 'pelvis', 'iliac-common-l', '', '', 'bis in die A. iliaca communis links', ''],
+      ['iliac-both', 'Aa. iliacae communes beidseits', 'pelvis', '', '', '', 'bis in die Aa. iliacae communes beidseits', '']
+    ],
+    entries: [
+      ['', 'Nicht angegeben'],
+      ['root', 'Aortenwurzel'],
+      ['ascending', 'Aorta ascendens'],
+      ['arch', 'Aortenbogen'],
+      ['descending', 'Aorta descendens'],
+      ['abdominal', 'Aorta abdominalis'],
+      ['unclear', 'Nicht sicher abgrenzbar']
+    ],
+    falseLumens: [
+      ['', 'Nicht angegeben'],
+      ['patent', 'Perfundiert'],
+      ['partial', 'Teilthrombosiert'],
+      ['thrombosed', 'Vollständig thrombosiert']
+    ],
+    // Aortic branches whose origin can be described in a dissection.
+    dissectionBranches: ['brachiocephalic-mid', 'origin-cca-left-mid', 'origin-subclavian-left-mid', 'coeliac-mid', 'sma-mid', 'ima-mid', 'renal-r', 'renal-l', 'renal-accessory-r', 'renal-accessory-l', 'iliac-common-r', 'iliac-common-l'],
+    branchSupply: [
+      ['', 'Nicht angegeben'],
+      ['true', 'Aus dem wahren Lumen'],
+      ['false', 'Aus dem falschen Lumen'],
+      ['both', 'Aus beiden Lumina'],
+      ['dissected', 'Dissektion reicht in den Abgang']
+    ],
     // CT angiography only: plaque composition is visible, and calcium blooming can limit grading.
     plaques: [
       ['', 'Nicht angegeben'],
@@ -145,7 +187,10 @@
     subtotalMinPercent: 90,
     devices: 10, // stents per segment
     bypasses: 10,
-    endografts: 5
+    endografts: 5,
+    aorticSyndromes: 5,
+    branches: 12,
+    wall: 50 // intramural haematoma thickness and ulcer depth
   };
 
   const clone = x => JSON.parse(JSON.stringify(x));
@@ -160,6 +205,7 @@
       findings: {},
       bypasses: [],
       endografts: [],
+      aorticSyndromes: [],
       preview: { befund: '', beurteilung: '', lastBefund: '', lastBeurteilung: '', pending: false },
       lastTransfer: null
     };
@@ -194,6 +240,10 @@
 
   function newEndograft() {
     return { type: 'evar', endoleaks: [], sac: '', note: '' };
+  }
+
+  function newAorticSyndrome() {
+    return { type: 'dissection', from: '', to: '', entry: '', falseLumen: '', diameter: '', thickness: '', depth: '', branches: [], note: '' };
   }
 
   function emptyFinding() {
@@ -272,6 +322,27 @@
     };
   }
 
+  function sanitizeAorticSyndrome(x) {
+    x = x && typeof x === 'object' ? x : {};
+    const level = (v, iliac) => (config.aorticLevels.some(l => l[0] === v && (iliac || !v.startsWith('iliac'))) ? v : '');
+    const branch = b => (b && typeof b === 'object' ? b : {});
+    return {
+      type: enumValue(x.type, config.aorticSyndromes, 'dissection'),
+      from: level(x.from, false),
+      to: level(x.to, true),
+      entry: enumValue(x.entry, config.entries),
+      falseLumen: enumValue(x.falseLumen, config.falseLumens),
+      diameter: measure(x.diameter),
+      thickness: measure(x.thickness),
+      depth: measure(x.depth),
+      branches: (Array.isArray(x.branches) ? x.branches : []).slice(0, limits.branches).map(branch).map(b => ({
+        vessel: config.dissectionBranches.includes(b.vessel) ? b.vessel : '',
+        supply: enumValue(b.supply, config.branchSupply)
+      })),
+      note: str(x.note)
+    };
+  }
+
   function sanitize(raw) {
     const s = emptyState();
     if (!raw || typeof raw !== 'object') return s;
@@ -294,6 +365,7 @@
         devices: (Array.isArray(f.devices) ? f.devices : []).slice(0, limits.devices).map(sanitizeDevice)
       };
     }
+    s.aorticSyndromes = (Array.isArray(raw.aorticSyndromes) ? raw.aorticSyndromes : []).slice(0, limits.aorticSyndromes).map(sanitizeAorticSyndrome);
     s.endografts = (Array.isArray(raw.endografts) ? raw.endografts : []).slice(0, limits.endografts).map(sanitizeEndograft);
     s.bypasses = (Array.isArray(raw.bypasses) ? raw.bypasses : []).slice(0, limits.bypasses).map(sanitizeBypass);
     const p = raw.preview || {};
@@ -343,12 +415,14 @@
   function markNormal(state, region = null) {
     let s = clone(state);
     const scope = Array.isArray(region) ? region : [region];
+    const recorded = aorticRecordVessels(sanitize(s));
     for (const v of A.selectedVessels(s.regions)) {
       if (region && !v.regions.some(id => scope.includes(id))) continue;
       // Optional segments must be assessed individually before a bulk normal includes them.
       if (v.optional && finding(s, v.id).status === 'pending') continue;
       // A documented normal variant is not a pathology; "all normal" keeps it.
       if (finding(s, v.id).status === 'variant') continue;
+      if (recorded.has(v.id)) continue;
       s = setStatus(s, v.id, 'normal');
     }
     return s;
@@ -619,14 +693,116 @@
     return regions.includes(endograftInfo(e.type).region);
   }
 
+  const levelIndex = id => config.aorticLevels.findIndex(l => l[0] === id);
+  const level = id => {
+    const [, label, region, vessel, genitive, from, to, at] = config.aorticLevels[levelIndex(id)];
+    return { id, label, region, vessel, genitive, from, to, at };
+  };
+  const syndromeLabel = type => config.aorticSyndromes.find(x => x[0] === type)[1];
+
+  // Levels from the proximal to the distal end; a PAU has one location.
+  function syndromeLevels(x) {
+    if (!x.from) return [];
+    const end = x.type === 'pau' || !x.to ? x.from : x.to;
+    const a = levelIndex(x.from), b = levelIndex(end);
+    if (b < a) return [];
+    // "Beidseits" covers both iliac levels; a one-sided end covers only its own side.
+    return config.aorticLevels.slice(a, b + 1).map(l => l[0])
+      .filter(id => !id.startsWith('iliac') || id === end || (end === 'iliac-both'));
+  }
+
+  function syndromeVessels(x) {
+    const ids = syndromeLevels(x).flatMap(id => id === 'iliac-both' ? ['iliac-common-r', 'iliac-common-l'] : [level(id).vessel]);
+    return [...new Set(ids.filter(Boolean))];
+  }
+
+  function syndromeRegions(x) {
+    return [...new Set(syndromeLevels(x).map(id => level(id).region))];
+  }
+
+  // Shown while any region of its extent is selected; a partly deselected extent blocks the transfer.
+  function syndromeVisible(x, regions) {
+    return syndromeRegions(x).some(r => regions.includes(r));
+  }
+
+  // Stanford A needs documented involvement of the ascending aorta (or root). Stanford B needs an
+  // explicitly assessed ascending aorta outside the extent; otherwise no classification is given.
+  function stanford(x, s) {
+    if (x.type === 'pau') return '';
+    const levels = syndromeLevels(x);
+    if (levels.includes('root') || levels.includes('ascending')) return 'A';
+    if (!s.regions.includes('thorax')) return '';
+    return ['normal', 'variant', 'abnormal'].includes(finding(s, 'aorta-ascending-mid').status) ? 'B' : '';
+  }
+
+  function extentText(x) {
+    const levels = syndromeLevels(x);
+    if (!levels.length) return '';
+    const first = level(x.from);
+    if (levels.length === 1 || x.type === 'pau') return first.genitive;
+    return first.from + ' ' + level(x.to).to;
+  }
+
+  const falseLumenTexts = { patent: 'Perfundiertes falsches Lumen', partial: 'Teilthrombosiertes falsches Lumen', thrombosed: 'Vollständig thrombosiertes falsches Lumen' };
+  const supplyTexts = { true: 'aus dem wahren Lumen', false: 'aus dem falschen Lumen', both: 'aus beiden Lumina', dissected: 'mit Dissektion des Abgangs' };
+
+  // Impression form: type, classification, extent and the decisive measures.
+  function syndromeSentence(x, s) {
+    const type = stanford(x, s);
+    let text = syndromeLabel(x.type) + (type ? ' Stanford Typ ' + type : '') + ' ' + extentText(x);
+    const details = [];
+    if (x.type === 'imh' && x.thickness) details.push('maximale Wanddicke ' + dec(x.thickness) + ' mm');
+    if (x.type === 'pau' && x.depth) details.push('Tiefe ' + dec(x.depth) + ' mm');
+    if (x.diameter) details.push('maximaler Aortendurchmesser ' + dec(x.diameter) + ' mm');
+    if (details.length) text += ' (' + details.join(', ') + ')';
+    return text;
+  }
+
+  // Branches are named in the nominative, like bypass endpoints; a deselected branch is left out.
+  function syndromeBranches(x, selected) {
+    if (x.type !== 'dissection') return [];
+    return x.branches.filter(b => b.vessel && b.supply && selected.some(v => v.id === b.vessel));
+  }
+
+  function syndromeText(x, s, selected) {
+    const sentences = [syndromeSentence(x, s) + '.'];
+    if (x.type === 'dissection') {
+      if (x.entry === 'unclear') sentences.push('Entry nicht sicher abgrenzbar.');
+      else if (x.entry) sentences.push('Entry ' + level(x.entry).at + '.');
+      if (x.falseLumen) sentences.push(falseLumenTexts[x.falseLumen] + '.');
+      const branches = syndromeBranches(x, selected);
+      if (branches.length) sentences.push('Gefäßabgänge: ' + branches.map(b => A.label(A.byId[b.vessel]) + ' ' + supplyTexts[b.supply]).join('; ') + '.');
+    }
+    const note = withoutEndPunctuation(x.note);
+    if (note) sentences.push(note + '.');
+    return sentences.join(' ');
+  }
+
+  // Sorted with dissections of single segments; the order implies no acuity.
+  function syndromeSeverity(x) {
+    return x.type === 'pau' ? 93 : 100;
+  }
+
+  // Segments documented by a shown acute aortic syndrome (its extent and the branches a dissection
+  // extends into) or as an endograft's aortic segment. They need no lesion of their own and are
+  // left out of a bulk "normal".
+  function aorticRecordVessels(s) {
+    const ids = new Set(s.endografts.filter(e => endograftVisible(e, s.regions)).map(e => endograftInfo(e.type).vessel));
+    for (const x of s.aorticSyndromes.filter(y => syndromeVisible(y, s.regions))) {
+      syndromeVessels(x).forEach(id => ids.add(id));
+      if (x.type === 'dissection') x.branches.filter(b => b.supply === 'dissected' && b.vessel).forEach(b => ids.add(b.vessel));
+    }
+    return ids;
+  }
+
   // An untouched lesion next to a documented stent is the placeholder from setStatus, not a finding.
   function isEmptyLesion(l) {
     return l.stenosis === 'unspecified' && !l.pathologies.length && !lesionDetailKeys.some(k => l[k]);
   }
 
-  function reportedLesions(f) {
-    const lesions = f.devices.length ? f.lesions.filter(l => !isEmptyLesion(l)) : f.lesions;
-    return lesions.length || f.devices.length ? lesions : [newLesion()];
+  function reportedLesions(f, recorded = false) {
+    const lesions = f.devices.length || recorded ? f.lesions.filter(l => !isEmptyLesion(l)) : f.lesions;
+    return lesions.length || f.devices.length || recorded ? lesions : [newLesion()];
   }
 
   // Fixed sort order for the impression; it does not imply undocumented acuity.
@@ -700,7 +876,7 @@
 
   function validate(raw) {
     raw = sanitize(raw);
-    const issues = [];
+    const issues = [], recorded = aorticRecordVessels(raw);
     for (const v of A.selectedVessels(raw.regions || [])) {
       const f = finding(raw, v.id);
       if (['normal', 'abnormal'].includes(f.status) && runoffObservations(f).length > 1) {
@@ -715,15 +891,54 @@
         if (f.variants.includes('other') && !f.variantNote.trim()) issues.push(A.label(v) + ': Bitte die sonstige Normvariante im Freitext beschreiben.');
       }
       if (f.status !== 'abnormal') continue;
-      if (!f.lesions.length && !f.devices.length) issues.push(A.label(v) + ': Pathologie noch nicht spezifiziert.');
+      if (!f.lesions.length && !f.devices.length && !recorded.has(v.id)) issues.push(A.label(v) + ': Pathologie noch nicht spezifiziert.');
       for (const l of f.lesions) {
-        if (f.devices.length && isEmptyLesion(l)) continue;
+        if ((f.devices.length || recorded.has(v.id)) && isEmptyLesion(l)) continue;
         issues.push(...lesionIssues(v, l, raw.modality));
       }
       for (const d of f.devices) {
         if (!d.patency) issues.push(A.label(v) + ': ' + (d.kind === 'stentgraft' ? 'Stentgraft' : 'Stent') + ' – bitte die Durchgängigkeit angeben.');
       }
     }
+    const selectedIds = A.selectedVessels(raw.regions);
+    raw.aorticSyndromes.forEach((x, i) => {
+      const name = 'Aortensyndrom ' + (i + 1) + ' (' + syndromeLabel(x.type) + ')';
+      if (!x.from || (x.type !== 'pau' && !x.to)) {
+        issues.push(name + ': bitte die Ausdehnung angeben.');
+        return;
+      }
+      if (!syndromeLevels(x).length) {
+        issues.push(name + ': Der distale Endpunkt liegt vor dem proximalen; bitte die Ausdehnung korrigieren.');
+        return;
+      }
+      if (!syndromeVisible(x, raw.regions)) return; // not in the text while its regions are deselected
+      for (const r of syndromeRegions(x).filter(r => !raw.regions.includes(r))) {
+        issues.push(name + ': Die Ausdehnung reicht in die nicht ausgewählte Region „' + A.regions.find(y => y.id === r).label + '“; bitte die Region auswählen oder die Ausdehnung anpassen.');
+      }
+      for (const id of syndromeVessels(x)) {
+        if (finding(raw, id).status === 'normal') issues.push(name + ': ' + A.label(A.byId[id]) + ' ist als unauffällig markiert; bitte den Status anpassen.');
+      }
+      // Wall thickness belongs to an intramural haematoma, depth to an ulcer; other values stay stored.
+      for (const key of ['diameter', ...{ imh: ['thickness'], pau: ['depth'] }[x.type] || []]) {
+        const max = key === 'diameter' ? limits.diameter : limits.wall;
+        const title = { diameter: 'Aortendurchmesser', thickness: 'Wanddicke', depth: 'Ulkustiefe' }[key];
+        if (x[key] && !number(x[key], max)) issues.push(name + ': ' + title + ' muss größer als 0 und höchstens ' + max + ' mm sein.');
+      }
+      if (x.type !== 'dissection') return;
+      if (x.entry && x.entry !== 'unclear' && !syndromeLevels(x).includes(x.entry)) {
+        issues.push(name + ': Das Entry liegt außerhalb der angegebenen Ausdehnung.');
+      }
+      const seen = new Set();
+      x.branches.forEach((b, j) => {
+        const label = name + ', Abgang ' + (j + 1);
+        if (!b.vessel || !b.supply) issues.push(label + ': bitte Gefäß und Versorgung angeben.');
+        else if (seen.has(b.vessel)) issues.push(label + ': ' + A.label(A.byId[b.vessel]) + ' ist mehrfach angegeben.');
+        else if (b.supply === 'dissected' && selectedIds.some(v => v.id === b.vessel) && finding(raw, b.vessel).status === 'normal') {
+          issues.push(label + ': ' + A.label(A.byId[b.vessel]) + ' ist als unauffällig markiert, die Dissektion reicht aber in den Abgang; bitte den Status anpassen.');
+        }
+        seen.add(b.vessel);
+      });
+    });
     raw.endografts.forEach((e, i) => {
       if (!endograftVisible(e, raw.regions)) return; // not in the text while its region is deselected
       const info = endograftInfo(e.type), name = 'Aortenprothese ' + (i + 1) + ' (' + info.name + ')';
@@ -749,6 +964,11 @@
 
   function normalizeMeasurements(s) {
     for (const e of s.endografts) e.sac = number(e.sac);
+    for (const x of s.aorticSyndromes) {
+      x.diameter = number(x.diameter);
+      x.thickness = number(x.thickness, limits.wall);
+      x.depth = number(x.depth, limits.wall);
+    }
     for (const f of Object.values(s.findings)) {
       f.diameter = number(f.diameter);
       for (const l of f.lesions) {
@@ -802,9 +1022,10 @@
   // non-optional segments (majorGenitive), or one side of a region without unpaired segments.
   // Otherwise the normal segments are listed one by one.
   // Normal-marked segments whose normal statement would contradict other documentation:
-  // reduced/absent runoff, or the aortic segment of a reported endograft.
+  // reduced/absent runoff, the aortic segment of a reported endograft, a segment inside an acute
+  // aortic syndrome, or a branch into which a dissection extends.
   function contradictedNormals(s) {
-    const ids = new Set(s.endografts.filter(e => endograftVisible(e, s.regions)).map(e => endograftInfo(e.type).vessel));
+    const ids = aorticRecordVessels(s);
     for (const [id, f] of Object.entries(s.findings)) if (contradictsNormal(f)) ids.add(id);
     return new Set([...ids].filter(id => finding(s, id).status === 'normal'));
   }
@@ -844,7 +1065,7 @@
     let assessed = 0;
     const runoff = calfRunoff(s, selected);
     const summary = [...runoff.summary], variantSummary = [];
-    const contradicted = contradictedNormals(s);
+    const contradicted = contradictedNormals(s), recorded = aorticRecordVessels(s);
     for (const { region, vessels } of groups) {
       const normal = [], limited = [], abnormal = [], variants = [];
       for (const v of vessels) {
@@ -870,7 +1091,7 @@
           limited.push(v);
           continue;
         }
-        for (const l of reportedLesions(f)) {
+        for (const l of reportedLesions(f, recorded.has(v.id))) {
           abnormal.push(lesionText(v, l));
           summary.push({ text: impressionText(v, l), priority: severity(l) });
         }
@@ -883,6 +1104,11 @@
         abnormal.unshift(endograftText(e)); // the endograft frames the region's findings
         summary.push({ text: endograftSentence(e) + '.', priority: endograftSeverity(e) });
       }
+      // The syndrome opens the paragraph of the first selected region of its extent, before endografts.
+      const syndromes = s.aorticSyndromes.filter(x => syndromeVisible(x, s.regions) &&
+        region.scope.includes(syndromeRegions(x).find(r => s.regions.includes(r))));
+      abnormal.unshift(...syndromes.map(x => syndromeText(x, s, selected)));
+      for (const x of syndromes) summary.push({ text: syndromeSentence(x, s) + '.', priority: syndromeSeverity(x) });
       const bypasses = s.bypasses.filter(b => b.from !== b.to && bypassVisible(b, selected) && vessels.some(v => v.id === b.from));
       for (const b of bypasses) {
         abnormal.push(bypassText(b));
@@ -926,7 +1152,7 @@
   }
 
   return {
-    config, limits, emptyState, newDevice, newBypass, newEndograft, modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeLevels: syndromeLevels, aorticSyndromeStanford: stanford, modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });

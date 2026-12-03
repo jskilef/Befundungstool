@@ -83,6 +83,8 @@
     panel.append(legend);
     const matrix = el('div', null, { id: 'mraVessels' });
     panel.append(matrix);
+    const syndromeSection = el('section', null, { class: 'mra-region', id: 'mraAorticSyndromes' });
+    panel.append(syndromeSection);
     const bypassSection = el('section', null, { class: 'mra-region', id: 'mraBypasses' });
     panel.append(bypassSection);
     const endograftSection = el('section', null, { class: 'mra-region', id: 'mraEndografts' });
@@ -448,6 +450,86 @@
       state.endografts.forEach((e, i) => endograftSection.append(endograftEditor(e, i, state.regions)));
     }
 
+    // Acute aortic syndromes span aortic levels (E.config.aorticLevels) from the thorax to the pelvis.
+    const syndromeRegions = ['thorax', 'abdomen'];
+
+    function branchEditor(x, index, j, selected) {
+      const b = x.branches[j], row = el('div', null, { class: 'mra-input-grid', 'data-branch-index': j });
+      const change = (key, value) => commit(s => { s.aorticSyndromes[index].branches[j][key] = value; }, false);
+      const vessels = [['', 'Bitte wählen'], ...E.config.dissectionBranches.filter(id => selected.some(v => v.id === id)).map(id => [id, A.label(A.byId[id])])];
+      if (b.vessel && !vessels.some(v => v[0] === b.vessel)) vessels.push([b.vessel, A.label(A.byId[b.vessel]) + ' (Region nicht ausgewählt)']);
+      row.append(
+        select('Gefäßabgang', vessels, b.vessel, value => change('vessel', value), { 'data-field': 'branch-vessel' }),
+        select('Versorgung', E.config.branchSupply, b.supply, value => change('supply', value), { 'data-field': 'branch-supply' }),
+        button('Abgang entfernen', () => commit(s => s.aorticSyndromes[index].branches.splice(j, 1)), { class: 'mra-small', 'data-action': 'remove-branch' })
+      );
+      return row;
+    }
+
+    function syndromeEditor(x, index, state, selected) {
+      const card = el('div', null, { class: 'mra-lesion', 'data-syndrome-index': index });
+      const head = el('div', null, { class: 'mra-actions' });
+      head.append(el('strong', 'Aortensyndrom ' + (index + 1)), button('Entfernen', () => commit(s => s.aorticSyndromes.splice(index, 1)), { 'data-action': 'remove-aortic-syndrome' }));
+      card.append(head);
+      // Type-specific values stay stored when the type changes; the engine ignores them.
+      const change = (key, value, redraw = false) => commit(s => { s.aorticSyndromes[index][key] = value; }, redraw);
+      const levels = E.config.aorticLevels.map(([id, label]) => [id, label]);
+      const pau = x.type === 'pau';
+      const grid = el('div', null, { class: 'mra-input-grid' });
+      grid.append(
+        select('Art', E.config.aorticSyndromes, x.type, value => change('type', value, true), { 'data-field': 'syndrome-type' }),
+        select(pau ? 'Lokalisation' : 'Von (proximal)', [['', 'Bitte wählen'], ...levels.filter(l => !l[0].startsWith('iliac'))], x.from, value => change('from', value, true), { 'data-field': 'syndrome-from' })
+      );
+      if (!pau) grid.append(select('Bis (distal)', [['', 'Bitte wählen'], ...levels], x.to, value => change('to', value, true), { 'data-field': 'syndrome-to' }));
+      if (x.type === 'dissection') {
+        grid.append(
+          select('Entry', E.config.entries, x.entry, value => change('entry', value), { 'data-field': 'syndrome-entry' }),
+          select('Falsches Lumen', E.config.falseLumens, x.falseLumen, value => change('falseLumen', value), { 'data-field': 'syndrome-false-lumen' })
+        );
+      }
+      const measure = (title, key, max) => textField(title, x[key], value => change(key, value), { type: 'number', min: '0.1', max: String(max), step: 'any', 'data-field': 'syndrome-' + key });
+      grid.append(measure('Maximaler Aortendurchmesser (mm, optional)', 'diameter', E.limits.diameter));
+      if (x.type === 'imh') grid.append(measure('Maximale Wanddicke (mm, optional)', 'thickness', E.limits.wall));
+      if (pau) grid.append(measure('Ulkustiefe (mm, optional)', 'depth', E.limits.wall));
+      card.append(grid);
+      if (!pau && x.from && x.to) {
+        const type = E.aorticSyndromeStanford(x, state);
+        card.append(el('p', type
+          ? 'Stanford-Klassifikation (aus der Ausdehnung): Typ ' + type
+          : 'Keine Stanford-Klassifikation: Dafür muss die Aorta ascendens beteiligt oder ausdrücklich beurteilt sein.', { class: 'hint', 'data-field': 'syndrome-stanford' }));
+      }
+      if (x.type === 'dissection') {
+        const candidates = E.config.dissectionBranches.filter(id => selected.some(v => v.id === id));
+        const branches = el('details', null, { open: x.branches.length > 0, 'data-section': 'branches' });
+        branches.append(el('summary', 'Gefäßabgänge (' + x.branches.length + ')'));
+        x.branches.forEach((_, j) => branches.append(branchEditor(x, index, j, selected)));
+        branches.append(button('+ Gefäßabgang', () => commit(s => {
+          if (s.aorticSyndromes[index].branches.length < E.limits.branches) s.aorticSyndromes[index].branches.push({ vessel: '', supply: '' });
+        }), { 'data-action': 'add-branch', disabled: !candidates.length || x.branches.length >= E.limits.branches }));
+        card.append(branches);
+      }
+      card.append(textField('Zusatz (optional)', x.note, value => change('note', value), { 'data-field': 'syndrome-note', maxlength: '3000' }));
+      const levelIds = E.aorticSyndromeLevels(x);
+      const regions = [...new Set(levelIds.map(id => E.config.aorticLevels.find(l => l[0] === id)[2]))];
+      if (regions.length && !regions.some(r => state.regions.includes(r))) {
+        card.append(el('p', 'Nicht im Befundtext, solange keine Region der Ausdehnung ausgewählt ist.', { class: 'hint' }));
+      }
+      return card;
+    }
+
+    function renderAorticSyndromes() {
+      syndromeSection.replaceChildren();
+      const state = E.sanitize(get()), selected = A.selectedVessels(state.regions);
+      const available = state.regions.some(id => syndromeRegions.includes(id));
+      const heading = el('div', null, { class: 'mra-region-heading' });
+      heading.append(el('h3', 'Akutes Aortensyndrom (' + state.aorticSyndromes.length + ')'), button('+ Aortensyndrom', () => commit(s => {
+        if (s.aorticSyndromes.length < E.limits.aorticSyndromes) s.aorticSyndromes.push(E.newAorticSyndrome());
+      }), { 'data-action': 'add-aortic-syndrome', disabled: !available || state.aorticSyndromes.length >= E.limits.aorticSyndromes }));
+      syndromeSection.append(heading);
+      if (!available && !state.aorticSyndromes.length) syndromeSection.append(el('p', 'Dissektion, intramurales Hämatom und penetrierendes Ulkus; verfügbar mit der Region „Thorakale Aorta“ oder „Abdominelle Aorta“.', { class: 'hint' }));
+      state.aorticSyndromes.forEach((x, i) => syndromeSection.append(syndromeEditor(x, i, state, selected)));
+    }
+
     function renderPreview() {
       latest = E.generate(get());
       stats.textContent = latest.assessed + ' von ' + latest.total + ' Gefäßabschnitten beurteilt · ' + latest.pending + ' noch offen';
@@ -468,6 +550,7 @@
       modality.querySelector('select').value = E.sanitize(get()).modality;
       renderRegions();
       renderVessels();
+      renderAorticSyndromes();
       renderBypasses();
       renderEndografts();
       renderPreview();
