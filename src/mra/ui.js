@@ -440,8 +440,17 @@
         if (e.patency === 'stenosis') grid.append(select('Stenosegrad', E.config.restenosisGrades, e.grade, value => change('grade', value), { 'data-field': 'endograft-grade' }));
         grid.append(
           select('Anastomosen', E.config.anastomoses, e.anastomosis, value => change('anastomosis', value, true), { 'data-field': 'endograft-anastomosis' }),
-          select('Periprothetisch', E.config.perigraft, e.perigraft, value => change('perigraft', value), { 'data-field': 'endograft-perigraft' })
+          select('Periprothetisch', E.config.perigraft, e.perigraft, value => change('perigraft', value, true), { 'data-field': 'endograft-perigraft' })
         );
+        if (e.type === 'bifurcated' && ['distal', 'both'].includes(e.anastomosis)) {
+          grid.append(select('Seite der distalen Anastomose', E.config.anastomosisSides, e.anastomosisSide, value => change('anastomosisSide', value), { 'data-field': 'endograft-anastomosis-side' }));
+        }
+        if (['fluid', 'gas', 'fluid-gas'].includes(e.perigraft)) {
+          grid.append(
+            select('Kontrastmittelanreicherung', E.config.perigraftEnhancement, e.perigraftEnhancement, value => change('perigraftEnhancement', value), { 'data-field': 'endograft-perigraft-enhancement' }),
+            select('Verlauf (periprothetisch)', E.config.perigraftCourse, e.perigraftCourse, value => change('perigraftCourse', value), { 'data-field': 'endograft-perigraft-course' })
+          );
+        }
         if (['proximal', 'distal', 'both'].includes(e.anastomosis)) {
           grid.append(textField('Maximaler Durchmesser des Anastomosenaneurysmas (mm, optional)', e.anastomosisDiameter, value => change('anastomosisDiameter', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-anastomosis-diameter' }));
         }

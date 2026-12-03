@@ -128,6 +128,13 @@
       ['distal', 'Anastomosenaneurysma distal'],
       ['both', 'Anastomosenaneurysmen proximal und distal']
     ],
+    // A Y graft has two distal anastomoses; the side is required for a distal aneurysm there.
+    anastomosisSides: [
+      ['', 'Bitte wählen'],
+      ['r', 'rechts'],
+      ['l', 'links'],
+      ['both', 'beidseits']
+    ],
     // Described, never interpreted: early postoperative fluid or gas can be expected.
     perigraft: [
       ['', 'Nicht angegeben'],
@@ -135,6 +142,19 @@
       ['fluid', 'Periprothetische Flüssigkeit'],
       ['gas', 'Periprothetische Luft'],
       ['fluid-gas', 'Periprothetische Flüssigkeit und Luft']
+    ],
+    // Descriptors that separate expected seroma from suspicious collections; still no diagnosis.
+    perigraftEnhancement: [
+      ['', 'Nicht angegeben'],
+      ['none', 'Ohne Kontrastmittelanreicherung'],
+      ['rim', 'Mit randständiger Kontrastmittelanreicherung']
+    ],
+    perigraftCourse: [
+      ['', 'Nicht angegeben'],
+      ['new', 'Neu aufgetreten'],
+      ['increasing', 'Zunehmend'],
+      ['stable', 'Unverändert'],
+      ['decreasing', 'Abnehmend']
     ],
     endoleaks: [
       ['none', 'Kein Endoleak'],
@@ -285,7 +305,8 @@
 
   function newEndograft() {
     return {
-      type: 'evar', endoleaks: [], sac: '', sacPrior: '', sacTrend: '', patency: '', grade: '', anastomosis: '', anastomosisDiameter: '', perigraft: '',
+      type: 'evar', endoleaks: [], sac: '', sacPrior: '', sacTrend: '', patency: '', grade: '', anastomosis: '', anastomosisSide: '', anastomosisDiameter: '',
+      perigraft: '', perigraftEnhancement: '', perigraftCourse: '',
       landing: '', dsine: '', falseLumen: '', note: ''
     };
   }
@@ -372,7 +393,10 @@
       grade: enumValue(e.grade, config.restenosisGrades),
       anastomosis: enumValue(e.anastomosis, config.anastomoses),
       anastomosisDiameter: measure(e.anastomosisDiameter),
+      anastomosisSide: enumValue(e.anastomosisSide, config.anastomosisSides),
       perigraft: enumValue(e.perigraft, config.perigraft),
+      perigraftEnhancement: enumValue(e.perigraftEnhancement, config.perigraftEnhancement),
+      perigraftCourse: enumValue(e.perigraftCourse, config.perigraftCourse),
       landing: config.fetLandingZones.includes(e.landing) ? e.landing : '',
       dsine: enumValue(e.dsine, config.dsine),
       falseLumen: enumValue(e.falseLumen, config.falseLumens),
@@ -773,6 +797,24 @@
     'fluid-gas': 'periprothetische Flüssigkeit und Luft'
   };
 
+  const perigraftEnhancementTexts = { none: 'ohne Kontrastmittelanreicherung', rim: 'mit randständiger Kontrastmittelanreicherung' };
+  const perigraftCourseTexts = {
+    new: 'im Vergleich zur Voruntersuchung neu aufgetreten',
+    increasing: 'im Vergleich zur Voruntersuchung zunehmend',
+    stable: 'im Vergleich zur Voruntersuchung unverändert',
+    decreasing: 'im Vergleich zur Voruntersuchung abnehmend'
+  };
+  const sideWords = { r: 'rechts', l: 'links', both: 'beidseits' };
+
+  // A Y graft names the side of its distal anastomoses.
+  function anastomosisText(e) {
+    const side = e.type === 'bifurcated' && ['distal', 'both'].includes(e.anastomosis) ? e.anastomosisSide : '';
+    if (!side) return anastomosisTexts[e.anastomosis];
+    const distal = side === 'both' ? 'den distalen Anastomosen beidseits' : 'der distalen Anastomose ' + sideWords[side];
+    if (e.anastomosis === 'distal') return (side === 'both' ? 'Anastomosenaneurysmen an ' : 'Anastomosenaneurysma an ') + distal;
+    return 'Anastomosenaneurysmen an der proximalen Anastomose und an ' + distal;
+  }
+
   // Open repair: "Z. n. Ersatz der Aorta ascendens: Prothese regelrecht durchgängig, kein Anastomosenaneurysma".
   function openRepairParts(e) {
     const parts = [];
@@ -784,9 +826,14 @@
     }
     if (e.anastomosis) {
       const aneurysm = e.anastomosis !== 'none' && e.anastomosisDiameter;
-      parts.push(anastomosisTexts[e.anastomosis] + (aneurysm ? ' (maximaler Durchmesser ' + dec(e.anastomosisDiameter) + ' mm)' : ''));
+      parts.push(anastomosisText(e) + (aneurysm ? ' (maximaler Durchmesser ' + dec(e.anastomosisDiameter) + ' mm)' : ''));
     }
-    if (e.perigraft) parts.push(perigraftTexts[e.perigraft]);
+    if (e.perigraft) {
+      const finding = ['fluid', 'gas', 'fluid-gas'].includes(e.perigraft);
+      parts.push(perigraftTexts[e.perigraft] +
+        (finding && e.perigraftEnhancement ? ' ' + perigraftEnhancementTexts[e.perigraftEnhancement] : '') +
+        (finding && e.perigraftCourse ? ', ' + perigraftCourseTexts[e.perigraftCourse] : ''));
+    }
     return parts;
   }
 
@@ -886,7 +933,10 @@
     if (info.surgical) {
       ranks.push(e.patency === 'occluded' ? 95 : e.patency === 'stenosis' ? { severe: 80, moderate: 60, mild: 40 }[e.grade] || 50 : e.patency === 'unassessable' ? 15 : 7);
       if (['proximal', 'distal', 'both'].includes(e.anastomosis)) ranks.push(85);
-      if (['fluid', 'gas', 'fluid-gas'].includes(e.perigraft)) ranks.push(50);
+      // Gas, rim enhancement or growth sort before plain fluid; the order implies no diagnosis.
+      if (['fluid', 'gas', 'fluid-gas'].includes(e.perigraft)) {
+        ranks.push(e.perigraft !== 'fluid' || e.perigraftEnhancement === 'rim' || ['new', 'increasing'].includes(e.perigraftCourse) ? 70 : 50);
+      }
     }
     if (info.endo) {
       // A growing sac sorts like an aneurysm; the label "endotension" is never derived.
@@ -1213,6 +1263,9 @@
       // Values of the other prosthesis kind stay stored but are neither checked nor reported.
       if (info.surgical) {
         if (!e.patency) issues.push(name + ': bitte die Durchgängigkeit angeben.');
+        if (e.type === 'bifurcated' && ['distal', 'both'].includes(e.anastomosis) && !e.anastomosisSide) {
+          issues.push(name + ': bitte die Seite der distalen Anastomose angeben.');
+        }
         if (e.anastomosis !== 'none' && e.anastomosis && e.anastomosisDiameter && !number(e.anastomosisDiameter)) {
           issues.push(name + ': Durchmesser des Anastomosenaneurysmas muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
         }
