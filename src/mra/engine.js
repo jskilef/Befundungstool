@@ -104,6 +104,13 @@
       ['ascending', 'Aorta-ascendens-Ersatz (offen)', 'thorax', 'aorta-ascending-mid', 'open', 'Ersatz der Aorta ascendens', 'Aorta-ascendens-Ersatz'],
       ['arch', 'Aortenbogenersatz (offen)', 'thorax', 'aortic-arch-mid', 'open', 'Aortenbogenersatz', 'Aortenbogenersatz']
     ],
+    // Course of the aneurysm sac after endovascular repair, as documented by the reader.
+    sacTrends: [
+      ['', 'Nicht angegeben'],
+      ['regression', 'Größenregredient'],
+      ['stable', 'Größenkonstant'],
+      ['growth', 'Größenprogredient']
+    ],
     anastomoses: [
       ['', 'Nicht angegeben'],
       ['none', 'Kein Anastomosenaneurysma'],
@@ -260,7 +267,7 @@
   }
 
   function newEndograft() {
-    return { type: 'evar', endoleaks: [], sac: '', patency: '', grade: '', anastomosis: '', anastomosisDiameter: '', perigraft: '', note: '' };
+    return { type: 'evar', endoleaks: [], sac: '', sacPrior: '', sacTrend: '', patency: '', grade: '', anastomosis: '', anastomosisDiameter: '', perigraft: '', note: '' };
   }
 
   function newAorticSyndrome() {
@@ -339,6 +346,8 @@
       type: enumValue(e.type, config.endografts, 'evar'),
       endoleaks: config.endoleaks.filter(x => Array.isArray(e.endoleaks) && e.endoleaks.includes(x[0])).map(x => x[0]),
       sac: measure(e.sac),
+      sacPrior: measure(e.sacPrior),
+      sacTrend: enumValue(e.sacTrend, config.sacTrends),
       patency: enumValue(e.patency, config.bypassPatency),
       grade: enumValue(e.grade, config.restenosisGrades),
       anastomosis: enumValue(e.anastomosis, config.anastomoses),
@@ -722,9 +731,41 @@
     return parts.length ? text + ': ' + parts.join(', ') : text;
   }
 
-  function endograftSentence(e) {
+  // An aneurysm lesion on an endograft's aortic segment is the treated aneurysm when it carries
+  // nothing but the aneurysm, its position and diameter, and it is the only such lesion there.
+  // The endograft sentence then names it ("Z. n. EVAR bei Aneurysma der Aorta abdominalis …")
+  // and the lesion is not reported twice. Anything more keeps both sentences.
+  function isTreatedAneurysm(l) {
+    return l.pathologies.length === 1 && l.pathologies[0] === 'aneurysm' && ['unspecified', 'none'].includes(l.stenosis) &&
+      lesionDetailKeys.every(k => k === 'diameter' || !l[k]);
+  }
+
+  function endograftLinks(s) {
+    const links = new Map(), used = new Set();
+    s.endografts.forEach((e, i) => {
+      const info = endograftInfo(e.type), f = finding(s, info.vessel);
+      if (info.open || !endograftVisible(e, s.regions) || used.has(info.vessel) || f.status !== 'abnormal') return;
+      const candidates = f.lesions.filter(isTreatedAneurysm);
+      if (candidates.length !== 1) return;
+      used.add(info.vessel);
+      links.set(i, { vessel: A.byId[info.vessel], lesion: candidates[0] });
+    });
+    return links;
+  }
+
+  const sacTrendTexts = { regression: 'größenregredient', stable: 'größenkonstant', growth: 'größenprogredient' };
+
+  function sacDetails(e, link) {
+    const sac = e.sac || (link && link.lesion.diameter), details = [];
+    if (sac) details.push('maximaler Durchmesser des Aneurysmasacks ' + dec(sac) + ' mm');
+    if (e.sacPrior) details.push('in der Voruntersuchung ' + dec(e.sacPrior) + ' mm');
+    if (e.sacTrend) details.push((details.length ? '' : 'Aneurysmasack ') + sacTrendTexts[e.sacTrend]);
+    return details;
+  }
+
+  function endograftSentence(e, link = null) {
     if (endograftInfo(e.type).open) return openRepairSentence(e);
-    let text = 'Z. n. ' + endograftInfo(e.type).name;
+    let text = 'Z. n. ' + endograftInfo(e.type).name + (link ? ' bei Aneurysma ' + target(link.vessel, link.lesion) : '');
     if (e.endoleaks.includes('none')) text += ' ohne nachweisbares Endoleak';
     else if (e.endoleaks.includes('unassessable')) text += ', Endoleak nicht beurteilbar';
     else if (e.endoleaks.length) {
@@ -732,13 +773,14 @@
       if (e.endoleaks.includes('unclear')) kinds.push('unklaren Typs');
       text += ' mit Endoleak ' + join(kinds);
     }
-    if (e.sac) text += ' (maximaler Durchmesser des Aneurysmasacks ' + dec(e.sac) + ' mm)';
+    const details = sacDetails(e, link);
+    if (details.length) text += ' (' + details.join(', ') + ')';
     return text;
   }
 
-  function endograftText(e) {
+  function endograftText(e, link = null) {
     const note = withoutEndPunctuation(e.note);
-    return endograftSentence(e) + (note ? '; ' + note : '') + '.';
+    return endograftSentence(e, link) + (note ? '; ' + note : '') + '.';
   }
 
   // Type I and III need treatment, so they sort with occlusions; the order implies no acuity.
@@ -749,8 +791,10 @@
       const perigraft = ['fluid', 'gas', 'fluid-gas'].includes(e.perigraft) ? 50 : 7;
       return Math.max(patency, anastomosis, perigraft);
     }
+    // A growing sac sorts like an aneurysm; the label "endotension" is never derived.
+    const growth = e.sacTrend === 'growth' ? 85 : 7;
     const ranks = { '1a': 92, '1b': 92, 3: 92, unclear: 60, 2: 50, 4: 30, unassessable: 15, none: 7 };
-    return Math.max(7, ...e.endoleaks.map(x => ranks[x]));
+    return Math.max(growth, ...e.endoleaks.map(x => ranks[x]));
   }
 
   function endograftVisible(e, regions) {
@@ -1003,6 +1047,7 @@
         seen.add(b.vessel);
       });
     });
+    const links = endograftLinks(raw);
     raw.endografts.forEach((e, i) => {
       if (!endograftVisible(e, raw.regions)) return; // not in the text while its region is deselected
       const info = endograftInfo(e.type), name = 'Aortenprothese ' + (i + 1) + ' (' + info.short + ')';
@@ -1017,7 +1062,18 @@
         if (e.endoleaks.length > 1 && e.endoleaks.some(x => exclusiveEndoleaks.includes(x))) {
           issues.push(name + ': „kein Endoleak“ bzw. „nicht beurteilbar“ widerspricht weiteren Endoleak-Angaben.');
         }
-        if (e.sac && !number(e.sac)) issues.push(name + ': Durchmesser des Aneurysmasacks muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
+        for (const [key, title] of [['sac', 'Durchmesser des Aneurysmasacks'], ['sacPrior', 'Durchmesser in der Voruntersuchung']]) {
+          if (e[key] && !number(e[key])) issues.push(name + ': ' + title + ' muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
+        }
+        const link = links.get(i), aneurysm = link && number(link.lesion.diameter), sac = number(e.sac) || aneurysm;
+        if (aneurysm && number(e.sac) && Number(aneurysm) !== Number(number(e.sac))) {
+          issues.push(name + ': Durchmesser des behandelten Aneurysmas (' + dec(aneurysm) + ' mm) und des Aneurysmasacks (' + dec(number(e.sac)) + ' mm) widersprechen sich; bitte abgleichen.');
+        }
+        const prior = number(e.sacPrior);
+        if (prior && !sac) issues.push(name + ': Zum Vorwert bitte den aktuellen Durchmesser des Aneurysmasacks angeben.');
+        if (prior && sac && ((e.sacTrend === 'growth' && Number(sac) <= Number(prior)) || (e.sacTrend === 'regression' && Number(sac) >= Number(prior)))) {
+          issues.push(name + ': Verlauf des Aneurysmasacks und Durchmesser widersprechen sich.');
+        }
       }
       if (finding(raw, info.vessel).status === 'normal') {
         issues.push(name + ': ' + A.label(A.byId[info.vessel]) + ' ist als unauffällig markiert; bitte den Status anpassen.');
@@ -1038,6 +1094,7 @@
     for (const e of s.endografts) {
       e.sac = number(e.sac);
       e.anastomosisDiameter = number(e.anastomosisDiameter);
+      e.sacPrior = number(e.sacPrior);
     }
     for (const x of s.aorticSyndromes) {
       x.diameter = number(x.diameter);
@@ -1141,6 +1198,7 @@
     const runoff = calfRunoff(s, selected);
     const summary = [...runoff.summary], variantSummary = [];
     const contradicted = contradictedNormals(s), recorded = aorticRecordVessels(s);
+    const links = endograftLinks(s), linkedLesions = new Set([...links.values()].map(x => x.lesion));
     for (const { region, vessels } of groups) {
       const normal = [], limited = [], abnormal = [], variants = [];
       for (const v of vessels) {
@@ -1167,6 +1225,7 @@
           continue;
         }
         for (const l of reportedLesions(f, recorded.has(v.id))) {
+          if (linkedLesions.has(l)) continue; // named in the endograft sentence
           abnormal.push(lesionText(v, l));
           summary.push({ text: impressionText(v, l), priority: severity(l) });
         }
@@ -1175,10 +1234,11 @@
           summary.push({ text: deviceSentence(v, d) + '.', priority: deviceSeverity(d) });
         }
       }
-      for (const e of s.endografts.filter(x => endograftVisible(x, s.regions) && region.scope.includes(endograftInfo(x.type).region))) {
-        abnormal.unshift(endograftText(e)); // the endograft frames the region's findings
-        summary.push({ text: endograftSentence(e) + '.', priority: endograftSeverity(e) });
-      }
+      s.endografts.forEach((e, i) => {
+        if (!endograftVisible(e, s.regions) || !region.scope.includes(endograftInfo(e.type).region)) return;
+        abnormal.unshift(endograftText(e, links.get(i))); // the endograft frames the region's findings
+        summary.push({ text: endograftSentence(e, links.get(i)) + '.', priority: endograftSeverity(e) });
+      });
       // The syndrome opens the paragraph of the first selected region of its extent, before endografts.
       const syndromes = s.aorticSyndromes.filter(x => syndromeVisible(x, s.regions) &&
         region.scope.includes(syndromeRegions(x).find(r => s.regions.includes(r))));
@@ -1227,7 +1287,7 @@
   }
 
   return {
-    config, limits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeLevels: syndromeLevels, aorticSyndromeStanford: stanford, modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeLevels: syndromeLevels, aorticSyndromeStanford: stanford, endograftLinks: state => endograftLinks(sanitize(state)), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });

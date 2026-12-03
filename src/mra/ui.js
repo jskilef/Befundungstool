@@ -448,9 +448,15 @@
       card.append(
         el('strong', 'Endoleak'),
         leaks,
-        textField('Maximaler Durchmesser des Aneurysmasacks (mm, optional)', e.sac, value => change('sac', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-sac' }),
-        textField('Zusatz (optional)', e.note, value => change('note', value), { 'data-field': 'endograft-note', maxlength: '3000' })
+        textField('Maximaler Durchmesser des Aneurysmasacks (mm, optional)', e.sac, value => change('sac', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-sac' })
       );
+      const course = el('div', null, { class: 'mra-input-grid' });
+      course.append(
+        textField('Voruntersuchung (mm, optional)', e.sacPrior, value => change('sacPrior', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-sac-prior' }),
+        select('Verlauf des Aneurysmasacks', E.config.sacTrends, e.sacTrend, value => change('sacTrend', value), { 'data-field': 'endograft-sac-trend' })
+      );
+      card.append(course, textField('Zusatz (optional)', e.note, value => change('note', value), { 'data-field': 'endograft-note', maxlength: '3000' }));
+      card.append(el('p', '', { class: 'hint', 'data-field': 'endograft-link', hidden: '' })); // filled by renderPreview
       if (!regionIds.includes(anchor)) card.append(hiddenHint());
       return card;
     }
@@ -548,7 +554,19 @@
       state.aorticSyndromes.forEach((x, i) => syndromeSection.append(syndromeEditor(x, i, state, selected)));
     }
 
+    // Lesion edits do not redraw the editors, so the link hint follows every change here.
+    function renderEndograftLinks() {
+      const links = E.endograftLinks(get());
+      endograftSection.querySelectorAll('[data-endograft-index]').forEach(card => {
+        const hint = card.querySelector('[data-field=endograft-link]'), link = links.get(Number(card.dataset.endograftIndex));
+        if (!hint) return;
+        hint.hidden = !link;
+        hint.textContent = link ? 'Verknüpft mit dem Aneurysma ' + A.genitive(link.vessel) + ': Es wird im Satz der Prothese genannt; sein Durchmesser gilt als Aneurysmasack.' : '';
+      });
+    }
+
     function renderPreview() {
+      renderEndograftLinks();
       latest = E.generate(get());
       stats.textContent = latest.assessed + ' von ' + latest.total + ' Gefäßabschnitten beurteilt · ' + latest.pending + ' noch offen';
       warning.textContent = latest.issues.join(' ');
