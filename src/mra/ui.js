@@ -415,8 +415,29 @@
       const head = el('div', null, { class: 'mra-actions' });
       head.append(el('strong', 'Aortenprothese ' + (index + 1)), button('Entfernen', () => commit(s => s.endografts.splice(index, 1)), { 'data-action': 'remove-endograft' }));
       card.append(head);
-      const change = (key, value, redraw = false) => commit(s => { s.endografts[index][key] = value; }, redraw);
+      const change = (key, value, redraw = false) => commit(s => {
+        s.endografts[index][key] = value;
+        if (key === 'patency' && value !== 'stenosis') s.endografts[index].grade = ''; // the grade belongs to a stenosis only
+      }, redraw);
       card.append(select('Art', E.config.endografts.map(([id, label]) => [id, label]), e.type, value => change('type', value, true), { 'data-field': 'endograft-type' }));
+      const anchor = E.config.endografts.find(x => x[0] === e.type)[2];
+      const hiddenHint = () => el('p', 'Nicht im Befundtext, solange die Region „' + A.regions.find(r => r.id === anchor).label + '“ nicht ausgewählt ist.', { class: 'hint' });
+      // Open repairs: patency, anastomoses and perigraft findings; endoleak values stay stored.
+      if (E.config.endografts.find(x => x[0] === e.type)[4] === 'open') {
+        const grid = el('div', null, { class: 'mra-input-grid' });
+        grid.append(select('Durchgängigkeit', E.config.bypassPatency, e.patency, value => change('patency', value, true), { 'data-field': 'endograft-patency' }));
+        if (e.patency === 'stenosis') grid.append(select('Stenosegrad', E.config.restenosisGrades, e.grade, value => change('grade', value), { 'data-field': 'endograft-grade' }));
+        grid.append(
+          select('Anastomosen', E.config.anastomoses, e.anastomosis, value => change('anastomosis', value, true), { 'data-field': 'endograft-anastomosis' }),
+          select('Periprothetisch', E.config.perigraft, e.perigraft, value => change('perigraft', value), { 'data-field': 'endograft-perigraft' })
+        );
+        if (['proximal', 'distal', 'both'].includes(e.anastomosis)) {
+          grid.append(textField('Maximaler Durchmesser des Anastomosenaneurysmas (mm, optional)', e.anastomosisDiameter, value => change('anastomosisDiameter', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-anastomosis-diameter' }));
+        }
+        card.append(grid, textField('Zusatz (optional)', e.note, value => change('note', value), { 'data-field': 'endograft-note', maxlength: '3000' }));
+        if (!regionIds.includes(anchor)) card.append(hiddenHint());
+        return card;
+      }
       const leaks = el('div', null, { class: 'mra-pathologies', role: 'group', 'aria-label': 'Endoleak' });
       for (const [id, name] of E.config.endoleaks) {
         leaks.append(checkbox(name, e.endoleaks.includes(id), value => commit(s => {
@@ -430,10 +451,7 @@
         textField('Maximaler Durchmesser des Aneurysmasacks (mm, optional)', e.sac, value => change('sac', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-sac' }),
         textField('Zusatz (optional)', e.note, value => change('note', value), { 'data-field': 'endograft-note', maxlength: '3000' })
       );
-      const anchor = E.config.endografts.find(x => x[0] === e.type)[2];
-      if (!regionIds.includes(anchor)) {
-        card.append(el('p', 'Nicht im Befundtext, solange die Region „' + A.regions.find(r => r.id === anchor).label + '“ nicht ausgewählt ist.', { class: 'hint' }));
-      }
+      if (!regionIds.includes(anchor)) card.append(hiddenHint());
       return card;
     }
 
@@ -442,7 +460,7 @@
       const state = E.sanitize(get());
       const available = state.regions.some(id => endograftRegions.includes(id));
       const heading = el('div', null, { class: 'mra-region-heading' });
-      heading.append(el('h3', 'Aortale Endoprothesen (' + state.endografts.length + ')'), button('+ Aortenprothese', () => commit(s => {
+      heading.append(el('h3', 'Aortenprothesen (' + state.endografts.length + ')'), button('+ Aortenprothese', () => commit(s => {
         if (s.endografts.length < E.limits.endografts) s.endografts.push({ ...E.newEndograft(), type: s.regions.includes('abdomen') ? 'evar' : 'tevar' });
       }), { 'data-action': 'add-endograft', disabled: !available || state.endografts.length >= E.limits.endografts }));
       endograftSection.append(heading);

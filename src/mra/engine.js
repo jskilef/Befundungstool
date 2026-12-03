@@ -92,11 +92,32 @@
       ['graft', 'Bypassverlauf'],
       ['distal', 'Distale Anastomose']
     ],
-    // Aortic endografts; the anchor region decides visibility and paragraph.
+    // Aortic prostheses: [id, label, region, aortic segment, kind, report name, short name].
+    // The region decides visibility and paragraph. Endovascular ones report endoleaks;
+    // open ones report patency, anastomoses and perigraft findings.
     endografts: [
-      ['evar', 'EVAR (infrarenal)', 'abdomen', 'aorta-abdominal-mid'],
-      ['fevar', 'FEVAR/BEVAR (fenestriert/gebrancht)', 'abdomen', 'aorta-abdominal-mid'],
-      ['tevar', 'TEVAR (thorakal)', 'thorax', 'aorta-descending-mid']
+      ['evar', 'EVAR (infrarenal)', 'abdomen', 'aorta-abdominal-mid', 'endo', 'EVAR', 'EVAR'],
+      ['fevar', 'FEVAR/BEVAR (fenestriert/gebrancht)', 'abdomen', 'aorta-abdominal-mid', 'endo', 'FEVAR/BEVAR', 'FEVAR/BEVAR'],
+      ['tevar', 'TEVAR (thorakal)', 'thorax', 'aorta-descending-mid', 'endo', 'TEVAR', 'TEVAR'],
+      ['tube', 'Rohrprothese (offen, abdominal)', 'abdomen', 'aorta-abdominal-mid', 'open', 'Implantation einer aortalen Rohrprothese', 'Rohrprothese'],
+      ['bifurcated', 'Y-Prothese (offen, aortobiiliakal/-bifemoral)', 'abdomen', 'aorta-abdominal-mid', 'open', 'Implantation einer aortalen Y-Prothese', 'Y-Prothese'],
+      ['ascending', 'Aorta-ascendens-Ersatz (offen)', 'thorax', 'aorta-ascending-mid', 'open', 'Ersatz der Aorta ascendens', 'Aorta-ascendens-Ersatz'],
+      ['arch', 'Aortenbogenersatz (offen)', 'thorax', 'aortic-arch-mid', 'open', 'Aortenbogenersatz', 'Aortenbogenersatz']
+    ],
+    anastomoses: [
+      ['', 'Nicht angegeben'],
+      ['none', 'Kein Anastomosenaneurysma'],
+      ['proximal', 'Anastomosenaneurysma proximal'],
+      ['distal', 'Anastomosenaneurysma distal'],
+      ['both', 'Anastomosenaneurysmen proximal und distal']
+    ],
+    // Described, never interpreted: early postoperative fluid or gas can be expected.
+    perigraft: [
+      ['', 'Nicht angegeben'],
+      ['none', 'Keine periprothetische Flüssigkeit oder Luft'],
+      ['fluid', 'Periprothetische Flüssigkeit'],
+      ['gas', 'Periprothetische Luft'],
+      ['fluid-gas', 'Periprothetische Flüssigkeit und Luft']
     ],
     endoleaks: [
       ['none', 'Kein Endoleak'],
@@ -239,7 +260,7 @@
   }
 
   function newEndograft() {
-    return { type: 'evar', endoleaks: [], sac: '', note: '' };
+    return { type: 'evar', endoleaks: [], sac: '', patency: '', grade: '', anastomosis: '', anastomosisDiameter: '', perigraft: '', note: '' };
   }
 
   function newAorticSyndrome() {
@@ -318,6 +339,11 @@
       type: enumValue(e.type, config.endografts, 'evar'),
       endoleaks: config.endoleaks.filter(x => Array.isArray(e.endoleaks) && e.endoleaks.includes(x[0])).map(x => x[0]),
       sac: measure(e.sac),
+      patency: enumValue(e.patency, config.bypassPatency),
+      grade: enumValue(e.grade, config.restenosisGrades),
+      anastomosis: enumValue(e.anastomosis, config.anastomoses),
+      anastomosisDiameter: measure(e.anastomosisDiameter),
+      perigraft: enumValue(e.perigraft, config.perigraft),
       note: str(e.note)
     };
   }
@@ -659,13 +685,45 @@
   }
 
   const endograftInfo = type => {
-    const [, label, region, vessel] = config.endografts.find(x => x[0] === type);
-    return { name: label.split(' ')[0], region, vessel };
+    const [, , region, vessel, kind, name, short] = config.endografts.find(x => x[0] === type);
+    return { region, vessel, open: kind === 'open', name, short };
   };
   const endoleakTypes = { '1a': 'Typ Ia', '1b': 'Typ Ib', 2: 'Typ II', 3: 'Typ III', 4: 'Typ IV' };
   const exclusiveEndoleaks = ['none', 'unassessable'];
 
+  const anastomosisTexts = {
+    none: 'kein Anastomosenaneurysma',
+    proximal: 'Anastomosenaneurysma an der proximalen Anastomose',
+    distal: 'Anastomosenaneurysma an der distalen Anastomose',
+    both: 'Anastomosenaneurysmen an der proximalen und distalen Anastomose'
+  };
+  const perigraftTexts = {
+    none: 'keine periprothetische Flüssigkeit oder Luft',
+    fluid: 'periprothetische Flüssigkeit',
+    gas: 'periprothetische Luft',
+    'fluid-gas': 'periprothetische Flüssigkeit und Luft'
+  };
+
+  // Open repair: "Z. n. Ersatz der Aorta ascendens: Prothese regelrecht durchgängig, kein Anastomosenaneurysma".
+  function openRepairSentence(e) {
+    const parts = [];
+    if (e.patency === 'patent') parts.push('Prothese regelrecht durchgängig');
+    else if (e.patency === 'occluded') parts.push('Prothese verschlossen');
+    else if (e.patency === 'unassessable') parts.push('Prothesenlumen nicht beurteilbar');
+    else if (e.patency === 'stenosis') {
+      parts.push((restenosisAdjectives[e.grade] ? lowerFirst(restenosisAdjectives[e.grade]) + ' ' : '') + 'Stenose der Prothese');
+    }
+    if (e.anastomosis) {
+      const aneurysm = e.anastomosis !== 'none' && e.anastomosisDiameter;
+      parts.push(anastomosisTexts[e.anastomosis] + (aneurysm ? ' (maximaler Durchmesser ' + dec(e.anastomosisDiameter) + ' mm)' : ''));
+    }
+    if (e.perigraft) parts.push(perigraftTexts[e.perigraft]);
+    const text = 'Z. n. ' + endograftInfo(e.type).name;
+    return parts.length ? text + ': ' + parts.join(', ') : text;
+  }
+
   function endograftSentence(e) {
+    if (endograftInfo(e.type).open) return openRepairSentence(e);
     let text = 'Z. n. ' + endograftInfo(e.type).name;
     if (e.endoleaks.includes('none')) text += ' ohne nachweisbares Endoleak';
     else if (e.endoleaks.includes('unassessable')) text += ', Endoleak nicht beurteilbar';
@@ -685,6 +743,12 @@
 
   // Type I and III need treatment, so they sort with occlusions; the order implies no acuity.
   function endograftSeverity(e) {
+    if (endograftInfo(e.type).open) {
+      const patency = e.patency === 'occluded' ? 95 : e.patency === 'stenosis' ? { severe: 80, moderate: 60, mild: 40 }[e.grade] || 50 : e.patency === 'unassessable' ? 15 : 7;
+      const anastomosis = ['proximal', 'distal', 'both'].includes(e.anastomosis) ? 85 : 7;
+      const perigraft = ['fluid', 'gas', 'fluid-gas'].includes(e.perigraft) ? 50 : 7;
+      return Math.max(patency, anastomosis, perigraft);
+    }
     const ranks = { '1a': 92, '1b': 92, 3: 92, unclear: 60, 2: 50, 4: 30, unassessable: 15, none: 7 };
     return Math.max(7, ...e.endoleaks.map(x => ranks[x]));
   }
@@ -941,12 +1005,20 @@
     });
     raw.endografts.forEach((e, i) => {
       if (!endograftVisible(e, raw.regions)) return; // not in the text while its region is deselected
-      const info = endograftInfo(e.type), name = 'Aortenprothese ' + (i + 1) + ' (' + info.name + ')';
-      if (!e.endoleaks.length) issues.push(name + ': bitte den Endoleak-Befund angeben.');
-      if (e.endoleaks.length > 1 && e.endoleaks.some(x => exclusiveEndoleaks.includes(x))) {
-        issues.push(name + ': „kein Endoleak“ bzw. „nicht beurteilbar“ widerspricht weiteren Endoleak-Angaben.');
+      const info = endograftInfo(e.type), name = 'Aortenprothese ' + (i + 1) + ' (' + info.short + ')';
+      // Values of the other prosthesis kind stay stored but are neither checked nor reported.
+      if (info.open) {
+        if (!e.patency) issues.push(name + ': bitte die Durchgängigkeit angeben.');
+        if (e.anastomosis !== 'none' && e.anastomosis && e.anastomosisDiameter && !number(e.anastomosisDiameter)) {
+          issues.push(name + ': Durchmesser des Anastomosenaneurysmas muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
+        }
+      } else {
+        if (!e.endoleaks.length) issues.push(name + ': bitte den Endoleak-Befund angeben.');
+        if (e.endoleaks.length > 1 && e.endoleaks.some(x => exclusiveEndoleaks.includes(x))) {
+          issues.push(name + ': „kein Endoleak“ bzw. „nicht beurteilbar“ widerspricht weiteren Endoleak-Angaben.');
+        }
+        if (e.sac && !number(e.sac)) issues.push(name + ': Durchmesser des Aneurysmasacks muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
       }
-      if (e.sac && !number(e.sac)) issues.push(name + ': Durchmesser des Aneurysmasacks muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
       if (finding(raw, info.vessel).status === 'normal') {
         issues.push(name + ': ' + A.label(A.byId[info.vessel]) + ' ist als unauffällig markiert; bitte den Status anpassen.');
       }
@@ -963,7 +1035,10 @@
   }
 
   function normalizeMeasurements(s) {
-    for (const e of s.endografts) e.sac = number(e.sac);
+    for (const e of s.endografts) {
+      e.sac = number(e.sac);
+      e.anastomosisDiameter = number(e.anastomosisDiameter);
+    }
     for (const x of s.aorticSyndromes) {
       x.diameter = number(x.diameter);
       x.thickness = number(x.thickness, limits.wall);
