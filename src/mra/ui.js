@@ -422,8 +422,19 @@
       card.append(select('Art', E.config.endografts.map(([id, label]) => [id, label]), e.type, value => change('type', value, true), { 'data-field': 'endograft-type' }));
       const anchor = E.config.endografts.find(x => x[0] === e.type)[2];
       const hiddenHint = () => el('p', 'Nicht im Befundtext, solange die Region „' + A.regions.find(r => r.id === anchor).label + '“ nicht ausgewählt ist.', { class: 'hint' });
-      // Open repairs: patency, anastomoses and perigraft findings; endoleak values stay stored.
-      if (E.config.endografts.find(x => x[0] === e.type)[4] === 'open') {
+      // Surgical part (open and hybrid): patency, anastomoses and perigraft findings. Values of the
+      // other kind stay stored.
+      const kind = E.config.endografts.find(x => x[0] === e.type)[4];
+      if (kind === 'hybrid') {
+        const hybrid = el('div', null, { class: 'mra-input-grid' });
+        hybrid.append(
+          select('Distale Landezone', [['', 'Nicht angegeben'], ...E.config.aorticZones.filter(z => E.config.fetLandingZones.includes(z[0])).map(([id, label]) => [id, label])], e.landing, value => change('landing', value), { 'data-field': 'endograft-landing' }),
+          select('dSINE', E.config.dsine, e.dsine, value => change('dsine', value), { 'data-field': 'endograft-dsine' }),
+          select('Falsches Lumen auf Höhe des Stentgrafts', E.config.falseLumens, e.falseLumen, value => change('falseLumen', value), { 'data-field': 'endograft-false-lumen' })
+        );
+        card.append(hybrid);
+      }
+      if (kind !== 'endo') {
         const grid = el('div', null, { class: 'mra-input-grid' });
         grid.append(select('Durchgängigkeit', E.config.bypassPatency, e.patency, value => change('patency', value, true), { 'data-field': 'endograft-patency' }));
         if (e.patency === 'stenosis') grid.append(select('Stenosegrad', E.config.restenosisGrades, e.grade, value => change('grade', value), { 'data-field': 'endograft-grade' }));
@@ -434,9 +445,12 @@
         if (['proximal', 'distal', 'both'].includes(e.anastomosis)) {
           grid.append(textField('Maximaler Durchmesser des Anastomosenaneurysmas (mm, optional)', e.anastomosisDiameter, value => change('anastomosisDiameter', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-anastomosis-diameter' }));
         }
-        card.append(grid, textField('Zusatz (optional)', e.note, value => change('note', value), { 'data-field': 'endograft-note', maxlength: '3000' }));
-        if (!regionIds.includes(anchor)) card.append(hiddenHint());
-        return card;
+        card.append(grid);
+        if (kind === 'open') {
+          card.append(textField('Zusatz (optional)', e.note, value => change('note', value), { 'data-field': 'endograft-note', maxlength: '3000' }));
+          if (!regionIds.includes(anchor)) card.append(hiddenHint());
+          return card;
+        }
       }
       const leaks = el('div', null, { class: 'mra-pathologies', role: 'group', 'aria-label': 'Endoleak' });
       for (const [id, name] of E.config.endoleaks) {

@@ -102,8 +102,17 @@
       ['tube', 'Rohrprothese (offen, abdominal)', 'abdomen', 'aorta-abdominal-mid', 'open', 'Implantation einer aortalen Rohrprothese', 'Rohrprothese'],
       ['bifurcated', 'Y-Prothese (offen, aortobiiliakal/-bifemoral)', 'abdomen', 'aorta-abdominal-mid', 'open', 'Implantation einer aortalen Y-Prothese', 'Y-Prothese'],
       ['ascending', 'Aorta-ascendens-Ersatz (offen)', 'thorax', 'aorta-ascending-mid', 'open', 'Ersatz der Aorta ascendens', 'Aorta-ascendens-Ersatz'],
-      ['arch', 'Aortenbogenersatz (offen)', 'thorax', 'aortic-arch-mid', 'open', 'Aortenbogenersatz', 'Aortenbogenersatz']
+      ['arch', 'Aortenbogenersatz (offen)', 'thorax', 'aortic-arch-mid', 'open', 'Aortenbogenersatz', 'Aortenbogenersatz'],
+      // Hybrid: open arch replacement with a stent graft in the descending aorta.
+      ['fet', 'Frozen Elephant Trunk (Hybrid: Bogen + Aorta descendens)', 'thorax', 'aortic-arch-mid', 'hybrid', 'Frozen-Elephant-Trunk-Operation', 'Frozen Elephant Trunk']
     ],
+    // Distal stent-graft-induced new entry at the distal end of a frozen elephant trunk.
+    dsine: [
+      ['', 'Nicht angegeben'],
+      ['none', 'Kein dSINE'],
+      ['present', 'dSINE am distalen Stentende']
+    ],
+    fetLandingZones: ['3', '4', '5', '6'],
     // Course of the aneurysm sac after endovascular repair, as documented by the reader and checked
     // against the SVS/ESVS definition (change of at least 5 mm against the post-EVAR nadir).
     sacTrends: [
@@ -275,7 +284,10 @@
   }
 
   function newEndograft() {
-    return { type: 'evar', endoleaks: [], sac: '', sacPrior: '', sacTrend: '', patency: '', grade: '', anastomosis: '', anastomosisDiameter: '', perigraft: '', note: '' };
+    return {
+      type: 'evar', endoleaks: [], sac: '', sacPrior: '', sacTrend: '', patency: '', grade: '', anastomosis: '', anastomosisDiameter: '', perigraft: '',
+      landing: '', dsine: '', falseLumen: '', note: ''
+    };
   }
 
   function newAorticSyndrome() {
@@ -361,6 +373,9 @@
       anastomosis: enumValue(e.anastomosis, config.anastomoses),
       anastomosisDiameter: measure(e.anastomosisDiameter),
       perigraft: enumValue(e.perigraft, config.perigraft),
+      landing: config.fetLandingZones.includes(e.landing) ? e.landing : '',
+      dsine: enumValue(e.dsine, config.dsine),
+      falseLumen: enumValue(e.falseLumen, config.falseLumens),
       note: str(e.note)
     };
   }
@@ -731,9 +746,16 @@
     return !!b.from && !!b.to && selected.some(v => v.id === b.from) && selected.some(v => v.id === b.to);
   }
 
+  // Aortic segments a prosthesis covers; the first one carries a linked aneurysm.
+  const endograftCoverage = { fet: ['aortic-arch-mid', 'aorta-descending-mid'] };
   const endograftInfo = type => {
     const [, , region, vessel, kind, name, short] = config.endografts.find(x => x[0] === type);
-    return { region, vessel, open: kind === 'open', name, short };
+    return {
+      region, vessel, vessels: endograftCoverage[type] || [vessel], name, short,
+      open: kind === 'open', hybrid: kind === 'hybrid',
+      endo: kind !== 'open', // reports endoleaks and the aneurysm sac
+      surgical: kind !== 'endo' // reports patency, anastomoses and perigraft findings
+    };
   };
   const endoleakTypes = { '1a': 'Typ Ia', '1b': 'Typ Ib', 2: 'Typ II', 3: 'Typ III', 4: 'Typ IV' };
   const exclusiveEndoleaks = ['none', 'unassessable'];
@@ -752,7 +774,7 @@
   };
 
   // Open repair: "Z. n. Ersatz der Aorta ascendens: Prothese regelrecht durchgängig, kein Anastomosenaneurysma".
-  function openRepairSentence(e) {
+  function openRepairParts(e) {
     const parts = [];
     if (e.patency === 'patent') parts.push('Prothese regelrecht durchgängig');
     else if (e.patency === 'occluded') parts.push('Prothese verschlossen');
@@ -765,8 +787,37 @@
       parts.push(anastomosisTexts[e.anastomosis] + (aneurysm ? ' (maximaler Durchmesser ' + dec(e.anastomosisDiameter) + ' mm)' : ''));
     }
     if (e.perigraft) parts.push(perigraftTexts[e.perigraft]);
-    const text = 'Z. n. ' + endograftInfo(e.type).name;
+    return parts;
+  }
+
+  function openRepairSentence(e) {
+    const parts = openRepairParts(e), text = 'Z. n. ' + endograftInfo(e.type).name;
     return parts.length ? text + ': ' + parts.join(', ') : text;
+  }
+
+  function endoleakKinds(e) {
+    const kinds = e.endoleaks.filter(x => endoleakTypes[x]).map(x => endoleakTypes[x]);
+    if (e.endoleaks.includes('unclear')) kinds.push('unklaren Typs');
+    return kinds;
+  }
+
+  const fetLumenTexts = { patent: 'perfundiert', partial: 'teilthrombosiert', thrombosed: 'vollständig thrombosiert' };
+
+  // Frozen elephant trunk: open arch part, stent graft part, dSINE and the false lumen at the
+  // stent graft, in one list after the landing zone.
+  function hybridSentence(e, link) {
+    let text = 'Z. n. ' + endograftInfo(e.type).name + (link ? ' bei Aneurysma ' + target(link.vessel, link.lesion) : '');
+    if (e.landing) text += ' mit distaler Landezone in Zone ' + e.landing;
+    const parts = openRepairParts(e);
+    if (e.endoleaks.includes('none')) parts.push('kein nachweisbares Endoleak');
+    else if (e.endoleaks.includes('unassessable')) parts.push('Endoleak nicht beurteilbar');
+    else if (e.endoleaks.length) parts.push('Endoleak ' + join(endoleakKinds(e)));
+    if (e.dsine === 'none') parts.push('kein distales stentgraftinduziertes neues Entry (dSINE)');
+    if (e.dsine === 'present') parts.push('distales stentgraftinduziertes neues Entry (dSINE) am distalen Stentende');
+    if (e.falseLumen) parts.push('falsches Lumen auf Höhe des Stentgrafts ' + fetLumenTexts[e.falseLumen]);
+    if (parts.length) text += ': ' + parts.join(', ');
+    const details = sacDetails(e, link);
+    return text + (details.length ? ' (' + details.join(', ') + ')' : '');
   }
 
   // An aneurysm lesion on an endograft's aortic segment is the treated aneurysm when it carries
@@ -812,13 +863,12 @@
 
   function endograftSentence(e, link = null) {
     if (endograftInfo(e.type).open) return openRepairSentence(e);
+    if (endograftInfo(e.type).hybrid) return hybridSentence(e, link);
     let text = 'Z. n. ' + endograftInfo(e.type).name + (link ? ' bei Aneurysma ' + target(link.vessel, link.lesion) : '');
     if (e.endoleaks.includes('none')) text += ' ohne nachweisbares Endoleak';
     else if (e.endoleaks.includes('unassessable')) text += ', Endoleak nicht beurteilbar';
     else if (e.endoleaks.length) {
-      const kinds = e.endoleaks.filter(x => endoleakTypes[x]).map(x => endoleakTypes[x]);
-      if (e.endoleaks.includes('unclear')) kinds.push('unklaren Typs');
-      text += ' mit Endoleak ' + join(kinds);
+      text += ' mit Endoleak ' + join(endoleakKinds(e));
     }
     const details = sacDetails(e, link);
     if (details.length) text += ' (' + details.join(', ') + ')';
@@ -832,16 +882,20 @@
 
   // Type I and III need treatment, so they sort with occlusions; the order implies no acuity.
   function endograftSeverity(e) {
-    if (endograftInfo(e.type).open) {
-      const patency = e.patency === 'occluded' ? 95 : e.patency === 'stenosis' ? { severe: 80, moderate: 60, mild: 40 }[e.grade] || 50 : e.patency === 'unassessable' ? 15 : 7;
-      const anastomosis = ['proximal', 'distal', 'both'].includes(e.anastomosis) ? 85 : 7;
-      const perigraft = ['fluid', 'gas', 'fluid-gas'].includes(e.perigraft) ? 50 : 7;
-      return Math.max(patency, anastomosis, perigraft);
+    const info = endograftInfo(e.type), ranks = [7];
+    if (info.surgical) {
+      ranks.push(e.patency === 'occluded' ? 95 : e.patency === 'stenosis' ? { severe: 80, moderate: 60, mild: 40 }[e.grade] || 50 : e.patency === 'unassessable' ? 15 : 7);
+      if (['proximal', 'distal', 'both'].includes(e.anastomosis)) ranks.push(85);
+      if (['fluid', 'gas', 'fluid-gas'].includes(e.perigraft)) ranks.push(50);
     }
-    // A growing sac sorts like an aneurysm; the label "endotension" is never derived.
-    const growth = e.sacTrend === 'growth' ? 85 : 7;
-    const ranks = { '1a': 92, '1b': 92, 3: 92, unclear: 60, 2: 50, 4: 30, unassessable: 15, none: 7 };
-    return Math.max(growth, ...e.endoleaks.map(x => ranks[x]));
+    if (info.endo) {
+      // A growing sac sorts like an aneurysm; the label "endotension" is never derived.
+      if (e.sacTrend === 'growth') ranks.push(85);
+      const leaks = { '1a': 92, '1b': 92, 3: 92, unclear: 60, 2: 50, 4: 30, unassessable: 15, none: 7 };
+      ranks.push(...e.endoleaks.map(x => leaks[x]));
+    }
+    if (info.hybrid && e.dsine === 'present') ranks.push(85);
+    return Math.max(...ranks);
   }
 
   function endograftVisible(e, regions) {
@@ -995,7 +1049,7 @@
   // extends into) or as an endograft's aortic segment. They need no lesion of their own and are
   // left out of a bulk "normal".
   function aorticRecordVessels(s) {
-    const ids = new Set(s.endografts.filter(e => endograftVisible(e, s.regions)).map(e => endograftInfo(e.type).vessel));
+    const ids = new Set(s.endografts.filter(e => endograftVisible(e, s.regions)).flatMap(e => endograftInfo(e.type).vessels));
     for (const x of s.aorticSyndromes.filter(y => syndromeVisible(y, s.regions))) {
       syndromeVessels(x).forEach(id => ids.add(id));
       if (x.type === 'dissection') x.branches.filter(b => b.supply === 'dissected' && b.vessel).forEach(b => ids.add(b.vessel));
@@ -1157,12 +1211,13 @@
       if (!endograftVisible(e, raw.regions)) return; // not in the text while its region is deselected
       const info = endograftInfo(e.type), name = 'Aortenprothese ' + (i + 1) + ' (' + info.short + ')';
       // Values of the other prosthesis kind stay stored but are neither checked nor reported.
-      if (info.open) {
+      if (info.surgical) {
         if (!e.patency) issues.push(name + ': bitte die Durchgängigkeit angeben.');
         if (e.anastomosis !== 'none' && e.anastomosis && e.anastomosisDiameter && !number(e.anastomosisDiameter)) {
           issues.push(name + ': Durchmesser des Anastomosenaneurysmas muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
         }
-      } else {
+      }
+      if (info.endo) {
         if (!e.endoleaks.length) issues.push(name + ': bitte den Endoleak-Befund angeben.');
         if (e.endoleaks.length > 1 && e.endoleaks.some(x => exclusiveEndoleaks.includes(x))) {
           issues.push(name + ': „kein Endoleak“ bzw. „nicht beurteilbar“ widerspricht weiteren Endoleak-Angaben.');
@@ -1187,8 +1242,8 @@
             (change > 0 ? '+' : '') + dec(Math.round(change * 10) / 10) + ' mm (Schwelle ' + t + ' mm gegenüber dem kleinsten Vorwert).');
         }
       }
-      if (finding(raw, info.vessel).status === 'normal') {
-        issues.push(name + ': ' + A.label(A.byId[info.vessel]) + ' ist als unauffällig markiert; bitte den Status anpassen.');
+      for (const id of info.vessels.filter(id => finding(raw, id).status === 'normal')) {
+        issues.push(name + ': ' + A.label(A.byId[id]) + ' ist als unauffällig markiert; bitte den Status anpassen.');
       }
     });
     const selected = A.selectedVessels(raw.regions);
