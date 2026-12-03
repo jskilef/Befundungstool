@@ -410,6 +410,41 @@
     // Endografts belong to the thoracic or abdominal aorta region (E.config.endografts).
     const endograftRegions = [...new Set(E.config.endografts.map(x => x[2]))];
 
+    // Thoracoabdominal repair: Crawford extent, visceral reconstruction and reconstructed branches.
+    function thoracoabdominalFields(e, index, change) {
+      const grid = el('div', null, { class: 'mra-input-grid' });
+      grid.append(
+        select('Ausdehnung nach Crawford', E.config.crawford.map(([id, label]) => [id, label]), e.crawford, value => change('crawford', value, true), { 'data-field': 'endograft-crawford' }),
+        select('Viszeralrekonstruktion', E.config.visceralRepairs, e.visceral, value => change('visceral', value, true), { 'data-field': 'endograft-visceral' })
+      );
+      if (e.visceral === 'patch') {
+        grid.append(select('Viszeralpatch', E.config.patchAneurysm, e.patchAneurysm, value => change('patchAneurysm', value, true), { 'data-field': 'endograft-patch' }));
+        if (e.patchAneurysm === 'present') {
+          grid.append(textField('Maximaler Durchmesser des Patchaneurysmas (mm, optional)', e.patchDiameter, value => change('patchDiameter', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-patch-diameter' }));
+        }
+      }
+      const selected = A.selectedVessels(E.sanitize(get()).regions);
+      const candidates = E.config.reconstructedBranches.filter(id => selected.some(v => v.id === id));
+      const branches = el('details', null, { open: e.branches.length > 0, 'data-section': 'reconstructed-branches' });
+      branches.append(el('summary', 'Rekonstruierte Gefäßabgänge (' + e.branches.length + ')'));
+      e.branches.forEach((b, j) => {
+        const row = el('div', null, { class: 'mra-input-grid', 'data-branch-index': j });
+        const set = (key, value) => commit(s => { s.endografts[index].branches[j][key] = value; }, false);
+        const vessels = [['', 'Bitte wählen'], ...candidates.map(id => [id, A.label(A.byId[id])])];
+        if (b.vessel && !candidates.includes(b.vessel)) vessels.push([b.vessel, A.label(A.byId[b.vessel]) + ' (Region nicht ausgewählt)']);
+        row.append(
+          select('Gefäßabgang', vessels, b.vessel, value => set('vessel', value), { 'data-field': 'branch-vessel' }),
+          select('Durchgängigkeit', E.config.bypassPatency, b.patency, value => set('patency', value), { 'data-field': 'branch-patency' }),
+          button('Abgang entfernen', () => commit(s => s.endografts[index].branches.splice(j, 1)), { class: 'mra-small', 'data-action': 'remove-branch' })
+        );
+        branches.append(row);
+      });
+      branches.append(button('+ Gefäßabgang', () => commit(s => {
+        if (s.endografts[index].branches.length < E.limits.branches) s.endografts[index].branches.push({ vessel: '', patency: '' });
+      }), { 'data-action': 'add-branch', disabled: !candidates.length || e.branches.length >= E.limits.branches }));
+      return [grid, branches];
+    }
+
     function endograftEditor(e, index, regionIds) {
       const card = el('div', null, { class: 'mra-lesion', 'data-endograft-index': index });
       const head = el('div', null, { class: 'mra-actions' });
@@ -420,8 +455,9 @@
         if (key === 'patency' && value !== 'stenosis') s.endografts[index].grade = ''; // the grade belongs to a stenosis only
       }, redraw);
       card.append(select('Art', E.config.endografts.map(([id, label]) => [id, label]), e.type, value => change('type', value, true), { 'data-field': 'endograft-type' }));
-      const anchor = E.config.endografts.find(x => x[0] === e.type)[2];
-      const hiddenHint = () => el('p', 'Nicht im Befundtext, solange die Region „' + A.regions.find(r => r.id === anchor).label + '“ nicht ausgewählt ist.', { class: 'hint' });
+      // Shown with any region of the covered segments (E.endograftRegions).
+      const covered = E.endograftRegions(e), shown = covered.some(r => regionIds.includes(r));
+      const hiddenHint = () => el('p', 'Nicht im Befundtext, solange die Region „' + covered.map(r => A.regions.find(x => x.id === r).label).join('“ bzw. „') + '“ nicht ausgewählt ist.', { class: 'hint' });
       // Surgical part (open and hybrid): patency, anastomoses and perigraft findings. Values of the
       // other kind stay stored.
       const kind = E.config.endografts.find(x => x[0] === e.type)[4];
@@ -455,9 +491,10 @@
           grid.append(textField('Maximaler Durchmesser des Anastomosenaneurysmas (mm, optional)', e.anastomosisDiameter, value => change('anastomosisDiameter', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-anastomosis-diameter' }));
         }
         card.append(grid);
+        if (e.type === 'taaa') card.append(...thoracoabdominalFields(e, index, change));
         if (kind === 'open') {
           card.append(textField('Zusatz (optional)', e.note, value => change('note', value), { 'data-field': 'endograft-note', maxlength: '3000' }));
-          if (!regionIds.includes(anchor)) card.append(hiddenHint());
+          if (!shown) card.append(hiddenHint());
           return card;
         }
       }
@@ -483,7 +520,7 @@
         el('p', '', { class: 'hint', 'data-field': 'endograft-sac-change', hidden: '' }),
         el('p', '', { class: 'hint', 'data-field': 'endograft-link', hidden: '' })
       ); // both filled by renderPreview
-      if (!regionIds.includes(anchor)) card.append(hiddenHint());
+      if (!shown) card.append(hiddenHint());
       return card;
     }
 

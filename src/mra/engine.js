@@ -103,6 +103,8 @@
       ['bifurcated', 'Y-Prothese (offen, aortobiiliakal/-bifemoral)', 'abdomen', 'aorta-abdominal-mid', 'open', 'Implantation einer aortalen Y-Prothese', 'Y-Prothese'],
       ['ascending', 'Aorta-ascendens-Ersatz (offen)', 'thorax', 'aorta-ascending-mid', 'open', 'Ersatz der Aorta ascendens', 'Aorta-ascendens-Ersatz'],
       ['arch', 'Aortenbogenersatz (offen)', 'thorax', 'aortic-arch-mid', 'open', 'Aortenbogenersatz', 'Aortenbogenersatz'],
+      // Covers the descending and/or abdominal aorta by Crawford extent; shown with either region.
+      ['taaa', 'Thorakoabdomineller Aortenersatz (offen)', 'abdomen', 'aorta-abdominal-mid', 'open', 'thorakoabdominellem Aortenersatz', 'Thorakoabdomineller Aortenersatz'],
       // Hybrid: open arch replacement with a stent graft in the descending aorta.
       ['fet', 'Frozen Elephant Trunk (Hybrid: Bogen + Aorta descendens)', 'thorax', 'aortic-arch-mid', 'hybrid', 'Frozen-Elephant-Trunk-Operation', 'Frozen Elephant Trunk']
     ],
@@ -113,6 +115,26 @@
       ['present', 'dSINE am distalen Stentende']
     ],
     fetLandingZones: ['3', '4', '5', '6'],
+    // Crawford extent of a thoracoabdominal repair: [id, label, covered aortic segments].
+    crawford: [
+      ['', 'Nicht angegeben', []],
+      ['I', 'Crawford I (A. subclavia links bis suprarenal)', ['aorta-descending-mid', 'aorta-abdominal-mid']],
+      ['II', 'Crawford II (A. subclavia links bis Bifurkation)', ['aorta-descending-mid', 'aorta-abdominal-mid']],
+      ['III', 'Crawford III (ab Th6 bis Bifurkation)', ['aorta-descending-mid', 'aorta-abdominal-mid']],
+      ['IV', 'Crawford IV (ab Zwerchfell, abdominell)', ['aorta-abdominal-mid']]
+    ],
+    visceralRepairs: [
+      ['', 'Nicht angegeben'],
+      ['patch', 'Viszeralpatch (Inselpatch)'],
+      ['branched', 'Seitenarmprothese / Einzelanschlüsse']
+    ],
+    patchAneurysm: [
+      ['', 'Nicht angegeben'],
+      ['none', 'Kein Patchaneurysma'],
+      ['present', 'Aneurysma des Viszeralpatches']
+    ],
+    // Reconstructed visceral and renal arteries of a thoracoabdominal repair.
+    reconstructedBranches: ['coeliac-mid', 'sma-mid', 'renal-r', 'renal-l'],
     // Course of the aneurysm sac after endovascular repair, as documented by the reader and checked
     // against the SVS/ESVS definition (change of at least 5 mm against the post-EVAR nadir).
     sacTrends: [
@@ -307,7 +329,7 @@
     return {
       type: 'evar', endoleaks: [], sac: '', sacPrior: '', sacTrend: '', patency: '', grade: '', anastomosis: '', anastomosisSide: '', anastomosisDiameter: '',
       perigraft: '', perigraftEnhancement: '', perigraftCourse: '',
-      landing: '', dsine: '', falseLumen: '', note: ''
+      landing: '', dsine: '', falseLumen: '', crawford: '', visceral: '', patchAneurysm: '', patchDiameter: '', branches: [], note: ''
     };
   }
 
@@ -400,6 +422,14 @@
       landing: config.fetLandingZones.includes(e.landing) ? e.landing : '',
       dsine: enumValue(e.dsine, config.dsine),
       falseLumen: enumValue(e.falseLumen, config.falseLumens),
+      crawford: enumValue(e.crawford, config.crawford),
+      visceral: enumValue(e.visceral, config.visceralRepairs),
+      patchAneurysm: enumValue(e.patchAneurysm, config.patchAneurysm),
+      patchDiameter: measure(e.patchDiameter),
+      branches: (Array.isArray(e.branches) ? e.branches : []).slice(0, limits.branches).map(b => (b && typeof b === 'object' ? b : {})).map(b => ({
+        vessel: config.reconstructedBranches.includes(b.vessel) ? b.vessel : '',
+        patency: enumValue(b.patency, config.bypassPatency)
+      })),
       note: str(e.note)
     };
   }
@@ -772,6 +802,18 @@
 
   // Aortic segments a prosthesis covers; the first one carries a linked aneurysm.
   const endograftCoverage = { fet: ['aortic-arch-mid', 'aorta-descending-mid'] };
+  function endograftVessels(e) {
+    if (e.type === 'taaa') {
+      const extent = config.crawford.find(x => x[0] === e.crawford)[2];
+      return extent.length ? extent : ['aorta-abdominal-mid'];
+    }
+    return endograftInfo(e.type).vessels;
+  }
+  // Regions of the covered segments, proximal first.
+  function endograftRegions(e) {
+    const ids = new Set(endograftVessels(e).map(id => A.byId[id].regions[0]));
+    return A.regions.filter(r => ids.has(r.id)).map(r => r.id);
+  }
   const endograftInfo = type => {
     const [, , region, vessel, kind, name, short] = config.endografts.find(x => x[0] === type);
     return {
@@ -838,8 +880,29 @@
   }
 
   function openRepairSentence(e) {
-    const parts = openRepairParts(e), text = 'Z. n. ' + endograftInfo(e.type).name;
+    const parts = openRepairParts(e);
+    let text = 'Z. n. ' + endograftInfo(e.type).name;
+    if (e.type === 'taaa') {
+      if (e.crawford) text += ' (Crawford ' + e.crawford + ')';
+      if (e.visceral === 'patch') text += ' mit Viszeralpatch';
+      if (e.visceral === 'branched') text += ' mit Seitenarmprothese';
+      if (e.visceral === 'patch' && e.patchAneurysm) {
+        parts.push(e.patchAneurysm === 'none' ? 'kein Aneurysma des Viszeralpatches'
+          : 'Aneurysma des Viszeralpatches' + (e.patchDiameter ? ' (maximaler Durchmesser ' + dec(e.patchDiameter) + ' mm)' : ''));
+      }
+    }
     return parts.length ? text + ': ' + parts.join(', ') : text;
+  }
+
+  const branchPatencyTexts = { patent: 'regelrecht durchgängig', stenosis: 'mit Stenose', occluded: 'verschlossen', unassessable: 'nicht beurteilbar' };
+
+  // Reconstructed branches by name (nominative); a deselected branch is left out. The impression
+  // keeps only stenosed and occluded ones.
+  function reconstructedBranches(e, selected, impression = false) {
+    if (e.type !== 'taaa') return '';
+    const list = e.branches.filter(b => b.vessel && b.patency && selected.some(v => v.id === b.vessel) &&
+      (!impression || ['stenosis', 'occluded'].includes(b.patency)));
+    return list.length ? ' Rekonstruierte Gefäßabgänge: ' + list.map(b => A.label(A.byId[b.vessel]) + ' ' + branchPatencyTexts[b.patency]).join('; ') + '.' : '';
   }
 
   function endoleakKinds(e) {
@@ -922,14 +985,18 @@
     return text;
   }
 
-  function endograftText(e, link = null) {
+  function endograftText(e, link = null, selected = []) {
     const note = withoutEndPunctuation(e.note);
-    return endograftSentence(e, link) + (note ? '; ' + note : '') + '.';
+    return endograftSentence(e, link) + (note ? '; ' + note : '') + '.' + reconstructedBranches(e, selected);
   }
 
   // Type I and III need treatment, so they sort with occlusions; the order implies no acuity.
-  function endograftSeverity(e) {
+  function endograftSeverity(e, selected = []) {
     const info = endograftInfo(e.type), ranks = [7];
+    if (e.type === 'taaa') {
+      if (e.visceral === 'patch' && e.patchAneurysm === 'present') ranks.push(85);
+      for (const b of e.branches.filter(x => selected.some(v => v.id === x.vessel))) ranks.push({ occluded: 95, stenosis: 50 }[b.patency] || 7);
+    }
     if (info.surgical) {
       ranks.push(e.patency === 'occluded' ? 95 : e.patency === 'stenosis' ? { severe: 80, moderate: 60, mild: 40 }[e.grade] || 50 : e.patency === 'unassessable' ? 15 : 7);
       if (['proximal', 'distal', 'both'].includes(e.anastomosis)) ranks.push(85);
@@ -948,8 +1015,9 @@
     return Math.max(...ranks);
   }
 
+  // Shown while any region of its covered segments is selected, in the first selected one.
   function endograftVisible(e, regions) {
-    return regions.includes(endograftInfo(e.type).region);
+    return endograftRegions(e).some(r => regions.includes(r));
   }
 
   // Wording per anatomical segment: [genitive, "von …", "bis in …", "in …"]; iliac ones take a side.
@@ -1096,10 +1164,10 @@
   }
 
   // Segments documented by a shown acute aortic syndrome (its extent and the branches a dissection
-  // extends into) or as an endograft's aortic segment. They need no lesion of their own and are
+  // extends into) or as the aortic segments of a prosthesis. They need no lesion of their own and are
   // left out of a bulk "normal".
   function aorticRecordVessels(s) {
-    const ids = new Set(s.endografts.filter(e => endograftVisible(e, s.regions)).flatMap(e => endograftInfo(e.type).vessels));
+    const ids = new Set(s.endografts.filter(e => endograftVisible(e, s.regions)).flatMap(endograftVessels));
     for (const x of s.aorticSyndromes.filter(y => syndromeVisible(y, s.regions))) {
       syndromeVessels(x).forEach(id => ids.add(id));
       if (x.type === 'dissection') x.branches.filter(b => b.supply === 'dissected' && b.vessel).forEach(b => ids.add(b.vessel));
@@ -1263,6 +1331,22 @@
       // Values of the other prosthesis kind stay stored but are neither checked nor reported.
       if (info.surgical) {
         if (!e.patency) issues.push(name + ': bitte die Durchgängigkeit angeben.');
+        if (e.type === 'taaa') {
+          if (!e.crawford) issues.push(name + ': bitte die Ausdehnung nach Crawford angeben.');
+          if (e.visceral === 'patch' && e.patchAneurysm === 'present' && e.patchDiameter && !number(e.patchDiameter)) {
+            issues.push(name + ': Durchmesser des Patchaneurysmas muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
+          }
+          const seen = new Set();
+          e.branches.forEach((b, j) => {
+            const label = name + ', Gefäßabgang ' + (j + 1);
+            if (!b.vessel || !b.patency) issues.push(label + ': bitte Gefäß und Durchgängigkeit angeben.');
+            else if (seen.has(b.vessel)) issues.push(label + ': ' + A.label(A.byId[b.vessel]) + ' ist mehrfach angegeben.');
+            else if (['stenosis', 'occluded'].includes(b.patency) && selectedIds.some(v => v.id === b.vessel) && finding(raw, b.vessel).status === 'normal') {
+              issues.push(label + ': ' + A.label(A.byId[b.vessel]) + ' ist als unauffällig markiert, aber als ' + (b.patency === 'occluded' ? 'verschlossen' : 'stenosiert') + ' dokumentiert; bitte abgleichen.');
+            }
+            seen.add(b.vessel);
+          });
+        }
         if (e.type === 'bifurcated' && ['distal', 'both'].includes(e.anastomosis) && !e.anastomosisSide) {
           issues.push(name + ': bitte die Seite der distalen Anastomose angeben.');
         }
@@ -1295,7 +1379,7 @@
             (change > 0 ? '+' : '') + dec(Math.round(change * 10) / 10) + ' mm (Schwelle ' + t + ' mm gegenüber dem kleinsten Vorwert).');
         }
       }
-      for (const id of info.vessels.filter(id => finding(raw, id).status === 'normal')) {
+      for (const id of endograftVessels(e).filter(id => selectedIds.some(v => v.id === id) && finding(raw, id).status === 'normal')) {
         issues.push(name + ': ' + A.label(A.byId[id]) + ' ist als unauffällig markiert; bitte den Status anpassen.');
       }
     });
@@ -1313,6 +1397,7 @@
   function normalizeMeasurements(s) {
     for (const e of s.endografts) {
       e.sac = number(e.sac);
+      e.patchDiameter = number(e.patchDiameter);
       e.anastomosisDiameter = number(e.anastomosisDiameter);
       e.sacPrior = number(e.sacPrior);
     }
@@ -1378,6 +1463,9 @@
   // aortic syndrome, or a branch into which a dissection extends.
   function contradictedNormals(s) {
     const ids = aorticRecordVessels(s);
+    for (const e of s.endografts.filter(x => x.type === 'taaa' && endograftVisible(x, s.regions))) {
+      e.branches.filter(b => b.vessel && ['stenosis', 'occluded'].includes(b.patency)).forEach(b => ids.add(b.vessel));
+    }
     for (const [id, f] of Object.entries(s.findings)) if (contradictsNormal(f)) ids.add(id);
     return new Set([...ids].filter(id => finding(s, id).status === 'normal'));
   }
@@ -1455,9 +1543,9 @@
         }
       }
       s.endografts.forEach((e, i) => {
-        if (!endograftVisible(e, s.regions) || !region.scope.includes(endograftInfo(e.type).region)) return;
-        abnormal.unshift(endograftText(e, links.get(i))); // the endograft frames the region's findings
-        summary.push({ text: endograftSentence(e, links.get(i)) + '.', priority: endograftSeverity(e) });
+        if (!endograftVisible(e, s.regions) || !region.scope.includes(endograftRegions(e).find(r => s.regions.includes(r)))) return;
+        abnormal.unshift(endograftText(e, links.get(i), selected)); // the endograft frames the region's findings
+        summary.push({ text: endograftSentence(e, links.get(i)) + '.' + reconstructedBranches(e, selected, true), priority: endograftSeverity(e, selected) });
       });
       // The syndrome opens the paragraph of the first selected region of its extent, before endografts.
       const syndromes = s.aorticSyndromes.filter(x => syndromeVisible(x, s.regions) &&
@@ -1507,7 +1595,7 @@
   }
 
   return {
-    config, limits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeZones: syndromeZones, aorticSyndromeRegions: syndromeRegions, aorticSyndromeVessels: syndromeVessels, aorticSyndromeClassification: (x, state) => ({ stanford: stanford(x, sanitize(state)), svsSts: svsSts(x, sanitize(state)), tem: tem(x, sanitize(state)) }), endograftLinks: state => endograftLinks(sanitize(state)), endograftSacChange: (state, index) => sacChange(sanitize(state), index), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeZones: syndromeZones, aorticSyndromeRegions: syndromeRegions, aorticSyndromeVessels: syndromeVessels, aorticSyndromeClassification: (x, state) => ({ stanford: stanford(x, sanitize(state)), svsSts: svsSts(x, sanitize(state)), tem: tem(x, sanitize(state)) }), endograftLinks: state => endograftLinks(sanitize(state)), endograftRegions, endograftSacChange: (state, index) => sacChange(sanitize(state), index), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });
