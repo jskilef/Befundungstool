@@ -452,11 +452,14 @@
       );
       const course = el('div', null, { class: 'mra-input-grid' });
       course.append(
-        textField('Voruntersuchung (mm, optional)', e.sacPrior, value => change('sacPrior', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-sac-prior' }),
+        textField('Kleinster Vorwert nach Implantation (Nadir, mm, optional)', e.sacPrior, value => change('sacPrior', value), { type: 'number', min: '0.1', max: String(E.limits.diameter), step: 'any', 'data-field': 'endograft-sac-prior' }),
         select('Verlauf des Aneurysmasacks', E.config.sacTrends, e.sacTrend, value => change('sacTrend', value), { 'data-field': 'endograft-sac-trend' })
       );
       card.append(course, textField('Zusatz (optional)', e.note, value => change('note', value), { 'data-field': 'endograft-note', maxlength: '3000' }));
-      card.append(el('p', '', { class: 'hint', 'data-field': 'endograft-link', hidden: '' })); // filled by renderPreview
+      card.append(
+        el('p', '', { class: 'hint', 'data-field': 'endograft-sac-change', hidden: '' }),
+        el('p', '', { class: 'hint', 'data-field': 'endograft-link', hidden: '' })
+      ); // both filled by renderPreview
       if (!regionIds.includes(anchor)) card.append(hiddenHint());
       return card;
     }
@@ -561,11 +564,18 @@
       state.aorticSyndromes.forEach((x, i) => syndromeSection.append(syndromeEditor(x, i, state, selected)));
     }
 
-    // Lesion edits do not redraw the editors, so the link hint follows every change here.
+    // Lesion and measurement edits do not redraw the editors, so these hints follow every change here.
     function renderEndograftLinks() {
       const links = E.endograftLinks(get());
       endograftSection.querySelectorAll('[data-endograft-index]').forEach(card => {
-        const hint = card.querySelector('[data-field=endograft-link]'), link = links.get(Number(card.dataset.endograftIndex));
+        const index = Number(card.dataset.endograftIndex), change = E.endograftSacChange(get(), index);
+        const delta = card.querySelector('[data-field=endograft-sac-change]');
+        if (delta) {
+          delta.hidden = change === null;
+          delta.textContent = change === null ? '' : 'Differenz zum kleinsten Vorwert: ' + (change > 0 ? '+' : '') + String(change).replace('.', ',') +
+            ' mm (relevante Änderung ab ' + E.limits.sacChange + ' mm nach SVS/ESVS).';
+        }
+        const hint = card.querySelector('[data-field=endograft-link]'), link = links.get(index);
         if (!hint) return;
         hint.hidden = !link;
         hint.textContent = link ? 'Verknüpft mit dem Aneurysma ' + A.genitive(link.vessel) + ': Es wird im Satz der Prothese genannt; sein Durchmesser gilt als Aneurysmasack.' : '';

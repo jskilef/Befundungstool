@@ -104,7 +104,8 @@
       ['ascending', 'Aorta-ascendens-Ersatz (offen)', 'thorax', 'aorta-ascending-mid', 'open', 'Ersatz der Aorta ascendens', 'Aorta-ascendens-Ersatz'],
       ['arch', 'Aortenbogenersatz (offen)', 'thorax', 'aortic-arch-mid', 'open', 'Aortenbogenersatz', 'Aortenbogenersatz']
     ],
-    // Course of the aneurysm sac after endovascular repair, as documented by the reader.
+    // Course of the aneurysm sac after endovascular repair, as documented by the reader and checked
+    // against the SVS/ESVS definition (change of at least 5 mm against the post-EVAR nadir).
     sacTrends: [
       ['', 'Nicht angegeben'],
       ['regression', 'Größenregredient'],
@@ -224,7 +225,8 @@
     endografts: 5,
     aorticSyndromes: 5,
     branches: 12,
-    wall: 50 // intramural haematoma thickness and ulcer depth
+    wall: 50, // intramural haematoma thickness and ulcer depth
+    sacChange: 5 // mm against the smallest prior post-EVAR diameter (SVS 2018, ESVS 2024)
   };
 
   const clone = x => JSON.parse(JSON.stringify(x));
@@ -789,12 +791,21 @@
     return links;
   }
 
+  // Current minus smallest prior sac diameter (mm), or null; the current value may come from the
+  // linked aneurysm lesion.
+  function sacChange(s, index) {
+    const e = s.endografts[index], link = endograftLinks(s).get(index);
+    if (!e || endograftInfo(e.type).open) return null;
+    const sac = number(e.sac) || (link && number(link.lesion.diameter)), prior = number(e.sacPrior);
+    return sac && prior ? Math.round((Number(sac) - Number(prior)) * 10) / 10 : null;
+  }
+
   const sacTrendTexts = { regression: 'größenregredient', stable: 'größenkonstant', growth: 'größenprogredient' };
 
   function sacDetails(e, link) {
     const sac = e.sac || (link && link.lesion.diameter), details = [];
     if (sac) details.push('maximaler Durchmesser des Aneurysmasacks ' + dec(sac) + ' mm');
-    if (e.sacPrior) details.push('in der Voruntersuchung ' + dec(e.sacPrior) + ' mm');
+    if (e.sacPrior) details.push('kleinster Vorwert nach Implantation ' + dec(e.sacPrior) + ' mm');
     if (e.sacTrend) details.push((details.length ? '' : 'Aneurysmasack ') + sacTrendTexts[e.sacTrend]);
     return details;
   }
@@ -1156,7 +1167,7 @@
         if (e.endoleaks.length > 1 && e.endoleaks.some(x => exclusiveEndoleaks.includes(x))) {
           issues.push(name + ': „kein Endoleak“ bzw. „nicht beurteilbar“ widerspricht weiteren Endoleak-Angaben.');
         }
-        for (const [key, title] of [['sac', 'Durchmesser des Aneurysmasacks'], ['sacPrior', 'Durchmesser in der Voruntersuchung']]) {
+        for (const [key, title] of [['sac', 'Durchmesser des Aneurysmasacks'], ['sacPrior', 'Kleinster Vorwert']]) {
           if (e[key] && !number(e[key])) issues.push(name + ': ' + title + ' muss größer als 0 und höchstens ' + limits.diameter + ' mm sein.');
         }
         const link = links.get(i), aneurysm = link && number(link.lesion.diameter), sac = number(e.sac) || aneurysm;
@@ -1165,8 +1176,15 @@
         }
         const prior = number(e.sacPrior);
         if (prior && !sac) issues.push(name + ': Zum Vorwert bitte den aktuellen Durchmesser des Aneurysmasacks angeben.');
-        if (prior && sac && ((e.sacTrend === 'growth' && Number(sac) <= Number(prior)) || (e.sacTrend === 'regression' && Number(sac) >= Number(prior)))) {
-          issues.push(name + ': Verlauf des Aneurysmasacks und Durchmesser widersprechen sich.');
+        const change = prior && sac ? Number(sac) - Number(prior) : null, t = limits.sacChange;
+        const conflict = change !== null && {
+          growth: change < t,
+          regression: change > -t,
+          stable: Math.abs(change) >= t
+        }[e.sacTrend];
+        if (conflict) {
+          issues.push(name + ': Verlauf „' + config.sacTrends.find(x => x[0] === e.sacTrend)[1] + '“ passt nicht zur Differenz von ' +
+            (change > 0 ? '+' : '') + dec(Math.round(change * 10) / 10) + ' mm (Schwelle ' + t + ' mm gegenüber dem kleinsten Vorwert).');
         }
       }
       if (finding(raw, info.vessel).status === 'normal') {
@@ -1381,7 +1399,7 @@
   }
 
   return {
-    config, limits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeZones: syndromeZones, aorticSyndromeRegions: syndromeRegions, aorticSyndromeVessels: syndromeVessels, aorticSyndromeClassification: (x, state) => ({ stanford: stanford(x, sanitize(state)), svsSts: svsSts(x, sanitize(state)), tem: tem(x, sanitize(state)) }), endograftLinks: state => endograftLinks(sanitize(state)), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeZones: syndromeZones, aorticSyndromeRegions: syndromeRegions, aorticSyndromeVessels: syndromeVessels, aorticSyndromeClassification: (x, state) => ({ stanford: stanford(x, sanitize(state)), svsSts: svsSts(x, sanitize(state)), tem: tem(x, sanitize(state)) }), endograftLinks: state => endograftLinks(sanitize(state)), endograftSacChange: (state, index) => sacChange(sanitize(state), index), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });
