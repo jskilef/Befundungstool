@@ -29,7 +29,7 @@ Playwright browsers live in `.playwright-browsers/` (gitignored, copied from Rep
 | `src/core/editor.js` | Editor wiring: fields, templates, macros, frozen text, undo, i18n, theme, storage, export, builder adapters |
 | `src/styles/` | Core styles (to become the shared token/theme system) |
 | `src/builders/` | Shared exam framework + head CT, skeletal, esophagram (radnote `builders/`) |
-| `src/chest/`, `src/mra/` | Chest radiograph and MR angiography builders |
+| `src/chest/`, `src/mra/` | Chest radiograph and MR/CT angiography builders (`mra` keeps its id; `state.modality` = `mra` \| `cta`) |
 | `src/settings/` | `config.js` (radnote v2 rules), `unified.js` (`befundungstool-settings` v1 + legacy imports), `crypto.js` (encrypted envelopes) |
 | `src/core/storage-migration.js` | Runs first: one-time copy of `radnote-*` browser keys to `befundungstool-*` |
 | `src/dictation/` | Fluency Direct compatibility mode |
