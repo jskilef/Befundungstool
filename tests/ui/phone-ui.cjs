@@ -53,6 +53,19 @@ const url = pathToFileURL(path.join(__dirname, '../../dist/befundungstool.html')
     await page.locator('#impression').tap();
     await page.locator('.macro', { hasText: '.heart' }).first().tap();
     assert.equal(await page.inputValue('#impression'), 'Die kardiomediastinale Silhouette ist regelrecht.');
+    // "Großschreibung übernehmen" also applies when Space stands in for Tab: ".Nor" + Space capitalizes.
+    await page.locator('#add').click();
+    await page.selectOption('#macroTrigger', 'tab');
+    await page.locator('#macroTitle').fill('Synthetischer Normalbefund');
+    await page.locator('#macroCode').fill('.nor');
+    await page.locator('#macroText').fill('normaler synthetischer Befund.');
+    await page.locator('#macroCapitalize').setChecked(true);
+    await page.locator('#macroForm button.primary').click();
+    await page.locator('#findings').fill('');
+    await page.locator('#findings').tap();
+    await page.keyboard.insertText('.Nor');
+    await page.keyboard.insertText(' ');
+    assert.equal(await page.inputValue('#findings'), 'Normaler synthetischer Befund. ');
     await context.close();
 
     // Mouse and keyboard: unchanged, ".code" + Space stays text and Tab expands.
