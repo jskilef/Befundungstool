@@ -56,7 +56,8 @@
     const summary = el('summary', '');
     panel.append(summary);
     const modality = select('Modalität', E.config.modalities, get().modality, value => commit(s => { s.modality = value; }), { id: 'mraModality' });
-    panel.append(modality);
+    const layout = select('Gliederung des Befunds', E.config.layouts, get().layout, value => commit(s => { s.layout = value; }), { id: 'mraLayout' });
+    panel.append(modality, layout);
     const intro = el('p', 'Zuerst ausschließlich die untersuchten Regionen auswählen. Ohne ausdrückliche Beurteilung entstehen keine Normalbefunde.', { class: 'hint' });
     panel.append(intro);
     const regions = el('div', null, { class: 'mra-regions', id: 'mraRegions' });
@@ -670,6 +671,7 @@
     function render() {
       summary.textContent = E.modalityLabel(get()) + ' · strukturierter Befund';
       modality.querySelector('select').value = E.sanitize(get()).modality;
+      layout.querySelector('select').value = E.sanitize(get()).layout;
       renderRegions();
       renderVessels();
       renderAorticSyndromes();

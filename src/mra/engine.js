@@ -19,6 +19,11 @@
       ['mra', 'MR-Angiographie'],
       ['cta', 'CT-Angiographie']
     ],
+    // Findings order within a region: by vessel (right and left together) or side by side.
+    layouts: [
+      ['vessel', 'Nach Gefäßen (rechts und links zusammen)'],
+      ['side', 'Seitengetrennt (je Region erst rechts, dann links)']
+    ],
     statuses: [
       ['pending', 'Noch nicht beurteilt'],
       ['normal', 'Unauffällig'],
@@ -287,6 +292,7 @@
       version: 1,
       examType: config.id,
       modality: 'mra',
+      layout: 'vessel',
       reportStructure: 'separate',
       regions: [],
       findings: {},
@@ -492,6 +498,7 @@
     if (!raw || typeof raw !== 'object') return s;
     // Drafts from before the modality switch are MR angiographies.
     s.modality = enumValue(raw.modality, config.modalities, 'mra');
+    s.layout = enumValue(raw.layout, config.layouts, 'vessel');
     s.regions = A.regions
       .filter(r => Array.isArray(raw.regions) && raw.regions.includes(r.id))
       .map(r => r.id);
@@ -528,9 +535,10 @@
     return config.modalities.find(m => m[0] === (state && state.modality))?.[1] || config.modalities[0][1];
   }
 
-  // A reset or new report starts a new examination of the same modality.
+  // A reset or new report starts a new examination of the same modality and layout.
   function resetState(state) {
-    return { ...emptyState(), modality: sanitize(state).modality };
+    const { modality, layout } = sanitize(state);
+    return { ...emptyState(), modality, layout };
   }
 
   function setRegions(state, regions) {
@@ -1474,7 +1482,8 @@
         'dreigefäßiger Unterschenkelabstrom'
       ][patent];
       const patentNames = patentIds.map(id => A.byId[id].name);
-      texts.push(text + (patentNames.length ? ' über ' + join(patentNames) : '') + '.');
+      const via = (patentNames.length ? ' über ' + join(patentNames) : '') + '.';
+      texts.push({ side, text: text + via, bare: cap(text.replace(/^(Rechts|Links) /, '')) + via });
       ids.forEach(id => covered.add(id));
       summary.push({ text: text + '.', priority: patent < 3 ? 82 : 5 });
     }
@@ -1539,6 +1548,21 @@
       (extras.length ? ' sowie ' + join(normalNames(extras)) : '') + '.';
   }
 
+  // Inside a "Rechts:"/"Links:" line the side and region are already named.
+  function sideNormalStatement(region, vessels, s, normal, contradicted) {
+    const f = v => finding(s, v.id);
+    const assessed = v => f(v).status !== 'pending' && !contradicted.has(v.id);
+    const covers = set => set.length > 0 && set.every(assessed) && set.some(v => normal.includes(v));
+    const lead = set => set.some(v => f(v).status !== 'normal') ? 'Im Übrigen regelrechte' : 'Regelrechte';
+    if (covers(vessels)) return lead(vessels) + ' Darstellung.';
+    const major = vessels.filter(v => !v.optional);
+    if (region.majorGenitive && covers(major)) {
+      const extras = normal.filter(v => v.optional);
+      return lead(major) + ' Darstellung ' + region.majorGenitive + (extras.length ? ' sowie ' + join(normalNames(extras)) : '') + '.';
+    }
+    return normal.length ? 'Regelrechte Darstellung ' + join(normalNames(normal)) + '.' : '';
+  }
+
   function generate(raw) {
     const s = sanitize(raw);
     normalizeMeasurements(s);
@@ -1550,19 +1574,27 @@
     const contradicted = contradictedNormals(s), recorded = aorticRecordVessels(s);
     const links = endograftLinks(s), linkedLesions = new Set([...links.values()].map(x => x.lesion));
     for (const { region, vessels } of groups) {
+      // Side by side: unpaired vessels and aortic records stay on the region line, then one line
+      // per side. Regions without both sides keep the plain paragraph.
+      const split = s.layout === 'side' && ['r', 'l'].every(side => vessels.some(v => v.side === side));
+      const bucketOf = v => split ? v.side : 'all';
+      const head = split ? 'mid' : 'all';
+      const buckets = split ? ['mid', 'r', 'l'] : ['all'];
+      // Within a side line the side is already named.
+      const textVessel = v => split && v.side !== 'mid' ? { ...v, sideText: '' } : v;
       const normal = [], limited = [], abnormal = [], variants = [];
       for (const v of vessels) {
-        const f = finding(s, v.id);
+        const f = finding(s, v.id), tv = textVessel(v), bucket = bucketOf(v);
         if (f.status === 'pending') continue;
         assessed++;
         if (f.status === 'variant') {
           variants.push(v);
           continue;
         }
-        if (f.diameter && f.status !== 'unassessable') abnormal.push('Maximaler Gefäßdurchmesser ' + A.genitive(v) + ': ' + dec(f.diameter) + ' mm.');
+        if (f.diameter && f.status !== 'unassessable') abnormal.push({ bucket, text: 'Maximaler Gefäßdurchmesser ' + A.genitive(tv) + ': ' + dec(f.diameter) + ' mm.' });
         if (['normal', 'abnormal'].includes(f.status) && f.runoff && !runoff.covered.has(v.id)) {
           const text = 'Distaler Abstrom ' + locative(v, {}) + ': ' + runoffLabel(f.runoff) + '.';
-          abnormal.push(text);
+          abnormal.push({ bucket, text: 'Distaler Abstrom ' + locative(tv, {}) + ': ' + runoffLabel(f.runoff) + '.' });
           if (f.runoff !== 'patent') summary.push({ text, priority: f.runoff === 'absent' ? 82 : f.runoff === 'reduced' ? 60 : 15 });
         }
         if (f.status === 'normal') {
@@ -1576,42 +1608,69 @@
         }
         for (const l of reportedLesions(f, recorded.has(v.id))) {
           if (linkedLesions.has(l)) continue; // named in the endograft sentence
-          abnormal.push(lesionText(v, l));
+          abnormal.push({ bucket, text: lesionText(tv, l) });
           summary.push({ text: impressionText(v, l), priority: severity(l) });
         }
         for (const d of f.devices) {
-          abnormal.push(deviceText(v, d));
+          abnormal.push({ bucket, text: deviceText(tv, d) });
           summary.push({ text: deviceSentence(v, d) + '.', priority: deviceSeverity(d) });
         }
       }
       s.endografts.forEach((e, i) => {
         if (!endograftVisible(e, s.regions) || !region.scope.includes(endograftRegions(e).find(r => s.regions.includes(r)))) return;
-        abnormal.unshift(endograftText(e, links.get(i), selected)); // the endograft frames the region's findings
+        abnormal.unshift({ bucket: head, text: endograftText(e, links.get(i), selected) }); // the endograft frames the region's findings
         summary.push({ text: endograftSentence(e, links.get(i)) + '.' + reconstructedBranches(e, selected, true), priority: endograftSeverity(e, selected) });
       });
       // The syndrome opens the paragraph of the first selected region of its extent, before endografts.
       const syndromes = s.aorticSyndromes.filter(x => syndromeVisible(x, s.regions) &&
         region.scope.includes(syndromeRegions(x).find(r => s.regions.includes(r))));
-      abnormal.unshift(...syndromes.map(x => syndromeText(x, s, selected)));
+      abnormal.unshift(...syndromes.map(x => ({ bucket: head, text: syndromeText(x, s, selected) })));
       for (const x of syndromes) summary.push({ text: syndromeSentence(x, s) + '.', priority: syndromeSeverity(x) });
       const bypasses = s.bypasses.filter(b => b.from !== b.to && bypassVisible(b, selected) && vessels.some(v => v.id === b.from));
       for (const b of bypasses) {
-        abnormal.push(bypassText(b));
+        abnormal.push({ bucket: bucketOf(A.byId[b.from]), text: bypassText(b) }); // both ends keep their side
         summary.push({ text: bypassSentence(b) + '.', priority: bypassSeverity(b) });
       }
-      const parts = [...abnormal, ...variantTexts(variants, s)];
       variantSummary.push(...variantTexts(variants, s));
-      if (region.id === 'calf') parts.push(...runoff.texts);
       if (limited.length) {
-        const reason = v => finding(s, v.id).note.trim();
-        parts.push('Nicht beurteilbar: ' + join(limited.map(v => A.label(v) + (reason(v) ? ' (' + reason(v) + ')' : ''))) + '.');
         // The reason stays in the findings text.
         summary.push({ text: 'Nicht beurteilbar: ' + join(limited.map(A.label)) + '.', priority: 15 });
       }
-      // Last, so that "Im Übrigen" follows every finding and limitation of the region.
-      const normalText = normalStatement(region, vessels, s, normal, contradicted);
-      if (normalText) parts.push(normalText);
-      if (parts.length) paragraphs.push(region.label + ': ' + parts.join(' '));
+      const reason = v => finding(s, v.id).note.trim();
+      const content = {}, normals = {};
+      for (const bucket of buckets) {
+        const own = list => list.filter(v => bucketOf(v) === bucket);
+        const parts = abnormal.filter(x => x.bucket === bucket).map(x => x.text);
+        parts.push(...variantTexts(own(variants).map(textVessel), s));
+        if (region.id === 'calf') parts.push(...runoff.texts.filter(x => bucket === 'all' || x.side === bucket).map(x => split ? x.bare : x.text));
+        const missing = own(limited).map(textVessel);
+        if (missing.length) parts.push('Nicht beurteilbar: ' + join(missing.map(v => A.label(v) + (reason(v) ? ' (' + reason(v) + ')' : ''))) + '.');
+        content[bucket] = parts;
+        // Last, so that "Im Übrigen" follows every finding and limitation of the region or side.
+        if (!split) normals[bucket] = normalStatement(region, vessels, s, normal, contradicted);
+        else if (bucket === 'mid') normals[bucket] = own(normal).length ? 'Regelrechte Darstellung ' + join(normalNames(own(normal))) + '.' : '';
+        else {
+          const side = own(vessels).map(textVessel);
+          normals[bucket] = sideNormalStatement(region, side, s, side.filter(v => normal.some(n => n.id === v.id)), contradicted);
+        }
+      }
+      // A region with nothing but normal statements stays one plain sentence.
+      if (split && buckets.every(b => !content[b].length)) {
+        const normalText = normalStatement(region, vessels, s, normal, contradicted);
+        if (normalText) paragraphs.push(region.label + ': ' + normalText);
+        continue;
+      }
+      const lines = buckets.map(b => [...content[b], ...(normals[b] ? [normals[b]] : [])]);
+      if (!split) {
+        if (lines[0].length) paragraphs.push(region.label + ': ' + lines[0].join(' '));
+        continue;
+      }
+      const [mid, right, left] = lines;
+      paragraphs.push([
+        region.label.replace(/ rechts und links$/, '') + ':' + (mid.length ? ' ' + mid.join(' ') : ''),
+        ...(right.length ? ['Rechts: ' + right.join(' ')] : []),
+        ...(left.length ? ['Links: ' + left.join(' ')] : [])
+      ].join('\n'));
     }
     const pending = selected.filter(v => finding(s, v.id).status === 'pending').length;
     if (!summary.length && assessed) summary.push({ text: 'Kein pathologischer Gefäßbefund in den beurteilten Abschnitten.', priority: 0 });
