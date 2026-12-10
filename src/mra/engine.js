@@ -617,67 +617,105 @@
   const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
   const withoutEndPunctuation = text => text.trim().replace(/[.!?]+$/, '');
 
-  function stenosisSentence(v, l, targetText) {
-    let text = stenosisTerm(l) + ' ' + targetText;
+  function stenosisDetails(l) {
+    let text = '';
     const details = [];
     if (l.percent && l.stenosis !== 'occlusion') details.push('geschätzte Lumeneinengung ' + dec(l.percent) + ' %');
     if (l.calcificationLimited) details.push('Graduierung durch Verkalkung eingeschränkt');
     if (details.length) text += ' (' + details.join(', ') + ')';
     if (l.length) text += ' über eine Länge von ' + dec(l.length) + ' mm';
     if (l.multifocal) text += ' mit multifokalem Befall';
-    return text + '.';
+    return text;
   }
 
-  function pathologySentence(v, l, p, targetText) {
-    if (p === 'other') {
-      if (l.note.trim()) return 'Sonstige Pathologie ' + locative(v, l) + ': ' + withoutEndPunctuation(l.note) + '.';
-      return 'Nicht näher spezifizierte sonstige Pathologie ' + locative(v, l) + '.';
-    }
-    let text = config.pathologies.find(x => x[0] === p)[1] + ' ' + targetText;
+  function pathologyDetails(l, p) {
+    let text = '';
     if (l.diameter && ['aneurysm', 'ectasia'].includes(p)) text += ' mit einem maximalen Durchmesser von ' + dec(l.diameter) + ' mm';
     if (l.length) text += ' über eine Länge von ' + dec(l.length) + ' mm';
     if (l.extent && l.stenosis === 'unspecified') text += ' (' + (l.extent === 'short' ? 'kurzstreckig' : 'langstreckig') + ')';
     if (l.multifocal && l.stenosis === 'unspecified') text += ' mit multifokalem Befall';
-    return text + '.';
+    return text;
   }
 
   const plaqueAdjectives = { calcified: 'Verkalkte', mixed: 'Gemischte', noncalcified: 'Nicht verkalkte' };
 
-  function calcificationSentences(v, l) {
-    const sentences = [];
-    if (l.plaque) sentences.push(plaqueAdjectives[l.plaque] + ' Plaque ' + locative(v, l) + '.');
-    // With a grade, the limitation is part of the stenosis sentence.
-    if (l.calcificationLimited && l.stenosis === 'unspecified') {
-      sentences.push('Stenosegrad ' + target(v, l) + ' wegen Verkalkung nicht sicher bestimmbar.');
-    }
-    return sentences;
+  // Dative after "mit": "mit kurzstreckiger geringgradiger Stenose", "mit vollständigem Verschluss".
+  function stenosisDative(l) {
+    const closed = ['occlusion', 'subtotal'].includes(l.stenosis);
+    const extent = { short: 'kurzstreckig', long: 'langstreckig' }[l.extent];
+    const grade = { mild: 'geringgradig', moderate: 'mittelgradig', severe: 'hochgradig', subtotal: 'subtotal', occlusion: 'vollständig' }[l.stenosis];
+    const ending = closed ? 'em ' : 'er ';
+    return (extent ? extent + ending : '') + grade + ending + (closed ? 'Verschluss' : 'Stenose');
   }
 
-  function lesionText(v, l) {
-    const sentences = [];
-    const targetText = target(v, l);
+  // Nominative vessel name for the heading form ("Proximale A. femoralis superficialis rechts").
+  // Feminine names derive from their genitive; others keep the label with the section named.
+  function vesselHeading(v, l) {
+    const side = v.sideText ? ' ' + v.sideText : '';
+    if (v.genitive.startsWith('der ') && !v.sectionPosition) {
+      const name = v.genitive.slice(4).replace(/^([a-zäöü]\S*)en /, '$1e ') + side;
+      const pos = { proximal: 'proximale', middle: 'mittlere', distal: 'distale' }[l.position];
+      return cap((pos ? pos + ' ' : '') + name);
+    }
+    const section = { proximal: 'proximaler', middle: 'mittlerer', distal: 'distaler' }[l.position];
+    return A.label(v) + (section ? ', ' + section + ' Abschnitt' : '');
+  }
+
+  // Each statement exists twice: as a sentence naming the vessel, and as a fragment for the
+  // heading form. A lesion that would name its vessel more than once names it once, up front:
+  // "A. femoralis communis rechts: Gemischte Plaques mit kurzstreckiger geringgradiger Stenose."
+  function lesionStatements(v, l) {
+    const out = [];
+    const add = (sentence, fragment, mentions = 1) => out.push({ sentence, fragment, mentions });
+    const targetText = target(v, l), place = locative(v, l);
     const unspecified = l.stenosis === 'unspecified';
-    if (!unspecified) sentences.push(stenosisSentence(v, l, targetText));
-    for (const p of l.pathologies) sentences.push(pathologySentence(v, l, p, targetText));
-    sentences.push(...calcificationSentences(v, l));
-    if (l.percent && unspecified) sentences.push('Geschätzte Lumeneinengung ' + targetText + ' von ' + dec(l.percent) + ' %.');
+    const plaque = l.plaque && plaqueAdjectives[l.plaque] + ' Plaques';
+    if (!unspecified && plaque) {
+      const fragment = plaque + (l.stenosis === 'none' ? ' ohne Stenose' : ' mit ' + stenosisDative(l)) + stenosisDetails(l);
+      add('', fragment, 2);
+    } else if (!unspecified) {
+      add(stenosisTerm(l) + ' ' + targetText + stenosisDetails(l) + '.', lowerFirst(stenosisTerm(l)) + stenosisDetails(l));
+    }
+    for (const p of l.pathologies) {
+      if (p === 'other') {
+        const note = withoutEndPunctuation(l.note);
+        add(note ? 'Sonstige Pathologie ' + place + ': ' + note + '.' : 'Nicht näher spezifizierte sonstige Pathologie ' + place + '.',
+          note || 'nicht näher spezifizierte sonstige Pathologie');
+        continue;
+      }
+      const name = config.pathologies.find(x => x[0] === p)[1];
+      add(name + ' ' + targetText + pathologyDetails(l, p) + '.', name + pathologyDetails(l, p));
+    }
+    if (unspecified && plaque) add(plaque + ' ' + place + '.', lowerFirst(plaque));
+    // With a grade, the limitation is part of the stenosis statement.
+    if (l.calcificationLimited && unspecified) {
+      add('Stenosegrad ' + targetText + ' wegen Verkalkung nicht sicher bestimmbar.', 'Stenosegrad wegen Verkalkung nicht sicher bestimmbar');
+    }
+    if (l.percent && unspecified) add('Geschätzte Lumeneinengung ' + targetText + ' von ' + dec(l.percent) + ' %.', 'geschätzte Lumeneinengung ' + dec(l.percent) + ' %');
     if (l.diameter && !l.pathologies.some(p => ['aneurysm', 'ectasia'].includes(p))) {
-      sentences.push('Maximaler Gefäßdurchmesser ' + locative(v, l) + ': ' + dec(l.diameter) + ' mm.');
+      add('Maximaler Gefäßdurchmesser ' + place + ': ' + dec(l.diameter) + ' mm.', 'maximaler Gefäßdurchmesser ' + dec(l.diameter) + ' mm');
     }
     if (unspecified && !l.pathologies.length && (l.extent || l.multifocal)) {
       const what = l.multifocal
         ? 'Multifokale pathologische Veränderungen'
         : l.extent === 'short' ? 'Kurzstreckige pathologische Veränderung' : 'Langstreckige pathologische Veränderung';
-      sentences.push(what + ' ' + locative(v, l) + '.');
+      add(what + ' ' + place + '.', lowerFirst(what));
     }
-    if (l.length && unspecified && !l.pathologies.length) sentences.push('Läsionslänge ' + locative(v, l) + ': ' + dec(l.length) + ' mm.');
-    if (l.collaterals) sentences.push('Kollateralisierung ' + locative(v, l) + '.');
-    if (l.reconstitution) sentences.push('Distale Rekonstitution ' + A.genitive(v) + '.');
-    if (l.runoff) sentences.push('Distaler Abstrom ' + locative(v, l) + ': ' + runoffLabel(l.runoff) + '.');
+    if (l.length && unspecified && !l.pathologies.length) add('Läsionslänge ' + place + ': ' + dec(l.length) + ' mm.', 'Läsionslänge ' + dec(l.length) + ' mm');
+    if (l.collaterals) add('Kollateralisierung ' + place + '.', 'Kollateralisierung');
+    if (l.reconstitution) add('Distale Rekonstitution ' + A.genitive(v) + '.', 'distale Rekonstitution');
+    if (l.runoff) add('Distaler Abstrom ' + place + ': ' + runoffLabel(l.runoff) + '.', l.runoff === 'absent' ? 'kein nachweisbarer distaler Abstrom' : 'distaler Abstrom ' + runoffLabel(l.runoff));
     if (l.note.trim() && !l.pathologies.includes('other')) {
-      sentences.push('Zusatzbefund ' + locative(v, l) + ': ' + withoutEndPunctuation(l.note) + '.');
+      add('Zusatzbefund ' + place + ': ' + withoutEndPunctuation(l.note) + '.', withoutEndPunctuation(l.note));
     }
-    return sentences.join(' ') || 'Nicht näher charakterisierte Gefäßveränderung ' + locative(v, l) + '.';
+    return out;
+  }
+
+  function lesionText(v, l) {
+    const statements = lesionStatements(v, l);
+    if (!statements.length) return 'Nicht näher charakterisierte Gefäßveränderung ' + locative(v, l) + '.';
+    if (statements.reduce((n, x) => n + x.mentions, 0) < 2) return statements[0].sentence;
+    return vesselHeading(v, l) + ': ' + cap(statements.map(x => x.fragment).join('; ')) + '.';
   }
 
   function stenosisTerm(l) {
@@ -685,7 +723,7 @@
     if (l.extent === 'short' && ['occlusion', 'subtotal'].includes(l.stenosis)) return 'Kurzstreckiger ' + lowerFirst(term);
     if (l.extent === 'long' && ['occlusion', 'subtotal'].includes(l.stenosis)) return 'Langstreckiger ' + lowerFirst(term);
     if (l.extent && ['mild', 'moderate', 'severe'].includes(l.stenosis)) {
-      return (l.extent === 'short' ? 'Kurzstreckige' : 'Langstreckige') + ', ' + lowerFirst(term);
+      return (l.extent === 'short' ? 'Kurzstreckige ' : 'Langstreckige ') + lowerFirst(term);
     }
     return term;
   }
@@ -700,7 +738,7 @@
     if (!graded && !named.length) {
       // A non-stenotic plaque stays one short sentence.
       if (l.stenosis === 'none' && l.plaque && !l.note.trim() && !l.calcificationLimited) {
-        return plaqueAdjectives[l.plaque] + ' Plaque ' + target(v, l) + ' ohne Stenose.';
+        return plaqueAdjectives[l.plaque] + ' Plaques ' + target(v, l) + ' ohne Stenose.';
       }
       return lesionText(v, { ...l, length: '' });
     }
@@ -712,7 +750,7 @@
     if (l.calcificationLimited && graded) details.push('Graduierung durch Verkalkung eingeschränkt');
     if (l.diameter && named.some(p => ['aneurysm', 'ectasia'].includes(p))) details.push('maximaler Durchmesser ' + dec(l.diameter) + ' mm');
     const sentences = [join(terms) + ' ' + target(v, l) + (details.length ? ' (' + details.join(', ') + ')' : '') + '.'];
-    if (l.pathologies.includes('other')) sentences.push(pathologySentence(v, l, 'other', target(v, l)));
+    if (l.pathologies.includes('other')) sentences.push(lesionStatements(v, { ...l, pathologies: ['other'], stenosis: 'unspecified' })[0].sentence);
     return sentences.join(' ');
   }
 
