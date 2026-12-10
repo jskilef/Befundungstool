@@ -683,7 +683,7 @@
     const unspecified = l.stenosis === 'unspecified';
     const plaque = l.plaque && plaqueText(l);
     if (!unspecified && plaque) {
-      const fragment = plaque + (l.stenosis === 'none' ? ' ohne Stenose' : ' mit ' + stenosisDative(l)) + stenosisDetails(l);
+      const fragment = lowerFirst(plaque) + (l.stenosis === 'none' ? ' ohne Stenose' : ' mit ' + stenosisDative(l)) + stenosisDetails(l);
       add('', fragment, 2);
     } else if (!unspecified) {
       add(stenosisTerm(l) + ' ' + targetText + stenosisDetails(l) + '.', lowerFirst(stenosisTerm(l)) + stenosisDetails(l));
@@ -728,6 +728,22 @@
     if (!statements.length) return 'Nicht näher charakterisierte Gefäßveränderung ' + locative(v, l) + '.';
     if (statements.reduce((n, x) => n + x.mentions, 0) < 2) return statements[0].sentence;
     return vesselHeading(v, l) + ': ' + cap(statements.map(x => x.fragment).join('; ')) + '.';
+  }
+
+  const positionAdverbs = { proximal: 'proximal', middle: 'im mittleren Abschnitt', distal: 'distal' };
+
+  // Several lesions of one vessel share one heading; the position moves in front of each lesion.
+  // Lesions are separated by semicolons, the statements of one lesion by commas:
+  // "A. femoralis superficialis rechts: Proximal hochgradige Stenose, Kollateralisierung; distal …"
+  function lesionGroupText(v, lesions) {
+    // Anatomical order; lesions without a position (the whole vessel) first. The sort is stable.
+    const rank = l => ['', 'proximal', 'middle', 'distal'].indexOf(l.position);
+    const parts = [...lesions].sort((a, b) => rank(a) - rank(b)).map(l => {
+      const statements = lesionStatements(v, l);
+      const body = statements.length ? statements.map(x => x.fragment).join(', ') : 'nicht näher charakterisierte Gefäßveränderung';
+      return (positionAdverbs[l.position] ? positionAdverbs[l.position] + ' ' : '') + body;
+    });
+    return vesselHeading(v, {}) + ': ' + cap(parts.join('; ')) + '.';
   }
 
   function stenosisTerm(l) {
@@ -1606,11 +1622,11 @@
           limited.push(v);
           continue;
         }
-        for (const l of reportedLesions(f, recorded.has(v.id))) {
-          if (linkedLesions.has(l)) continue; // named in the endograft sentence
-          abnormal.push({ bucket, text: lesionText(tv, l) });
-          summary.push({ text: impressionText(v, l), priority: severity(l) });
-        }
+        // Lesions named in an endograft sentence are not repeated.
+        const lesions = reportedLesions(f, recorded.has(v.id)).filter(l => !linkedLesions.has(l));
+        if (lesions.length > 1) abnormal.push({ bucket, text: lesionGroupText(tv, lesions) });
+        else if (lesions.length) abnormal.push({ bucket, text: lesionText(tv, lesions[0]) });
+        for (const l of lesions) summary.push({ text: impressionText(v, l), priority: severity(l) });
         for (const d of f.devices) {
           abnormal.push({ bucket, text: deviceText(tv, d) });
           summary.push({ text: deviceSentence(v, d) + '.', priority: deviceSeverity(d) });
