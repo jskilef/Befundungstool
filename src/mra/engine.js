@@ -313,6 +313,7 @@
       runoff: '',
       note: '',
       plaque: '',
+      plaqueSingle: false,
       calcificationLimited: false
     };
   }
@@ -374,6 +375,7 @@
       reconstitution: l.reconstitution === true,
       note: str(l.note),
       plaque: enumValue(l.plaque, config.plaques),
+      plaqueSingle: l.plaqueSingle === true,
       calcificationLimited: l.calcificationLimited === true
     };
   }
@@ -638,6 +640,8 @@
   }
 
   const plaqueAdjectives = { calcified: 'Verkalkte', mixed: 'Gemischte', noncalcified: 'Nicht verkalkte' };
+  // Plural by default; "Einzelne Plaque" in the editor switches to the singular.
+  const plaqueText = l => plaqueAdjectives[l.plaque] + (l.plaqueSingle ? ' Plaque' : ' Plaques');
 
   // Dative after "mit": "mit kurzstreckiger geringgradiger Stenose", "mit vollständigem Verschluss".
   function stenosisDative(l) {
@@ -669,7 +673,7 @@
     const add = (sentence, fragment, mentions = 1) => out.push({ sentence, fragment, mentions });
     const targetText = target(v, l), place = locative(v, l);
     const unspecified = l.stenosis === 'unspecified';
-    const plaque = l.plaque && plaqueAdjectives[l.plaque] + ' Plaques';
+    const plaque = l.plaque && plaqueText(l);
     if (!unspecified && plaque) {
       const fragment = plaque + (l.stenosis === 'none' ? ' ohne Stenose' : ' mit ' + stenosisDative(l)) + stenosisDetails(l);
       add('', fragment, 2);
@@ -738,7 +742,7 @@
     if (!graded && !named.length) {
       // A non-stenotic plaque stays one short sentence.
       if (l.stenosis === 'none' && l.plaque && !l.note.trim() && !l.calcificationLimited) {
-        return plaqueAdjectives[l.plaque] + ' Plaques ' + target(v, l) + ' ohne Stenose.';
+        return plaqueText(l) + ' ' + target(v, l) + ' ohne Stenose.';
       }
       return lesionText(v, { ...l, length: '' });
     }
