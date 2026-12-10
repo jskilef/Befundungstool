@@ -56,7 +56,8 @@
     const summary = el('summary', '');
     panel.append(summary);
     const modality = select('Modalität', E.config.modalities, get().modality, value => commit(s => { s.modality = value; }), { id: 'mraModality' });
-    panel.append(modality);
+    const layout = select('Gliederung des Befunds', E.config.layouts, get().layout, value => commit(s => { s.layout = value; }), { id: 'mraLayout' });
+    panel.append(modality, layout);
     const intro = el('p', 'Zuerst ausschließlich die untersuchten Regionen auswählen. Ohne ausdrückliche Beurteilung entstehen keine Normalbefunde.', { class: 'hint' });
     panel.append(intro);
     const regions = el('div', null, { class: 'mra-regions', id: 'mraRegions' });
@@ -206,7 +207,16 @@
       card.append(select('Stenosegrad', E.config.stenoses, lesion.stenosis, value => change('stenosis', value), { 'data-field': 'stenosis' }));
       // CT-only fields; shown for MRA only while a value is set, so it can be reviewed and removed.
       const cta = E.sanitize(get()).modality === 'cta';
-      if (cta || lesion.plaque) card.append(select('Plaque', E.config.plaques, lesion.plaque, value => change('plaque', value), { 'data-field': 'plaque' }));
+      if (cta || lesion.plaque) {
+        card.append(select('Plaque', E.config.plaques, lesion.plaque, value => commit(s => {
+          const l = s.findings[v.id].lesions[index];
+          l.plaque = value;
+          if (!value) l.plaqueSingle = false;
+        }, true), { 'data-field': 'plaque' }));
+      }
+      if (lesion.plaque) {
+        card.append(checkbox('Einzelne Plaque (sonst Plural „Plaques“)', lesion.plaqueSingle, value => change('plaqueSingle', value), { 'data-field': 'plaqueSingle' }));
+      }
       if (cta || lesion.calcificationLimited) {
         card.append(checkbox('Stenosegrad durch Verkalkung eingeschränkt (Blooming)', lesion.calcificationLimited, value => change('calcificationLimited', value), { 'data-field': 'calcificationLimited' }));
       }
@@ -661,6 +671,7 @@
     function render() {
       summary.textContent = E.modalityLabel(get()) + ' · strukturierter Befund';
       modality.querySelector('select').value = E.sanitize(get()).modality;
+      layout.querySelector('select').value = E.sanitize(get()).layout;
       renderRegions();
       renderVessels();
       renderAorticSyndromes();
