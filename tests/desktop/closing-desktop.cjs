@@ -2,7 +2,11 @@
 // Closing the window, quitting and page crashes (audit E01, E02, E04): a report is never discarded without a
 // question, an empty or stored one never causes one, and a crashed page can be reloaded.
 const assert = require('node:assert/strict');
-const { launchDesktop } = require('../helpers/desktop.cjs');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { root, electronPath, freePort, desktopEnv, removeFolder, launchDesktop } = require('../helpers/desktop.cjs');
 
 // Replaces the native message box: records each question and gives the prepared answer (0 = the safe button).
 async function prepareAnswers(app, answer) {
@@ -46,6 +50,22 @@ async function withDesktop(label, run, options) {
   console.log(label);
   const desktop = await launchDesktop(options);
   try { await run(desktop); } finally { await desktop.close(); }
+}
+
+// Starts the app with tests/helpers/electron-crash.cjs and returns its output; it has to end by itself.
+async function crash(answer) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-crash-'));
+  const env = desktopEnv({ port: await freePort(), dataDir, extra: { BT_TEST_ANSWER: String(answer) } });
+  const child = spawn(electronPath(), ['-r', path.join(__dirname, '../helpers/electron-crash.cjs'), root], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  child.stdout.on('data', chunk => { output += chunk; });
+  child.stderr.on('data', chunk => { output += chunk; });
+  const timer = setTimeout(() => child.kill('SIGKILL'), 20000);
+  const { code, signal } = await new Promise(resolve => child.once('close', (code, signal) => resolve({ code, signal })));
+  clearTimeout(timer);
+  await removeFolder(dataDir);
+  assert.equal(code, 0, `the app ends by itself (signal ${signal}):\n${output.slice(-1500)}`);
+  return output;
 }
 
 (async () => {
@@ -94,21 +114,14 @@ async function withDesktop(label, run, options) {
     }, { dataDir: first.dataDir, env: { BEFUNDUNGSTOOL_DESKTOP_PORT: String(first.port) } }); // same port = same browser storage
   });
 
-  // Crashed page: the user is told and can reload; the window works again. Closing a crashed page never hangs.
-  await withDesktop('crash, reload', async ({ app }) => {
-    await prepareAnswers(app, 0);
-    const reloaded = app.evaluate(({ BrowserWindow }) => new Promise(resolve => {
-      const { webContents } = BrowserWindow.getAllWindows()[0];
-      webContents.once('did-finish-load', () => resolve(webContents.executeJavaScript('typeof window.BefundungstoolUnsavedWork')));
-      webContents.forcefullyCrashRenderer();
-    }));
-    assert.equal(await reloaded, 'function', 'the page works again');
-    const [crash] = await app.evaluate(() => globalThis.testAsked);
-    assert.match(crash.message, /abgestürzt|crashed/);
-  });
-  await withDesktop('crash, quit', async desktop => {
-    await prepareAnswers(desktop.app, 1); // "quit"
-    await ends(desktop, app => app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer(); }));
-  });
+  // Crashed page: the user is told and can reload, after which the window works again, or quit.
+  console.log('crash, reload');
+  const reloaded = await crash(0);
+  assert.match(reloaded, /MESSAGE .*(abgestürzt|crashed)/);
+  assert.match(reloaded, /RELOADED function/, 'the page works again');
+  console.log('crash, quit');
+  const ended = await crash(1);
+  assert.match(ended, /MESSAGE .*(abgestürzt|crashed)/);
+  assert.doesNotMatch(ended, /RELOADED/);
   console.log('Desktop-Schließen: Rückfrage bei ungesichertem Befund, keine bei leerem oder gespeichertem, Wiederherstellung nach Absturz bestanden.');
 })().catch(e => { console.error(e); process.exit(1); });
