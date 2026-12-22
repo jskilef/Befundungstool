@@ -1134,15 +1134,25 @@
     return syndromeRegions(x).some(r => regions.includes(r));
   }
 
-  // A segment counts as uninvolved only when it was explicitly assessed (invariant 1).
-  const assessedSegment = (s, id) => s.regions.includes('thorax') && ['normal', 'variant', 'abnormal'].includes(finding(s, id).status);
-  const ascendingAssessed = s => assessedSegment(s, 'aorta-ascending-mid');
+  // A dissection of a single segment, documented as its lesion instead of an aortic syndrome.
+  const dissectedLesion = (s, id) => finding(s, id).status === 'abnormal' && finding(s, id).lesions.some(l => l.pathologies.includes('dissection'));
+  // Segments covered by a dissection or intramural haematoma; both follow the Stanford types.
+  const wallSyndromes = s => s.aorticSyndromes.filter(x => x.type !== 'pau' && syndromeVisible(x, s.regions));
+  const inWallSyndrome = (s, id) => wallSyndromes(s).some(x => syndromeVessels(x).includes(id));
 
-  // Stanford: A with zone 0 involvement, B with an explicitly assessed ascending aorta outside it.
+  // A segment counts as uninvolved only when it was explicitly assessed (invariant 1) and neither its
+  // own finding nor another aortic syndrome documents a dissection there. The stated extent alone does
+  // not settle this: a dissected ascending aorta outside it still rules out type B.
+  const uninvolvedSegment = (s, id) => s.regions.includes('thorax') && ['normal', 'variant', 'abnormal'].includes(finding(s, id).status) &&
+    !dissectedLesion(s, id) && !inWallSyndrome(s, id);
+  // The optional aortic root is part of zone 0; it need not be assessed, but must not be dissected.
+  const ascendingUninvolved = s => uninvolvedSegment(s, 'aorta-ascending-mid') && !dissectedLesion(s, 'aortic-root-mid');
+
+  // Stanford: A with zone 0 involvement, B with an explicitly assessed, uninvolved ascending aorta.
   function stanford(x, s) {
     if (x.type === 'pau' || !syndromeZones(x).length) return '';
     if (x.proximal === '0') return 'A';
-    return ascendingAssessed(s) ? 'B' : '';
+    return ascendingUninvolved(s) ? 'B' : '';
   }
 
   // SVS/STS (2020): the entry decides A (zone 0) or B (zone 1 or beyond) with proximal and distal
@@ -1152,22 +1162,21 @@
     const zones = syndromeZones(x);
     if (x.type !== 'dissection' || !zones.length) return '';
     const b = 'B' + x.proximal + ',' + x.distal;
-    if (x.proximal !== '0') return ascendingAssessed(s) ? b : '';
+    if (x.proximal !== '0') return ascendingUninvolved(s) ? b : '';
     if (x.entry === '0') return 'A';
     if (x.entry === 'unclear') return x.distal === '0' ? 'A' : 'I';
     return x.entry ? b : '';
   }
 
   // TEM (type, entry): A with zone 0 involvement, non-A non-B with arch involvement (zone 1–2),
-  // otherwise B; non-A non-B needs an explicitly assessed ascending aorta, B also an assessed
-  // arch. Malperfusion is
-  // clinical and never derived.
+  // otherwise B; non-A non-B needs an explicitly assessed, uninvolved ascending aorta, B also such an
+  // arch. Malperfusion is clinical and never derived.
   function tem(x, s) {
     if (x.type !== 'dissection' || !syndromeZones(x).length) return '';
     let type = '';
     if (x.proximal === '0') type = 'A';
-    else if (ascendingAssessed(s) && Number(x.proximal) <= 2) type = 'non-A non-B';
-    else if (ascendingAssessed(s) && assessedSegment(s, 'aortic-arch-mid')) type = 'B';
+    else if (ascendingUninvolved(s) && Number(x.proximal) <= 2) type = 'non-A non-B';
+    else if (ascendingUninvolved(s) && uninvolvedSegment(s, 'aortic-arch-mid')) type = 'B';
     if (!type) return '';
     const entry = x.entry === 'unclear' ? 'E0' : x.entry === '' ? '' : x.entry === '0' ? 'E1' : Number(x.entry) <= 2 ? 'E2' : 'E3';
     return type + (entry ? ', ' + entry : '');
@@ -1392,6 +1401,13 @@
         seen.add(b.vessel);
       });
     });
+    // Extent and classification would contradict a dissection documented on another aortic segment.
+    if (wallSyndromes(raw).length) {
+      for (const id of ['aortic-root-mid', 'aorta-ascending-mid', 'aortic-arch-mid', 'aorta-descending-mid', 'aorta-abdominal-mid']) {
+        if (!selectedIds.some(v => v.id === id) || !dissectedLesion(raw, id) || inWallSyndrome(raw, id)) continue;
+        issues.push(A.label(A.byId[id]) + ': Dissektion dokumentiert, aber nicht in der Ausdehnung des Aortensyndroms enthalten; bitte die Ausdehnung anpassen oder ein weiteres Aortensyndrom angeben.');
+      }
+    }
     const links = endograftLinks(raw);
     raw.endografts.forEach((e, i) => {
       if (!endograftVisible(e, raw.regions)) return; // not in the text while its region is deselected
@@ -1527,6 +1543,9 @@
   // segment it covers was explicitly assessed (clinical invariant 1): the whole region, its
   // non-optional segments (majorGenitive), or one side of a region without unpaired segments.
   // Otherwise the normal segments are listed one by one.
+  // shared: members of the region that are listed under an earlier region (Truncus brachiocephalicus,
+  // A. subclavia). The phrase names them too, so each must be normal; their findings stand in the
+  // other paragraph, where an "Im Übrigen" here would not refer to them.
   // Normal-marked segments whose normal statement would contradict other documentation:
   // reduced/absent runoff, the aortic segment of a reported endograft, a segment inside an acute
   // aortic syndrome, or a branch into which a dissection extends.
@@ -1539,19 +1558,19 @@
     return new Set([...ids].filter(id => finding(s, id).status === 'normal'));
   }
 
-  function normalStatement(region, vessels, s, normal, contradicted) {
+  function normalStatement(region, vessels, shared, s, normal, contradicted) {
     const f = v => finding(s, v.id);
     const assessed = v => f(v).status !== 'pending' && !contradicted.has(v.id);
     const isNormal = v => f(v).status === 'normal' && !contradicted.has(v.id);
-    const covers = set => set.length > 0 && set.every(assessed) && set.some(isNormal);
+    const covers = (set, others) => set.length > 0 && set.every(assessed) && set.some(isNormal) && others.every(isNormal);
     let covered = [], phrase = '';
     const major = vessels.filter(v => !v.optional);
-    if (covers(vessels)) [covered, phrase] = [vessels, region.genitive];
-    else if (region.majorGenitive && covers(major)) [covered, phrase] = [major, region.majorGenitive];
+    if (covers(vessels, shared)) [covered, phrase] = [vessels, region.genitive];
+    else if (region.majorGenitive && covers(major, shared.filter(v => !v.optional))) [covered, phrase] = [major, region.majorGenitive];
     else if (!vessels.some(v => v.side === 'mid')) {
       for (const side of ['r', 'l']) {
         const own = vessels.filter(v => v.side === side);
-        if (!covers(own)) continue;
+        if (!covers(own, shared.filter(v => v.side === side))) continue;
         covered = own;
         phrase = region.sideGenitive?.[side] || region.genitive + ' ' + (side === 'r' ? 'rechts' : 'links');
         break;
@@ -1572,14 +1591,15 @@
 
   // Normal statement for one side of a region. covered: every segment of that side was assessed;
   // the phrase then names the region, otherwise the major segments or the single normal segments.
-  function sideNormalInfo(region, vessels, s, normal, contradicted) {
+  function sideNormalInfo(region, vessels, shared, s, normal, contradicted) {
     const f = v => finding(s, v.id);
     const assessed = v => f(v).status !== 'pending' && !contradicted.has(v.id);
-    const covers = set => set.length > 0 && set.every(assessed) && set.some(v => normal.includes(v));
+    const isNormal = v => f(v).status === 'normal' && !contradicted.has(v.id);
+    const covers = (set, others) => set.length > 0 && set.every(assessed) && set.some(v => normal.includes(v)) && others.every(isNormal);
     const rest = set => set.some(v => f(v).status !== 'normal');
-    if (covers(vessels)) return { covered: true, rest: rest(vessels), phrase: sideFreeGenitive(region) };
+    if (covers(vessels, shared)) return { covered: true, rest: rest(vessels), phrase: sideFreeGenitive(region) };
     const major = vessels.filter(v => !v.optional);
-    if (region.majorGenitive && covers(major)) {
+    if (region.majorGenitive && covers(major, shared.filter(v => !v.optional))) {
       const extras = normal.filter(v => v.optional);
       return { covered: true, major: true, rest: rest(major), phrase: region.majorGenitive + (extras.length ? ' sowie ' + join(normalNames(extras)) : '') };
     }
@@ -1616,7 +1636,7 @@
     const sides = { r: [], l: [] };
     const reason = v => finding(s, v.id).note.trim();
     const limitedText = list => list.length ? 'Nicht beurteilbar: ' + join(list.map(v => A.label(v) + (reason(v) ? ' (' + reason(v) + ')' : ''))) + '.' : '';
-    for (const { region, vessels } of groups) {
+    for (const { region, vessels, shared } of groups) {
       // "side": unpaired vessels and aortic records stay on the region line, then one line per
       // side; regions without both sides keep the plain paragraph. The strict layouts move every
       // sided segment into the side blocks; unpaired vessels keep their region paragraph.
@@ -1690,11 +1710,11 @@
         content[bucket] = parts;
         missing[bucket] = own(limited).map(textVessel);
         // Last, so that "Im Übrigen" follows every finding and limitation of the region or side.
-        if (!split) normals[bucket] = normalStatement(region, vessels, s, normal, contradicted);
+        if (!split) normals[bucket] = normalStatement(region, vessels, shared, s, normal, contradicted);
         else if (bucket === 'mid') normals[bucket] = own(normal).length ? 'Regelrechte Darstellung ' + join(normalNames(own(normal))) + '.' : '';
         else {
           const side = own(vessels).map(textVessel);
-          normals[bucket] = sideNormalInfo(region, side, s, side.filter(v => normal.some(n => n.id === v.id)), contradicted);
+          normals[bucket] = sideNormalInfo(region, side, own(shared), s, side.filter(v => normal.some(n => n.id === v.id)), contradicted);
         }
       }
       const line = b => [...content[b], ...(limitedText(missing[b]) ? [limitedText(missing[b])] : []),
@@ -1712,7 +1732,7 @@
       }
       // A region with nothing but normal statements stays one plain sentence.
       if (buckets.every(b => !content[b].length && !missing[b].length)) {
-        const normalText = normalStatement(region, vessels, s, normal, contradicted);
+        const normalText = normalStatement(region, vessels, shared, s, normal, contradicted);
         if (normalText) paragraphs.push(region.label + ': ' + normalText);
         continue;
       }

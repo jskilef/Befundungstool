@@ -16,9 +16,22 @@ Aktuelle Befundtexte, Referenz/Patient, Untersuchungsdatum, Fixierungen und stru
 
 `config.js` validiert und berechnet den gesamten Import vor Änderungen an der Anwendung. Makros werden nach Kürzel zusammengeführt; importierte Einträge ersetzen dieselben Kürzel. Identische Vorlagen werden wiederverwendet. Abweichende Definitionen mit überlappenden IDs erhalten neue IDs und bei Namenskonflikten einen Importzusatz. Bestehende Vorlagen und eingegebene Texte bleiben erhalten. Die importierte Vorlagenauswahl wird gegebenenfalls auf die neue ID abgebildet. Favoriten werden nach ID zusammengeführt; bei Abweichungen entsteht eine zusätzliche Kopie. Danach werden die importierten Einstellungen angewandt.
 
+„Nicht an KI“ wird durch einen Import nie aufgehoben: Ausgeschaltete Abschnitte der Standardvorlagen (`settings.templateAi`, auch die ältere Form `settings.aiExcluded`) werden mit denen der Datei zusammengeführt, und ein eigenes Vorlagenfeld mit `ai: false` bleibt auch in der importierten Fassung derselben Vorlage ausgeschaltet. Wieder einschalten lässt sich ein Abschnitt nur im Vorlagendialog. Die KI-Stilhinweise der Standardvorlagen kommen wie die übrigen Einstellungen aus der Datei.
+
 Bisherige reine Makrodateien (Array oder Objekt mit `macros`, v1/v2) importieren ausschließlich Makros und ändern keine Vorlagen oder Einstellungen. Unbekannte Konfigurationsversionen, ungültige IDs, doppelte Kürzel, ungültige Felddefinitionen oder Einstellungen werden abgewiesen. Maximale Dateigröße: 50 MB; maximal 1.000 Makros, 100 eigene Vorlagen mit jeweils 30 Feldern und 100 Favoriten je Baukasten nach dem Zusammenführen.
 
 Die Konfiguration wird über die vorhandenen Bibliotheksschlüssel und `radnote-preferences-v1` lokal gespeichert. Bibliotheken und Favoriten bleiben bei gesperrtem Browserspeicher in der laufenden Sitzung nutzbar und exportierbar; der Import weist dann auf die Sitzungsspeicherung hin. Einstellungen benötigen keinen gespeicherten Befundentwurf.
+
+## Browserspeicher und mehrere Tabs
+
+- **Unlesbare Textbausteine:** Lesbare Einträge bleiben nutzbar. Die vollständige ursprüngliche Bibliothek bleibt unter `befundungstool-macros-v1-unreadable` erhalten (weitere Kopien mit `-2`, `-3` …), wie bei den Vorlagen. Lässt sich die Kopie nicht speichern, wird die gespeicherte Bibliothek nicht überschrieben. Textbausteine und Entwurf werden getrennt gelesen.
+- **Textbausteine:** Jeder Tab übernimmt, was ein anderer Tab gespeichert hat, sofort und nochmals vor jeder eigenen Änderung. Ein geöffneter Bearbeitungsdialog findet seinen Eintrag über das Kürzel wieder.
+- **Entwurf:** Es gibt einen gespeicherten Entwurf, und nur ein Tab speichert ihn (`src/core/draft-tabs.js`). Jeder weitere Tab zeigt in der Werkzeugleiste, dass sein Befund nicht gespeichert wird; „Stattdessen hier speichern“ übernimmt nach Rückfrage. Wird der speichernde Tab geschlossen, geht die Aufgabe nicht von selbst über, sondern erst mit dieser Schaltfläche oder beim Neuladen. Nach einem Absturz fragt ein neuer Tab zuerst, ob der eingetragene Tab noch antwortet (1 s). Die Hilfsschlüssel `befundungstool-draft-owner`, `-ask` und `-answer` enthalten keinen Befundtext.
+- **Entwurfsspeicherung und „Nicht an KI“** (Standardvorlagen) gelten sofort in allen Tabs. Alle anderen Einstellungen sowie Vorlagen und Favoriten folgen weiterhin dem Tab, der zuletzt speichert.
+
+## Gespeicherte API-Schlüssel
+
+Eine gesperrte verschlüsselte Kopie wird nie ersetzt. Beim Speichern und Laden einer Konfigurationsdatei entfällt dann die Auswahl „Verschlüsselte Kopie in diesem Browser behalten“, und der Dialog weist darauf hin, dass die Schlüssel gesperrt sind; eine gespeicherte Datei enthält sie nicht.
 
 ## Baukastenauswahl
 

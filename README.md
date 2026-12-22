@@ -17,7 +17,7 @@ Without an AI provider selected, the app makes no network requests.
 - Templates: structured, "Befund und Beurteilung", freestyle, and custom templates with named, reorderable fields and default text.
 - Macros: `.code` + Tab inserts text; word expansion (`re` + Space → `rechts `); optional *Großschreibung übernehmen* per macro (`Re` + Space → `Rechts `); categories, favorites, search; `[[placeholders]]` with F2.
 - Frozen text survives new reports; undo/redo (Ctrl/Cmd+Z, 200 steps); copy per field, copy report, export .txt (Ctrl/Cmd+S), print/PDF. Under gear → *Allgemein* → *Kopieren und Export*: section headings in capitals, as the fields are named, or none, and 0–3 blank lines between sections. Empty sections are left out.
-- Optional draft saving on this device. Fluency Direct dictation compatibility mode ([details](docs/radnote/FLUENCY_DIRECT.md)).
+- Optional draft saving on this device; with several open tabs, one saves the draft and the others say that they do not. Fluency Direct dictation compatibility mode ([details](docs/radnote/FLUENCY_DIRECT.md)).
 - **Offline dictation** ("Diktieren" in the report toolbar): Whisper runs in the browser. Choose a model under the gear icon → *Allgemein* → *Offline-Diktat*: Whisper small (CPU, ≈ 250 MB) or Whisper large-v3-turbo (WebGPU ≈ 560 MB, otherwise CPU ≈ 1.1 GB; much better medical terms), the experimental German fine-tune Whisper large-v3-turbo German by primeLine (same sizes), or a local model folder. Recordings last at most 30 s; the transcript appears as editable text under the section and is inserted only with *Einfügen*. "Neuer Absatz" / "neue Zeile" become paragraph and line breaks (switchable). Silence inserts nothing.
 
 **Report builders** (dropdown "Baukasten"): chest radiograph, MR angiography, head CT with ASPECTS, skeletal radiography (21 regions), esophagram. Unassessed structures never produce normal statements; manual preview edits are protected; transfers ask before appending or replacing. Details: [builders](docs/modules/builders.md), [chest](docs/modules/chest.md), [MRA](docs/modules/mra.md), [terminology sources](docs/radnote/TERMINOLOGY.md).
@@ -64,6 +64,8 @@ npm test                      # build + all checks (Node rule checks and Playwri
 node scripts/test.cjs ui ai   # one group, filtered by file name
 npm run release               # dist/release: ZIP, standalone HTML, SHA256SUMS.txt
 ```
+
+The same checks run on every pull request and before each deployment to GitHub Pages; if one fails, nothing is published (`.github/workflows/`).
 
 Browser checks use Chromium from `.playwright-browsers/` when present, otherwise from `npx playwright install chromium`. All tests use synthetic reports, mocked providers and a synthetic in-browser runtime; they do not evaluate model quality or clinical accuracy.
 

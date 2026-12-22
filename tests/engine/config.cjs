@@ -30,6 +30,15 @@ assert(C.validSettings({...settings,templateAi:{freestyle:{excluded:['freestyle'
 const aiField={id:'custom-ai-t',name:'KI',fields:[{id:'custom-ai-f1',label:'Patient',defaultText:'',ai:false},{id:'custom-ai-f2',label:'Befund',defaultText:''}]};
 assert(C.validTemplates([aiField])&&!C.validTemplates([{...aiField,fields:[{...aiField.fields[0],ai:'no'}]}]));
 assert.deepEqual(C.parse({...backup,templates:[aiField],settings:{...settings,selectedTemplate:'structured'}}).templates[0].fields.map(f=>f.ai),[false,undefined],'the AI switch survives an import');
+// An import may add "not to AI" switches but never removes one the user set (audit C02).
+const aiOf=(currentAi,incomingAi)=>C.merge({...empty,settings:{...empty.settings,templateAi:currentAi}},C.parse({...backup,settings:{...settings,...(incomingAi?{templateAi:incomingAi}:{})}}),nextId).settings.templateAi;
+assert.deepEqual(aiOf({structured:{excluded:['indication'],instructions:'Alt.'}},{}),{structured:{excluded:['indication']}});
+assert.deepEqual(aiOf({structured:{excluded:['indication']},combined:{excluded:['technique']}},{structured:{excluded:['comparison','indication'],instructions:'Neu.'},chest:{instructions:'Thorax.'}}),{structured:{excluded:['indication','comparison'],instructions:'Neu.'},combined:{excluded:['technique']},chest:{instructions:'Thorax.'}});
+assert.equal(aiOf({structured:{excluded:['indication']}},null),undefined,'a file without AI switches leaves the current ones alone');
+const many=(prefix,count)=>Array.from({length:count},(_,i)=>prefix+i);assert.throws(()=>aiOf({structured:{excluded:many('a',20)}},{structured:{excluded:many('b',20)}}),/Configuration limit exceeded/);
+const openField={...aiField,fields:aiField.fields.map(({ai,...f})=>f)},importInto=t=>C.merge({...empty,templates:[aiField]},C.parse({...backup,templates:[t],settings:{...settings,selectedTemplate:t.id}}),nextId);
+const reused=importInto(openField);assert.deepEqual(reused.templates,[aiField],'only the AI switch differs: the stricter template stays');assert.equal(reused.settings.selectedTemplate,aiField.id);
+const copied=importInto({...openField,name:'KI geändert'});assert.equal(copied.templates.length,2);assert.deepEqual(copied.templates[1].fields.map(f=>f.ai),[false,undefined],'an imported copy keeps the switch');
 assert(C.validAiExcluded([])&&C.validAiExcluded(['indication','custom-abc-1']));
 for(const bad of [['indication','indication'],[''],['a b'],['x'.repeat(101)],[1],Array.from({length:201},(_,i)=>'f'+i),'indication',null])assert(!C.validAiExcluded(bad));
 assert(C.validSettings({...settings,aiExcluded:['indication']})&&!C.validSettings({...settings,aiExcluded:['<id>']}));

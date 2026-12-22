@@ -168,6 +168,35 @@ const completion = content => ({ choices: [{ finish_reason: 'stop', message: { c
     assert.equal(saved.settings.aiExcluded, undefined);
     assert.deepEqual(saved.templates[0].fields.map(f => f.ai), [false, undefined]);
 
+    // Loading a file saved without these switches (older backup, colleague's file) keeps them (audit C02).
+    const load = async (settings, templates = saved.templates) => {
+      await page.locator('#toast').evaluate(e => { e.textContent = ''; });
+      await page.locator('#macroFile').setInputFiles({ name: 'konfiguration.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...saved, templates, settings })) });
+      await page.waitForFunction(() => document.querySelector('#toast').textContent.startsWith('Konfiguration geladen'));
+    };
+    const { templateAi, ...withoutAi } = saved.settings;
+    await load({ ...withoutAi, templateAi: {}, selectedTemplate: 'combined' });
+    assert(await hint('indication').isVisible(), 'the import keeps "Nicht an KI"');
+    await page.locator('#indication').fill('Synthetische Patientenangabe 1970.');
+    await page.locator('#comparison').fill('Synthetischer Vergleich.');
+    await ui.configureAi(page, { key: 'sk-synthetic-sections' });
+    const before = apiCalls.length;
+    await page.locator('#aiReview').click();
+    await waitStatus('Prüfung abgeschlossen');
+    assert.equal(apiCalls.length, before + 1);
+    assert.deepEqual(sentIds(apiCalls[before]), ['comparison']);
+    assert(!JSON.stringify(apiCalls[before]).includes('1970'), 'excluded text stays local after an import');
+    await load({ ...withoutAi, aiExcluded: ['comparison'], selectedTemplate: 'combined' });
+    assert(await hint('indication').isVisible(), 'an older file keeps "Nicht an KI" as well');
+    assert(await hint('comparison').isVisible(), 'the older global setting is added');
+    // A custom template whose file version lacks the switch, with and without another change.
+    for (const name of [saved.templates[0].name, 'Synthetische Fassung']) {
+      const open = saved.templates.map(t => ({ ...t, name, fields: t.fields.map(({ ai, ...f }) => f) }));
+      await load({ ...withoutAi, templateAi: {}, selectedTemplate: saved.templates[0].id }, open);
+      const first = await page.locator('.section:visible textarea').first().getAttribute('id');
+      assert(await hint(first).isVisible(), 'imported template keeps "Nicht an KI": ' + name);
+    }
+
     // The earlier global setting is converted into the templates once.
     await page.evaluate(([key]) => {
       const prefs = JSON.parse(localStorage.getItem(key));
