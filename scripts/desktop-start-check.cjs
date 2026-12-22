@@ -6,7 +6,7 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { root, electronPath, freePort, desktopEnv } = require('../tests/helpers/desktop.cjs');
+const { root, electronPath, freePort, desktopEnv, removeFolder } = require('../tests/helpers/desktop.cjs');
 
 const READY_TIMEOUT_MS = 30000;
 
@@ -30,7 +30,7 @@ async function startOnce(args) {
   const timer = setTimeout(() => child.kill('SIGKILL'), 5000);
   await exited;
   clearTimeout(timer);
-  fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await removeFolder(dataDir);
   return { ready, ms, log };
 }
 

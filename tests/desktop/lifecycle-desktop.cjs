@@ -7,14 +7,21 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { root, electronPath, freePort, desktopEnv, launchDesktop } = require('../helpers/desktop.cjs');
+const { root, electronPath, freePort, desktopEnv, removeFolder, launchDesktop } = require('../helpers/desktop.cjs');
 
 function run(env, { killAfterMs = 20000, until } = {}) {
   return new Promise(resolve => {
     const child = spawn(electronPath(), [root], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
     const timer = setTimeout(() => child.kill(), killAfterMs);
-    const collect = chunk => { output += chunk; if (until && until.test(output)) child.kill(); };
+    let stopping = false;
+    const collect = chunk => {
+      output += chunk;
+      if (stopping || !until?.test(output)) return;
+      stopping = true;
+      child.kill();
+      setTimeout(() => child.kill('SIGKILL'), 2000).unref(); // on macOS an open error dialog blocks the normal end
+    };
     child.stdout.on('data', collect);
     child.stderr.on('data', collect);
     child.on('exit', code => { clearTimeout(timer); resolve({ code, output }); });
@@ -44,7 +51,7 @@ function run(env, { killAfterMs = 20000, until } = {}) {
     assert.match(busy.output, new RegExp(`start failed \\(EADDRINUSE\\) on 127\\.0\\.0\\.1:${port}`));
   } finally {
     blocker.close();
-    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    await removeFolder(dataDir);
   }
 
   // Windows: data belongs into the local part of the profile, and earlier data in the roaming part moves along (audit E05).
@@ -61,7 +68,7 @@ function run(env, { killAfterMs = 20000, until } = {}) {
       assert(!fs.existsSync(path.join(roaming, 'Befundungstool')), 'nothing left in the roaming part');
     } finally {
       await app.close();
-      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      await removeFolder(profile);
     }
   }
 

@@ -35,7 +35,7 @@ for (const name of groups) {
   for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.cjs')).sort()) {
     if (filter && !file.includes(filter)) continue;
     const started = Date.now();
-    const result = spawnSync(process.execPath, [path.join(dir, file)], { cwd: root, env, encoding: 'utf8', timeout: TIMEOUT_MS });
+    const result = spawnSync(process.execPath, [path.join(dir, file)], { cwd: root, env, encoding: 'utf8', timeout: TIMEOUT_MS, killSignal: 'SIGKILL' }); // Playwright catches SIGTERM and stays alive
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     if (result.status === 0) {
       passed++;

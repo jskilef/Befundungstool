@@ -41,14 +41,16 @@ async function ends(desktop, action, { windowOnly = false } = {}) {
   await exited;
 }
 
-async function withDesktop(run, options) {
+// The label is printed first: if a step hangs, the log shows which one.
+async function withDesktop(label, run, options) {
+  console.log(label);
   const desktop = await launchDesktop(options);
   try { await run(desktop); } finally { await desktop.close(); }
 }
 
 (async () => {
   // Unsaved report: closing and quitting ask; "back" keeps window and text, a repeated attempt asks again.
-  await withDesktop(async desktop => {
+  await withDesktop('unsaved report', async desktop => {
     const { app, page } = desktop;
     await prepareAnswers(app, 0);
     await page.fill('#findings', 'Synthetischer Befundtext.');
@@ -68,7 +70,7 @@ async function withDesktop(run, options) {
   });
 
   // Nothing to lose: no question.
-  await withDesktop(async desktop => {
+  await withDesktop('empty report', async desktop => {
     const { app, page } = desktop;
     await prepareAnswers(app, 0); // a question would keep the app open
     assert.equal(await page.evaluate(() => window.BefundungstoolUnsavedWork()), false, 'fresh report');
@@ -79,20 +81,20 @@ async function withDesktop(run, options) {
   });
 
   // A stored draft is safe: no question, and the text is back after the next start.
-  await withDesktop(async first => {
+  await withDesktop('stored draft', async first => {
     await prepareAnswers(first.app, 0);
     await first.page.evaluate(() => { const box = document.getElementById('persist'); box.checked = true; box.dispatchEvent(new Event('change')); });
     await first.page.fill('#findings', 'Synthetischer Entwurf.');
     assert.equal(await first.page.evaluate(() => window.BefundungstoolUnsavedWork()), false, 'stored draft');
     await ends(first, quit);
-    await withDesktop(async ({ page }) => {
+    await withDesktop('draft after a restart', async ({ page }) => {
       assert.equal(await page.inputValue('#findings'), 'Synthetischer Entwurf.');
       assert.equal(await page.evaluate(() => window.BefundungstoolUnsavedWork()), false, 'restored draft');
     }, { dataDir: first.dataDir, env: { BEFUNDUNGSTOOL_DESKTOP_PORT: String(first.port) } }); // same port = same browser storage
   });
 
   // Crashed page: the user is told and can reload; the window works again. Closing a crashed page never hangs.
-  await withDesktop(async ({ app }) => {
+  await withDesktop('crash, reload', async ({ app }) => {
     await prepareAnswers(app, 0);
     const reloaded = app.evaluate(({ BrowserWindow }) => new Promise(resolve => {
       const { webContents } = BrowserWindow.getAllWindows()[0];
@@ -103,7 +105,7 @@ async function withDesktop(run, options) {
     const [crash] = await app.evaluate(() => globalThis.testAsked);
     assert.match(crash.message, /abgestürzt|crashed/);
   });
-  await withDesktop(async desktop => {
+  await withDesktop('crash, quit', async desktop => {
     await prepareAnswers(desktop.app, 1); // "quit"
     await ends(desktop, app => app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer(); }));
   });

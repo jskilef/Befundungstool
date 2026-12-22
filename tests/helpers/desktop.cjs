@@ -41,6 +41,7 @@ function desktopEnv({ port, dataDir, extra = {} }) {
 // real startup hangs are caught by scripts/desktop-start-check.cjs, which runs without Playwright in CI.
 const ATTACH_TIMEOUT_MS = 20000;
 const ATTACH_ATTEMPTS = 3;
+const CLOSE_TIMEOUT_MS = 20000;
 
 async function launchWithRetry(options) {
   for (let attempt = 1; ; attempt++) {
@@ -49,6 +50,20 @@ async function launchWithRetry(options) {
     } catch (error) {
       if (error.name !== 'TimeoutError' || attempt >= ATTACH_ATTEMPTS) throw error;
       console.log(`Playwright attach to Electron timed out (attempt ${attempt}/${ATTACH_ATTEMPTS}); retrying.`);
+    }
+  }
+}
+
+/* An app that was just ended or killed can still have helper processes that write into its data folder for a
+   moment. rmSync's own retries do not delete files that appear meanwhile (ENOTEMPTY), so everything is repeated. */
+async function removeFolder(dir) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (attempt >= 40) throw error;
+      await new Promise(r => setTimeout(r, 250));
     }
   }
 }
@@ -71,11 +86,14 @@ async function launchDesktop({ args = [], env = {}, dataDir } = {}) {
     stdout: () => stdout,
     async close() {
       // Text typed by a test would make the app ask before closing (audit E01): answer "discard".
-      await app.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 1 }); }).catch(() => {});
-      await app.close().catch(() => app.process().kill());
-      if (ownData) fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      const closing = app.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 1 }); }).catch(() => {})
+        .then(() => app.close()).then(() => true, () => { app.process().kill(); return true; });
+      const ended = await Promise.race([closing, new Promise(r => setTimeout(r, CLOSE_TIMEOUT_MS, false).unref())]);
+      if (!ended) app.process().kill('SIGKILL');
+      if (ownData) await removeFolder(dataDir);
+      if (!ended) throw new Error(`The app did not end within ${CLOSE_TIMEOUT_MS / 1000} s after quitting.`);
     }
   };
 }
 
-module.exports = { root, electronPath, freePort, desktopEnv, launchDesktop };
+module.exports = { root, electronPath, freePort, desktopEnv, removeFolder, launchDesktop };
