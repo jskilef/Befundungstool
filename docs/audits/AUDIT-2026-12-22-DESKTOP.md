@@ -12,19 +12,19 @@ Nothing in the pull request was changed during the audit. All probes used synthe
 
 ## Status after the fixes (same day)
 
-Fixed in pull request 2 (`desktop-electron`, up to `1646f23`). The findings below describe the state before.
+Fixed in pull request 2 (`desktop-electron`, up to `73b9d06`). The findings below describe the state before.
 
 | Finding | Status |
 | --- | --- |
 | E01 | Fixed: closing and quitting ask "Der aktuelle Befund ist nicht gespeichert." and keep the report by default. No question when there is nothing to lose or the draft is stored. Logging off or shutting down Windows does not trigger the question. |
 | E02 | Fixed: the box no longer appears. The buttons of these questions are still "OK" and "Cancel"; Electron offers no setting for them. |
 | E03 | Fixed for dictation and GGUF models (they use the processor) and for WebLLM (it says that WebGPU is unavailable), also in the web version. Checked with a real Whisper and a real GGUF model on a computer without a graphics card. |
-| E04 | Fixed: a message offers to reload the page or to quit. |
+| E04 | Fixed: a message offers to reload the page or to quit. Where the system writes a memory dump of the crashed process first (probably on GitHub's Ubuntu runner), the message may appear late after some kinds of crash. |
 | E05 | Fixed: `%LOCALAPPDATA%`, with a one-time move of data from earlier test builds; *Über Befundungstool* and the README corrected. The move is tested on Windows by the automated checks of the pull request, not by hand. |
 | E06 | Fixed: model list, Linux menu entry, `--no-sandbox` in the AppImage's menu entry, GGUF status. Documented in the README: relay, terminal servers, reduced sandbox of the AppImage on newer Ubuntu versions. |
 | Conflicts, Electron | `main` merged; Electron 45.8.2. `cross-spawn` and `tar` updated; 10 reports of `npm audit` remain in the build tools (none critical). |
 
-New tests: `tests/desktop/closing-desktop.cjs` (E01, E02, E04), plus cases for E03, E05 and E06 in the existing files. The closing test fails on the code before the fixes.
+New tests: `tests/desktop/closing-desktop.cjs` (E01, E02, E04), plus cases for E03, E05 and E06 in the existing files. The closing test fails on the code before the fixes. The automated checks also showed weaknesses in the desktop tests themselves (start of the app racing the connection of Playwright, cleanup on macOS, a time limit without effect); these are fixed in the same pull request.
 
 ## Confirmed defects
 
