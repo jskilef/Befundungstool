@@ -108,6 +108,7 @@
       level.setAttribute('aria-valuetext', value + ' dB');
       level.firstChild.style.width = (value + 60) / 60 * 100 + '%';
     }
+    showLevel(-60);
 
     function setStatus(key, error = false, suffix = '') {
       statusMessage = { key, suffix, error };
