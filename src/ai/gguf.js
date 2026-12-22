@@ -205,8 +205,8 @@
     error.tokens = { used, limit: CONTEXT_TOKENS };
     return error;
   }
-  function createRunner({ onProgress = () => {}, importer = importWllama, loadWasm = wasmFiles, FileImpl = globalThis.File } = {}) {
-    let wllama = null, loadedKey = null, file = null, busy = false, generation = 0;
+  function createRunner({ onProgress = () => {}, importer = importWllama, loadWasm = wasmFiles, hasGpu = Runtime.hasGpu, FileImpl = globalThis.File } = {}) {
+    let wllama = null, loadedKey = null, usesGpu = false, file = null, busy = false, generation = 0;
     const pending = new Set();          // instances still loading
     const disposed = new WeakSet();
     const keyOf = f => (f ? [f.name, f.size, f.lastModified].join(':') : null);
@@ -244,11 +244,12 @@
       instance.setCompat?.(runtime.compat || null); // never wllama's own, unchecked download
       pending.add(instance);
       try {
-        const shards = await split(target);
+        const [shards, gpu] = await Promise.all([split(target), hasGpu()]);
         if (obsolete()) throw new Error(SUPERSEDED);
         const files = shards.map((blob, i) => new FileImpl([blob], shardName('model', i, shards.length)));
         try {
-          await instance.loadModel(files, { n_ctx: CONTEXT_TOKENS });
+          await instance.loadModel(files, { n_ctx: CONTEXT_TOKENS, ...(gpu ? {} : { n_gpu_layers: 0 }) });
+          usesGpu = gpu;
         } catch (error) {
           if (obsolete()) throw new Error(SUPERSEDED);
           const message = String(error?.message || '');
@@ -306,7 +307,7 @@
         });
         if (signal?.aborted) throw abortError();
         if (started !== generation) throw new Error(SUPERSEDED);
-        onProgress('Browser model ready.', instance.isSupportWebGPU?.() ? ' (WebGPU)' : ' (CPU)');
+        onProgress('Browser model ready.', usesGpu && instance.isSupportWebGPU?.() ? ' (WebGPU)' : ' (CPU)');
         return response;
       } catch (error) {
         if (signal?.aborted) throw abortError();

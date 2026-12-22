@@ -112,7 +112,7 @@ async function readModelJSON(entries,path){const file=entries.find(e=>e[0]===pat
   /* Owns the single browser worker. env lets tests inject Worker/Blob/URL/navigator.
      onProgress receives a translatable message key plus an optional suffix. */
   function createRunner({ onProgress = () => {}, env = globalThis } = {}) {
-    let worker = null, workerKind = null, workerURL = null, job = null, bundle = null, revision = 0;
+    let worker = null, workerKind = null, workerURL = null, job = null, bundle = null, revision = 0, stops = 0;
 
     function release() {
       worker?.terminate();
@@ -122,6 +122,7 @@ async function readModelJSON(entries,path){const file=entries.find(e=>e[0]===pat
     }
 
     function stop() {
+      stops++;
       release();
       if (job) { const current = job; job = null; current.cleanup(); current.reject(abortError()); }
       onProgress('Browser model unloaded.');
@@ -138,7 +139,10 @@ async function readModelJSON(entries,path){const file=entries.find(e=>e[0]===pat
     }
 
     async function request(req, signal) {
-      if (req.local === 'webllm' && !env.navigator?.gpu) throw Error('WebGPU is unavailable on this computer. Choose CPU mode or an API provider; WebLLM cannot run on CPU.');
+      const started = stops;
+      const gpu = req.local !== 'webllm' || await Runtime.hasGpu(env.navigator?.gpu);
+      if (started !== stops) throw abortError(); // unloaded or changed during the check
+      if (!gpu) throw Error('WebGPU is unavailable on this computer. Choose CPU mode or an API provider; WebLLM cannot run on CPU.');
       if (req.local === 'wasm' && typeof env.WebAssembly === 'undefined') throw Error('WebAssembly is unavailable in this browser.');
       if (typeof env.Worker === 'undefined') throw Error('Browser workers are unavailable. Try the local launcher in a current browser.');
       if (signal?.aborted) throw abortError();

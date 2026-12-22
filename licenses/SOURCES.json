@@ -94,6 +94,19 @@
       "file": "licenses/whisper-LICENSE.txt",
       "url": "https://raw.githubusercontent.com/openai/whisper/86098128c0b4f24f0e2aa2994de830614b474227/LICENSE",
       "sha256": "b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d"
+    },
+    {
+      "file": "licenses/electron-45.8.2-LICENSE.txt",
+      "url": "https://registry.npmjs.org/electron/-/electron-45.8.2.tgz (package/LICENSE)",
+      "sha256": "5154e165bd6c2cc0cfbcd8916498c7abab0497923bafcd5cb07673fe8480087d"
+    }
+  ],
+  "desktopBundled": [
+    {
+      "file": "LICENSES.chromium.html (next to Befundungstool.exe in desktop builds)",
+      "source": "electron-v45.8.2-win32-x64.zip (node_modules/electron/dist/LICENSES.chromium.html), copied unchanged by electron-builder 26.18.0",
+      "sha256": "438eec3367c72097014af514ec0b7ddb3c8cc0830f7f699ab396931ed96ee888",
+      "retrievedOn": "2026-11-21"
     }
   ]
 }

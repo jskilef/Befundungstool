@@ -109,8 +109,21 @@ const folder = (root, names, contents = {}) => names.map(n => Object.assign(file
 
   // Capability checks.
   await assert.rejects(runner.request(L.buildLocalRequest('webllm', 'Qwen3-0.6B-q4f16_1-MLC', 's', 'i')), /WebGPU is unavailable/);
-  const gpuRunner = L.createRunner({ env: { ...env, navigator: { gpu: {} } } });
-  pending = gpuRunner.request(L.buildLocalRequest('webllm', 'Qwen3-0.6B-q4f16_1-MLC', 's', 'i'));
+  const gpuRunner = L.createRunner({ env: { ...env, navigator: { gpu: { requestAdapter: async () => ({ info: {} }) } } } });
+  const webllm = L.buildLocalRequest('webllm', 'Qwen3-0.6B-q4f16_1-MLC', 's', 'i');
+  // A software imitation of a graphics card counts as none (audit E03); older browsers report it on the adapter itself.
+  for (const adapter of [null, { info: { isFallbackAdapter: true } }, { isFallbackAdapter: true }]) {
+    const software = L.createRunner({ env: { ...env, navigator: { gpu: { requestAdapter: async () => adapter } } } });
+    await assert.rejects(software.request(webllm), /WebGPU is unavailable/);
+  }
+  // Unloading while the graphics card is checked: no worker starts afterwards.
+  const before = workers.length;
+  pending = gpuRunner.request(webllm);
+  gpuRunner.stop();
+  await assert.rejects(pending, { name: 'AbortError' });
+  assert.equal(workers.length, before);
+  pending = gpuRunner.request(webllm);
+  await new Promise(setImmediate);
   const gpuWorker = workers.at(-1);
   assert.equal(gpuWorker.options, undefined);
   gpuWorker.onerror();
