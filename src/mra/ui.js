@@ -95,6 +95,8 @@
     preview.append(el('h3', 'Live-Vorschau · deutsche Befundtexte'));
     const warning = el('div', '', { id: 'mraWarnings', role: 'status', class: 'mra-warning' });
     preview.append(warning);
+    const diameterNotice = el('div', '', { id: 'mraDiameterNotice', role: 'status', class: 'mra-warning' });
+    preview.append(diameterNotice);
     const pending = el('div', '', { id: 'mraManualNotice', role: 'status', class: 'mra-warning' });
     preview.append(pending);
     const bLabel = el('label', 'Befund', { for: 'mraBefund' }), bText = el('textarea', null, { id: 'mraBefund', rows: '6' });
@@ -658,6 +660,10 @@
       stats.textContent = latest.assessed + ' von ' + latest.total + ' Gefäßabschnitten beurteilt · ' + latest.pending + ' noch offen';
       warning.textContent = latest.issues.join(' ');
       warning.hidden = !latest.issues.length;
+      diameterNotice.textContent = latest.notices.length
+        ? latest.notices.join(' ') + ' Bitte Status prüfen. Geschlecht und Körpergröße sind nicht berücksichtigt; dieser Hinweis sperrt die Übernahme nicht.'
+        : '';
+      diameterNotice.hidden = !latest.notices.length;
       pending.textContent = get().preview.pending
         ? 'Die Gefäßbefunde haben sich geändert. Ihre manuell bearbeitete Vorschau bleibt erhalten. Bitte vor der Übernahme neu generieren und abgleichen.'
         : '';
