@@ -33,6 +33,10 @@
     'Recording': 'Aufnahme', 'max. 30 s': 'max. 30 s',
     'Recording stopped at 30 seconds.': 'Aufnahme nach 30 Sekunden beendet.',
     'No speech detected. Nothing inserted.': 'Keine Sprache erkannt. Nichts eingefügt.',
+    'The microphone delivers no signal. Check whether it is muted.': 'Das Mikrofon liefert kein Signal. Prüfen, ob es stummgeschaltet ist.',
+    'The recording is too quiet. Speak closer to the microphone or raise its input level.': 'Die Aufnahme ist zu leise. Näher am Mikrofon sprechen oder den Eingangspegel erhöhen.',
+    'Microphone level': 'Mikrofonpegel',
+    'Choose the model folder first.': 'Zuerst den Modellordner wählen.',
     'Check the transcript, then insert it.': 'Transkript prüfen und anschließend einfügen.',
     'Dictation · not yet inserted': 'Diktat · noch nicht eingefügt',
     'Insert': 'Einfügen', 'Discard': 'Verwerfen', 'Cancel': 'Abbrechen',
@@ -47,6 +51,7 @@
     'Dictation model ready.': 'Diktiermodell bereit.', 'Dictation model unloaded.': 'Diktiermodell entladen.',
     'Dictation on this device (WebGPU)': 'Diktat auf diesem Gerät (WebGPU)', 'Dictation on this device (CPU)': 'Diktat auf diesem Gerät (CPU)',
     'Folder chosen:': 'Ordner gewählt:', 'Choose the folder again after reloading the page.': 'Ordner nach dem Neuladen der Seite erneut wählen.',
+    'A program file from jsDelivr differs from the checked version and was not run. Try again later or use another connection; if it happens again, report it.': 'Eine Programmdatei von jsDelivr weicht von der geprüften Version ab und wurde nicht ausgeführt. Später oder über eine andere Verbindung erneut versuchen; bei Wiederholung bitte melden.',
     'The speech recognition runtime could not load from jsDelivr. Check network access or workplace download restrictions.': 'Die Spracherkennung konnte nicht von jsDelivr geladen werden. Netzwerkzugang oder Download-Beschränkungen am Arbeitsplatz prüfen.',
     'The dictation model could not be downloaded. Check network access, or use a local model folder.': 'Das Diktiermodell konnte nicht geladen werden. Netzwerkzugang prüfen oder einen lokalen Modellordner verwenden.',
     'The dictation model could not be loaded in this browser.': 'Das Diktiermodell konnte in diesem Browser nicht geladen werden.',
@@ -94,7 +99,16 @@
     record.append(recordLabel);
     const cancel = node('button', { type: 'button', id: 'speechCancel', class: 'speech-cancel', text: 'Cancel', hidden: true });
     const status = node('span', { id: 'speechStatus', class: 'speech-status', role: 'status' });
-    hosts.toolbar.append(node('span', { class: 'speech-control' }, [record, cancel, status]));
+    // -60 to 0 dBFS; speech below about -40 is rejected as too quiet.
+    const level = node('span', { id: 'speechLevel', class: 'speech-level', role: 'meter', 'aria-valuemin': '-60', 'aria-valuemax': '0', hidden: true }, [node('span', { class: 'speech-level-bar' })]);
+    hosts.toolbar.append(node('span', { class: 'speech-control' }, [record, level, cancel, status]));
+    function showLevel(dB) {
+      const value = Math.max(-60, Math.min(0, dB));
+      level.setAttribute('aria-valuenow', String(value));
+      level.setAttribute('aria-valuetext', value + ' dB');
+      level.firstChild.style.width = (value + 60) / 60 * 100 + '%';
+    }
+    showLevel(-60);
 
     function setStatus(key, error = false, suffix = '') {
       statusMessage = { key, suffix, error };
@@ -106,6 +120,8 @@
       record.disabled = phase === 'starting' || phase === 'transcribing';
       recordLabel.textContent = phase === 'recording' ? t('Stop') + ' · ' + Math.floor(seconds) + ' s / 30 s' : t('Dictate');
       record.setAttribute('aria-pressed', String(phase === 'recording'));
+      level.hidden = phase !== 'recording';
+      level.setAttribute('aria-label', t('Microphone level'));
       cancel.hidden = !(phase === 'recording' || phase === 'transcribing');
     }
 
@@ -182,7 +198,7 @@
     // ---- Recording -----------------------------------------------------------
     const capture = createCapture({
       onLimit: () => { if (phase === 'recording') { finish(true); } },
-      onTick: seconds => { if (phase === 'recording') render(seconds); }
+      onTick: (seconds, dB) => { if (phase === 'recording') { render(seconds); showLevel(dB); } }
     });
 
     function micError(error) {
@@ -194,6 +210,8 @@
 
     async function begin() {
       if (state.model === 'none') { setStatus('Choose a dictation model in Settings → General.', true); bridge.openSettings('general'); ui.model.focus(); return; }
+      // Folder files cannot be remembered: say so now, not after the recording.
+      if (state.model === SpeechWhisper.FOLDER && !runner.folder) { setStatus('Choose the model folder first.', true); setModelStatus('Choose the folder again after reloading the page.'); bridge.openSettings('general'); ui.folder.focus(); return; }
       if (pending && !bridge.confirm(t('Discard the pending transcript and start another recording?'))) return;
       discard(false);
       const field = bridge.targetField();
@@ -208,6 +226,7 @@
         phase = 'recording';
         setStatus('Recording', false, ' · ' + t('max. 30 s'));
         render(0);
+        showLevel(-60);
       } catch (error) {
         if (mine !== session) return;
         phase = 'idle';
@@ -225,7 +244,16 @@
       try {
         samples = await capture.stop();
         if (mine !== session) return;
-        if (!SpeechText.hasSpeech(samples)) { samples.fill(0); phase = 'idle'; render(); setStatus('No speech detected. Nothing inserted.'); return; }
+        if (!SpeechText.hasSpeech(samples)) {
+          const { reason, level: dB } = SpeechText.rejection(samples);
+          samples.fill(0);
+          phase = 'idle';
+          render();
+          if (reason === 'silent') setStatus('The microphone delivers no signal. Check whether it is muted.', true);
+          else if (reason === 'quiet') setStatus('The recording is too quiet. Speak closer to the microphone or raise its input level.', true, ` (${dB} dB)`);
+          else setStatus('No speech detected. Nothing inserted.');
+          return;
+        }
         controller = new AbortController();
         const { text, device } = await runner.transcribe(samples, { preset: state.model, language: state.language, signal: controller.signal });
         samples = null;

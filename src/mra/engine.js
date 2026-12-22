@@ -643,13 +643,27 @@
   const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
   const withoutEndPunctuation = text => text.trim().replace(/[.!?]+$/, '');
 
+  const hasStenosis = l => !['unspecified', 'none'].includes(l.stenosis);
+  const namedPathologies = l => l.pathologies.filter(p => p !== 'other');
+
   function stenosisDetails(l) {
     let text = '';
     const details = [];
     if (l.percent && l.stenosis !== 'occlusion') details.push('geschätzte Lumeneinengung ' + dec(l.percent) + ' %');
     if (l.calcificationLimited) details.push('Graduierung durch Verkalkung eingeschränkt');
     if (details.length) text += ' (' + details.join(', ') + ')';
+    if (!hasStenosis(l)) return text;
     if (l.length) text += ' über eine Länge von ' + dec(l.length) + ' mm';
+    if (l.multifocal) text += ' mit multifokalem Befall';
+    return text;
+  }
+
+  // Length, extent and multifocality of a lesion without a stenosis (which would carry them itself):
+  // never "Keine Stenose mit multifokalem Befall" (audit C07).
+  function lesionSpread(l) {
+    let text = '';
+    if (l.length) text += ' über eine Länge von ' + dec(l.length) + ' mm';
+    if (l.extent) text += ' (' + (l.extent === 'short' ? 'kurzstreckig' : 'langstreckig') + ')';
     if (l.multifocal) text += ' mit multifokalem Befall';
     return text;
   }
@@ -657,9 +671,8 @@
   function pathologyDetails(l, p) {
     let text = '';
     if (l.diameter && ['aneurysm', 'ectasia'].includes(p)) text += ' mit einem maximalen Durchmesser von ' + dec(l.diameter) + ' mm';
+    if (!hasStenosis(l)) return text + lesionSpread(l);
     if (l.length) text += ' über eine Länge von ' + dec(l.length) + ' mm';
-    if (l.extent && l.stenosis === 'unspecified') text += ' (' + (l.extent === 'short' ? 'kurzstreckig' : 'langstreckig') + ')';
-    if (l.multifocal && l.stenosis === 'unspecified') text += ' mit multifokalem Befall';
     return text;
   }
 
@@ -698,8 +711,11 @@
     const targetText = target(v, l), place = locative(v, l);
     const unspecified = l.stenosis === 'unspecified';
     const plaque = l.plaque && plaqueText(l);
+    // A plaque without stenosis carries the spread, unless a named pathology does.
+    const plaqueSpread = plaque && l.stenosis === 'none' && !namedPathologies(l).length;
+    const spreadAlone = !hasStenosis(l) && !namedPathologies(l).length && !plaqueSpread;
     if (!unspecified && plaque) {
-      const fragment = lowerFirst(plaque) + (l.stenosis === 'none' ? ' ohne Stenose' : ' mit ' + stenosisDative(l)) + stenosisDetails(l);
+      const fragment = lowerFirst(plaque) + (l.stenosis === 'none' ? ' ohne Stenose' : ' mit ' + stenosisDative(l)) + stenosisDetails(l) + (plaqueSpread ? lesionSpread(l) : '');
       add('', fragment, 2);
     } else if (!unspecified) {
       add(stenosisTerm(l) + ' ' + targetText + stenosisDetails(l) + '.', lowerFirst(stenosisTerm(l)) + stenosisDetails(l));
@@ -723,13 +739,14 @@
     if (l.diameter && !l.pathologies.some(p => ['aneurysm', 'ectasia'].includes(p))) {
       add('Maximaler Gefäßdurchmesser ' + place + ': ' + dec(l.diameter) + ' mm.', 'maximaler Gefäßdurchmesser ' + dec(l.diameter) + ' mm');
     }
-    if (unspecified && !l.pathologies.length && (l.extent || l.multifocal)) {
+    if (spreadAlone && (l.extent || l.multifocal)) {
+      const spread = { short: 'kurzstreckige ', long: 'langstreckige ' }[l.extent] || '';
       const what = l.multifocal
-        ? 'Multifokale pathologische Veränderungen'
+        ? 'Multifokale ' + spread + 'pathologische Veränderungen'
         : l.extent === 'short' ? 'Kurzstreckige pathologische Veränderung' : 'Langstreckige pathologische Veränderung';
       add(what + ' ' + place + '.', lowerFirst(what));
     }
-    if (l.length && unspecified && !l.pathologies.length) add('Läsionslänge ' + place + ': ' + dec(l.length) + ' mm.', 'Läsionslänge ' + dec(l.length) + ' mm');
+    if (l.length && spreadAlone) add('Läsionslänge ' + place + ': ' + dec(l.length) + ' mm.', 'Läsionslänge ' + dec(l.length) + ' mm');
     if (l.collaterals) add('Kollateralisierung ' + place + '.', 'Kollateralisierung');
     if (l.reconstitution) add('Distale Rekonstitution ' + A.genitive(v) + '.', 'distale Rekonstitution');
     if (l.runoff) add('Distaler Abstrom ' + place + ': ' + runoffLabel(l.runoff) + '.', l.runoff === 'absent' ? 'kein nachweisbarer distaler Abstrom' : 'distaler Abstrom ' + runoffLabel(l.runoff));
@@ -777,8 +794,8 @@
   // Lesions without a positive grade or named pathology keep their full description, so that
   // a free-text or "no stenosis" lesion never loses its only content.
   function impressionText(v, l) {
-    const named = l.pathologies.filter(p => p !== 'other');
-    const graded = !['unspecified', 'none'].includes(l.stenosis);
+    const named = namedPathologies(l);
+    const graded = hasStenosis(l);
     if (!graded && !named.length) {
       // A non-stenotic plaque stays one short sentence.
       if (l.stenosis === 'none' && l.plaque && !l.note.trim() && !l.calcificationLimited) {

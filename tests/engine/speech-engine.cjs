@@ -26,6 +26,15 @@ function speechLike(seconds, amplitude = 0.3) {
   assert.equal(T.hasSpeech(speechLike(2, 0.03)), true, 'quiet speaker');
   assert.equal(T.hasSpeech(speechLike(0.2)), false, 'a click is not speech');
   assert.equal(T.hasSpeech(new Float32Array(0)), false);
+  // The reason tells a muted or quiet microphone from noise.
+  assert.deepEqual(T.rejection(silence(3)), { reason: 'silent', level: -100 });
+  assert.deepEqual(T.rejection(new Float32Array(0)), { reason: 'silent', level: -100 });
+  const whisper = T.rejection(speechLike(3, 0.008));
+  assert.equal(whisper.reason, 'quiet');
+  assert(whisper.level < -40 && whisper.level > -60, String(whisper.level));
+  assert.equal(T.rejection(speechLike(0.2)).reason, 'quiet', 'one click');
+  assert.equal(T.rejection(noise(3, 0.1)).reason, 'noise');
+  assert.deepEqual([1, 0.1, 0.01, 0].map(T.decibels), [0, -20, -40, -100]);
 
   // Whisper's silence hallucinations (as measured: "[Musik]", "Vielen Dank.") give nothing.
   for (const h of [' [Musik]', ' Vielen Dank.', 'Untertitel im Auftrag des ZDF für funk, 2017', '*Musik*', ' Thanks for watching!', '(Applaus)', '...']) assert.equal(T.cleanTranscript(h), '', h);
@@ -62,7 +71,8 @@ function speechLike(seconds, amplitude = 0.3) {
   let constraints = null;
   const media = { getUserMedia: async c => { constraints = c; return { getTracks: () => [track] }; } };
   let limits = 0;
-  const capture = Capture.createCapture({ maxSeconds: 1, media, AudioContextImpl: FakeContext, AudioWorkletNodeImpl: FakeNode, onLimit: () => limits++ });
+  const ticks = [];
+  const capture = Capture.createCapture({ maxSeconds: 1, onTick: (seconds, level) => ticks.push([seconds, level]), media, AudioContextImpl: FakeContext, AudioWorkletNodeImpl: FakeNode, onLimit: () => limits++ });
   await capture.start();
   assert.deepEqual(constraints, { audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   assert(log.includes('data-url'), 'worklet from a data: URL (works on file://)');
@@ -73,6 +83,9 @@ function speechLike(seconds, amplitude = 0.3) {
   assert.equal(chunk[0], 0, 'chunks are cleared after copying');
   assert.equal(limits, 1, 'limit reached once at 1 s');
   assert.equal(capture.seconds, 1);
+  // Level display: loudest chunk since the last tick, then silence again.
+  await new Promise(r => setTimeout(r, 600));
+  assert.deepEqual(ticks.slice(0, 2), [[1, -6], [1, -100]]);
   const recorded = await capture.stop();
   assert.equal(recorded.length, 16000, 'never longer than the limit');
   assert.equal(recorded[0], 0.5);
@@ -102,14 +115,14 @@ function speechLike(seconds, amplitude = 0.3) {
   assert.equal((await wide.stop()).length, 16000);
 
   // Whisper presets are pinned (model revision and dtype per device).
-  assert.equal(W.TRANSFORMERS_URL, 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
+  assert.equal(W.TRANSFORMERS_URL, 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js');
   assert.deepEqual(Object.keys(W.PRESETS), ['whisper-small', 'whisper-large-v3-turbo', 'whisper-large-v3-turbo-german']);
   for (const p of Object.values(W.PRESETS)) assert.match(p.revision, /^[0-9a-f]{40}$/);
   assert.deepEqual(Object.keys(W.PRESETS['whisper-small'].devices), ['wasm'], 'small runs on CPU (measured)');
   assert.deepEqual(W.PRESETS['whisper-large-v3-turbo'].devices.webgpu, { encoder_model: 'q4f16', decoder_model_merged: 'q4f16' });
   assert.deepEqual(W.PRESETS['whisper-large-v3-turbo-german'].devices, W.PRESETS['whisper-large-v3-turbo'].devices, 'German fine-tune uses the turbo file layout');
   assert.equal(W.PRESETS['whisper-large-v3-turbo-german'].model, 'onnx-community/whisper-large-v3-turbo-german-ONNX');
-  assert(W.WORKER_SOURCE.includes("import('" + W.TRANSFORMERS_URL + "')") && W.WORKER_SOURCE.includes('audio.fill(0)'));
+  assert(W.WORKER_SOURCE.includes("importVerified('" + W.TRANSFORMERS_URL + "',RUNTIME_FILES)") && W.WORKER_SOURCE.includes('audio.fill(0)'));
 
   // Runner with a fake worker: device choice, audio transferred, progress, cancellation, model change.
   const workers = [];

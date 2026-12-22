@@ -3,6 +3,7 @@
 // Every module is inlined so the result works when opened directly from disk (file://).
 const fs = require('fs');
 const path = require('path');
+const { createHash } = require('crypto');
 
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -31,7 +32,7 @@ const slots = {
   BUILDER_STYLES: () => read('src/builders/styles.css'),
   AI_STYLES: () => read('src/styles/ai.css'),
   THEME_STYLES: () => read('src/styles/material-tokens.css') + '\n' + read('src/styles/material.css'),
-  BOOT_SCRIPTS: () => scripts(['src/core/storage-migration.js', 'src/core/draft-tabs.js']),
+  BOOT_SCRIPTS: () => scripts(['src/core/storage-migration.js', 'src/core/draft-tabs.js', 'src/core/shared-storage.js']),
   EXAM_SHARED_SCRIPTS: () => scripts(['src/builders/preview.js', 'src/dictation/compat.js']),
   MRA_SCRIPTS: () => scripts(['src/mra/anatomy.js', 'src/mra/engine.js', 'src/mra/ui.js']),
   CHEST_SCRIPTS: () => scripts([
@@ -46,10 +47,35 @@ const slots = {
     'src/builders/persistence.js', 'src/builders/ui.js'
   ]),
   SETTINGS_SCRIPTS: () => scripts(['src/settings/config.js', 'src/settings/crypto.js', 'src/settings/vault.js', 'src/settings/unified.js']),
-  AI_SCRIPTS: () => scripts(['src/ai/diff.js', 'src/ai/providers.js', 'src/ai/contract.js', 'src/ai/local.js', 'src/ai/gguf.js', 'src/ai/panel.js']),
+  AI_SCRIPTS: () => scripts(['src/core/runtime.js', 'src/ai/diff.js', 'src/ai/providers.js', 'src/ai/contract.js', 'src/ai/local.js', 'src/ai/gguf.js', 'src/ai/panel.js']),
   SPEECH_SCRIPTS: () => scripts(['src/speech/text.js', 'src/speech/capture.js', 'src/speech/whisper.js', 'src/speech/panel.js']),
   CORE_SCRIPTS: () => read('src/core/editor.js').replace(/\n$/, '')
 };
+
+/* Content-Security-Policy (audit R2): only the scripts of this build may run. No network host is allowed for
+   scripts; browser-model runtimes run from Blob URLs after their checksum was verified (src/core/runtime.js).
+   - data: in script-src: the dictation AudioWorklet, which cannot load from a Blob URL on file://.
+   - connect-src: users choose their AI endpoint; providers.js allows http only for this computer. data: is
+     the checked WebAssembly file of wllama on file:// pages (src/ai/gguf.js).
+   - style-src: the interface sets inline styles.
+   frame-ancestors has no effect in a <meta> tag; the launcher sends it as a header. */
+function contentSecurityPolicy(html) {
+  // Browsers hash script text with normalised line ends (matters for Windows checkouts).
+  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(([, code]) => `'sha256-${createHash('sha256').update(code.replace(/\r\n?/g, '\n')).digest('base64')}'`);
+  return [
+    "default-src 'none'",
+    `script-src ${hashes.join(' ')} 'wasm-unsafe-eval' blob: data:`,
+    "worker-src 'self' blob:",
+    "connect-src 'self' https: http: blob: data:",
+    "style-src 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    'font-src data:',
+    "manifest-src 'self'",
+    "form-action 'none'",
+    "base-uri 'none'"
+  ].join('; ');
+}
 
 function build() {
   let html = read('src/app.html');
@@ -61,6 +87,9 @@ function build() {
   }
   const leftover = html.match(/<!-- [A-Z_]+_(?:STYLES|SCRIPTS) -->/);
   if (leftover) throw new Error(`Unfilled build slot ${leftover[0]}`);
+  const policy = '<!-- CONTENT_SECURITY_POLICY -->';
+  if (html.split(policy).length !== 2) throw new Error(`Expected exactly one ${policy} in src/app.html`);
+  html = html.replace(policy, () => `<meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(html)}">`);
   const out = path.join(root, 'dist', 'befundungstool.html');
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, html);
@@ -70,4 +99,4 @@ function build() {
 }
 
 if (require.main === module) console.log('Built ' + path.relative(root, build()));
-module.exports = { build };
+module.exports = { build, contentSecurityPolicy };
