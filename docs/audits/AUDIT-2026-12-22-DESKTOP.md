@@ -12,7 +12,7 @@ Nothing in the pull request was changed during the audit. All probes used synthe
 
 ## Status after the fixes (same day)
 
-Fixed in pull request 2 (`desktop-electron`, up to `73b9d06`). The findings below describe the state before.
+Fixed in pull request 2 (`desktop-electron`, up to `73b9d06`), which was merged after all checks on Windows, macOS and Linux had passed. The findings below describe the state before.
 
 | Finding | Status |
 | --- | --- |
