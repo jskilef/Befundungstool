@@ -89,7 +89,8 @@ async function withDesktop(label, run, options) {
     await ends(first, quit);
     await withDesktop('draft after a restart', async ({ page }) => {
       assert.equal(await page.inputValue('#findings'), 'Synthetischer Entwurf.');
-      assert.equal(await page.evaluate(() => window.BefundungstoolUnsavedWork()), false, 'restored draft');
+      // After a killed start the app first asks for a second whether another window owns the draft.
+      await page.waitForFunction(() => !window.BefundungstoolUnsavedWork(), null, { timeout: 5000 });
     }, { dataDir: first.dataDir, env: { BEFUNDUNGSTOOL_DESKTOP_PORT: String(first.port) } }); // same port = same browser storage
   });
 

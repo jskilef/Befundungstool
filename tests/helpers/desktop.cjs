@@ -36,23 +36,8 @@ function desktopEnv({ port, dataDir, extra = {} }) {
   return env;
 }
 
-// On the Linux CI runner Playwright's attach to Electron sometimes never completes (1 in 5–8 launches),
-// while 45/45 direct starts of the same app reached "ready" in ~0.2 s (max 4.6 s). The attach is retried;
-// real startup hangs are caught by scripts/desktop-start-check.cjs, which runs without Playwright in CI.
-const ATTACH_TIMEOUT_MS = 20000;
-const ATTACH_ATTEMPTS = 3;
+const LAUNCH_TIMEOUT_MS = 30000;
 const CLOSE_TIMEOUT_MS = 20000;
-
-async function launchWithRetry(options) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await _electron.launch({ ...options, timeout: ATTACH_TIMEOUT_MS });
-    } catch (error) {
-      if (error.name !== 'TimeoutError' || attempt >= ATTACH_ATTEMPTS) throw error;
-      console.log(`Playwright attach to Electron timed out (attempt ${attempt}/${ATTACH_ATTEMPTS}); retrying.`);
-    }
-  }
-}
 
 /* An app that was just ended or killed can still have helper processes that write into its data folder for a
    moment. rmSync's own retries do not delete files that appear meanwhile (ENOTEMPTY), so everything is repeated. */
@@ -74,7 +59,7 @@ async function launchDesktop({ args = [], env = {}, dataDir } = {}) {
   const ownData = !dataDir;
   dataDir = dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'bt-desktop-'));
   const port = await freePort();
-  const app = await launchWithRetry({ executablePath, args: [root, ...args], cwd: root, env: desktopEnv({ port, dataDir, extra: env }) });
+  const app = await _electron.launch({ timeout: LAUNCH_TIMEOUT_MS, executablePath, args: ['-r', path.join(__dirname, 'electron-wait.cjs'), root, ...args], cwd: root, env: desktopEnv({ port, dataDir, extra: env }) });
   let stdout = '';
   app.process().stdout.on('data', chunk => { stdout += chunk; });
   const page = await app.firstWindow();
