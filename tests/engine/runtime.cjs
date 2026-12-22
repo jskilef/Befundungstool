@@ -17,6 +17,9 @@ const W = require('../../src/speech/whisper.js');
   const downloads = fs.readFileSync(path.join(__dirname, '../../docs/MODEL_DOWNLOADS.md'), 'utf8');
   for (const model of Object.keys(L.PINNED)) assert(downloads.includes(L.downloadPage(model) + ' |'), 'documented revision: ' + model);
 
+  const sources = require('../../licenses/SOURCES.json');
+  for (const { url } of sources.files) assert(!/\/(master|main)\//.test(url), 'licence text at a fixed version: ' + url);
+
   // No other source file may load program code from the network by itself.
   const src = path.join(__dirname, '../../src');
   for (const file of fs.readdirSync(src, { recursive: true }).filter(f => f.endsWith('.js'))) {

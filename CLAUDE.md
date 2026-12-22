@@ -32,6 +32,7 @@ Playwright browsers live in `.playwright-browsers/` (gitignored, copied from Rep
 | `src/chest/`, `src/mra/` | Chest radiograph and MR/CT angiography builders (`mra` keeps its id; `state.modality` = `mra` \| `cta`) |
 | `src/settings/` | `config.js` (radnote v2 rules), `unified.js` (`befundungstool-settings` v1 + legacy imports), `crypto.js` (encrypted envelopes) |
 | `src/core/storage-migration.js` | Runs first: one-time copy of `radnote-*` browser keys to `befundungstool-*` |
+| `src/core/shared-storage.js` | Templates, favourites and preferences shared by several tabs: adopt lists, save only own preference changes (audit C06) |
 | `src/core/runtime.js` | Program files for browser models: addresses, SHA-384 checksums, checked loading (page and workers) |
 | `src/core/draft-tabs.js` | One stored draft, several tabs: only the owner tab saves it, others show a notice (audit C06) |
 | `src/dictation/` | Fluency Direct compatibility mode |
@@ -134,6 +135,6 @@ Playwright browsers live in `.playwright-browsers/` (gitignored, copied from Rep
 ## Git and releases
 
 - Commit after each working milestone (tests green). End commit messages with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- No remote yet. Never push, tag, or publish without the user's explicit OK.
+- Remote: `github.com/jskilef/Befundungstool` (public). Never push, tag, or publish without the user's explicit OK.
 - A push to `main` deploys to GitHub Pages, but only after `.github/workflows/tests.yml` (build + `npm test`) passes; the same workflow runs on pull requests. Do not bypass the gate.
 - Versioning: SemVer, 0.x until the first release. Keep `VERSION`, `package.json`, the HTML `application-version` meta tag and the visible badge aligned.
