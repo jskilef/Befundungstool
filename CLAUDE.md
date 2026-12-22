@@ -130,4 +130,5 @@ Playwright browsers live in `.playwright-browsers/` (gitignored, copied from Rep
 
 - Commit after each working milestone (tests green). End commit messages with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - No remote yet. Never push, tag, or publish without the user's explicit OK.
+- A push to `main` deploys to GitHub Pages, but only after `.github/workflows/tests.yml` (build + `npm test`) passes; the same workflow runs on pull requests. Do not bypass the gate.
 - Versioning: SemVer, 0.x until the first release. Keep `VERSION`, `package.json`, the HTML `application-version` meta tag and the visible badge aligned.

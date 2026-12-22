@@ -65,6 +65,8 @@ node scripts/test.cjs ui ai   # one group, filtered by file name
 npm run release               # dist/release: ZIP, standalone HTML, SHA256SUMS.txt
 ```
 
+The same checks run on every pull request and before each deployment to GitHub Pages; if one fails, nothing is published (`.github/workflows/`).
+
 Browser checks use Chromium from `.playwright-browsers/` when present, otherwise from `npx playwright install chromium`. All tests use synthetic reports, mocked providers and a synthetic in-browser runtime; they do not evaluate model quality or clinical accuracy.
 
 Sources live in `src/` and are inlined into one HTML file by `scripts/build.cjs`. Project conventions, invariants and decisions are in [CLAUDE.md](CLAUDE.md).
