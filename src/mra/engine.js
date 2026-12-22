@@ -1527,6 +1527,9 @@
   // segment it covers was explicitly assessed (clinical invariant 1): the whole region, its
   // non-optional segments (majorGenitive), or one side of a region without unpaired segments.
   // Otherwise the normal segments are listed one by one.
+  // shared: members of the region that are listed under an earlier region (Truncus brachiocephalicus,
+  // A. subclavia). The phrase names them too, so each must be normal; their findings stand in the
+  // other paragraph, where an "Im Übrigen" here would not refer to them.
   // Normal-marked segments whose normal statement would contradict other documentation:
   // reduced/absent runoff, the aortic segment of a reported endograft, a segment inside an acute
   // aortic syndrome, or a branch into which a dissection extends.
@@ -1539,19 +1542,19 @@
     return new Set([...ids].filter(id => finding(s, id).status === 'normal'));
   }
 
-  function normalStatement(region, vessels, s, normal, contradicted) {
+  function normalStatement(region, vessels, shared, s, normal, contradicted) {
     const f = v => finding(s, v.id);
     const assessed = v => f(v).status !== 'pending' && !contradicted.has(v.id);
     const isNormal = v => f(v).status === 'normal' && !contradicted.has(v.id);
-    const covers = set => set.length > 0 && set.every(assessed) && set.some(isNormal);
+    const covers = (set, others) => set.length > 0 && set.every(assessed) && set.some(isNormal) && others.every(isNormal);
     let covered = [], phrase = '';
     const major = vessels.filter(v => !v.optional);
-    if (covers(vessels)) [covered, phrase] = [vessels, region.genitive];
-    else if (region.majorGenitive && covers(major)) [covered, phrase] = [major, region.majorGenitive];
+    if (covers(vessels, shared)) [covered, phrase] = [vessels, region.genitive];
+    else if (region.majorGenitive && covers(major, shared.filter(v => !v.optional))) [covered, phrase] = [major, region.majorGenitive];
     else if (!vessels.some(v => v.side === 'mid')) {
       for (const side of ['r', 'l']) {
         const own = vessels.filter(v => v.side === side);
-        if (!covers(own)) continue;
+        if (!covers(own, shared.filter(v => v.side === side))) continue;
         covered = own;
         phrase = region.sideGenitive?.[side] || region.genitive + ' ' + (side === 'r' ? 'rechts' : 'links');
         break;
@@ -1572,14 +1575,15 @@
 
   // Normal statement for one side of a region. covered: every segment of that side was assessed;
   // the phrase then names the region, otherwise the major segments or the single normal segments.
-  function sideNormalInfo(region, vessels, s, normal, contradicted) {
+  function sideNormalInfo(region, vessels, shared, s, normal, contradicted) {
     const f = v => finding(s, v.id);
     const assessed = v => f(v).status !== 'pending' && !contradicted.has(v.id);
-    const covers = set => set.length > 0 && set.every(assessed) && set.some(v => normal.includes(v));
+    const isNormal = v => f(v).status === 'normal' && !contradicted.has(v.id);
+    const covers = (set, others) => set.length > 0 && set.every(assessed) && set.some(v => normal.includes(v)) && others.every(isNormal);
     const rest = set => set.some(v => f(v).status !== 'normal');
-    if (covers(vessels)) return { covered: true, rest: rest(vessels), phrase: sideFreeGenitive(region) };
+    if (covers(vessels, shared)) return { covered: true, rest: rest(vessels), phrase: sideFreeGenitive(region) };
     const major = vessels.filter(v => !v.optional);
-    if (region.majorGenitive && covers(major)) {
+    if (region.majorGenitive && covers(major, shared.filter(v => !v.optional))) {
       const extras = normal.filter(v => v.optional);
       return { covered: true, major: true, rest: rest(major), phrase: region.majorGenitive + (extras.length ? ' sowie ' + join(normalNames(extras)) : '') };
     }
@@ -1616,7 +1620,7 @@
     const sides = { r: [], l: [] };
     const reason = v => finding(s, v.id).note.trim();
     const limitedText = list => list.length ? 'Nicht beurteilbar: ' + join(list.map(v => A.label(v) + (reason(v) ? ' (' + reason(v) + ')' : ''))) + '.' : '';
-    for (const { region, vessels } of groups) {
+    for (const { region, vessels, shared } of groups) {
       // "side": unpaired vessels and aortic records stay on the region line, then one line per
       // side; regions without both sides keep the plain paragraph. The strict layouts move every
       // sided segment into the side blocks; unpaired vessels keep their region paragraph.
@@ -1690,11 +1694,11 @@
         content[bucket] = parts;
         missing[bucket] = own(limited).map(textVessel);
         // Last, so that "Im Übrigen" follows every finding and limitation of the region or side.
-        if (!split) normals[bucket] = normalStatement(region, vessels, s, normal, contradicted);
+        if (!split) normals[bucket] = normalStatement(region, vessels, shared, s, normal, contradicted);
         else if (bucket === 'mid') normals[bucket] = own(normal).length ? 'Regelrechte Darstellung ' + join(normalNames(own(normal))) + '.' : '';
         else {
           const side = own(vessels).map(textVessel);
-          normals[bucket] = sideNormalInfo(region, side, s, side.filter(v => normal.some(n => n.id === v.id)), contradicted);
+          normals[bucket] = sideNormalInfo(region, side, own(shared), s, side.filter(v => normal.some(n => n.id === v.id)), contradicted);
         }
       }
       const line = b => [...content[b], ...(limitedText(missing[b]) ? [limitedText(missing[b])] : []),
@@ -1712,7 +1716,7 @@
       }
       // A region with nothing but normal statements stays one plain sentence.
       if (buckets.every(b => !content[b].length && !missing[b].length)) {
-        const normalText = normalStatement(region, vessels, s, normal, contradicted);
+        const normalText = normalStatement(region, vessels, shared, s, normal, contradicted);
         if (normalText) paragraphs.push(region.label + ': ' + normalText);
         continue;
       }
