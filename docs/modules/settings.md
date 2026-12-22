@@ -22,6 +22,17 @@ Bisherige reine Makrodateien (Array oder Objekt mit `macros`, v1/v2) importieren
 
 Die Konfiguration wird über die vorhandenen Bibliotheksschlüssel und `radnote-preferences-v1` lokal gespeichert. Bibliotheken und Favoriten bleiben bei gesperrtem Browserspeicher in der laufenden Sitzung nutzbar und exportierbar; der Import weist dann auf die Sitzungsspeicherung hin. Einstellungen benötigen keinen gespeicherten Befundentwurf.
 
+## Browserspeicher und mehrere Tabs
+
+- **Unlesbare Textbausteine:** Lesbare Einträge bleiben nutzbar. Die vollständige ursprüngliche Bibliothek bleibt unter `befundungstool-macros-v1-unreadable` erhalten (weitere Kopien mit `-2`, `-3` …), wie bei den Vorlagen. Lässt sich die Kopie nicht speichern, wird die gespeicherte Bibliothek nicht überschrieben. Textbausteine und Entwurf werden getrennt gelesen.
+- **Textbausteine:** Jeder Tab übernimmt, was ein anderer Tab gespeichert hat, sofort und nochmals vor jeder eigenen Änderung. Ein geöffneter Bearbeitungsdialog findet seinen Eintrag über das Kürzel wieder.
+- **Entwurf:** Es gibt einen gespeicherten Entwurf, und nur ein Tab speichert ihn (`src/core/draft-tabs.js`). Jeder weitere Tab zeigt in der Werkzeugleiste, dass sein Befund nicht gespeichert wird; „Stattdessen hier speichern“ übernimmt nach Rückfrage. Wird der speichernde Tab geschlossen, geht die Aufgabe nicht von selbst über, sondern erst mit dieser Schaltfläche oder beim Neuladen. Nach einem Absturz fragt ein neuer Tab zuerst, ob der eingetragene Tab noch antwortet (1 s). Die Hilfsschlüssel `befundungstool-draft-owner`, `-ask` und `-answer` enthalten keinen Befundtext.
+- **Entwurfsspeicherung und „Nicht an KI“** (Standardvorlagen) gelten sofort in allen Tabs. Alle anderen Einstellungen sowie Vorlagen und Favoriten folgen weiterhin dem Tab, der zuletzt speichert.
+
+## Gespeicherte API-Schlüssel
+
+Eine gesperrte verschlüsselte Kopie wird nie ersetzt. Beim Speichern und Laden einer Konfigurationsdatei entfällt dann die Auswahl „Verschlüsselte Kopie in diesem Browser behalten“, und der Dialog weist darauf hin, dass die Schlüssel gesperrt sind; eine gespeicherte Datei enthält sie nicht.
+
 ## Baukastenauswahl
 
 `#builder` steuert ausschließlich die Sichtbarkeit der bestehenden Module. Beide bleiben montiert und behalten ihren Zustand. Standard ist `none`; `chest`, `mra`, `head`, `skeleton` und `esophagram` öffnen nur das jeweilige Modul. Die aufklappbaren anatomischen Detailbereiche bleiben erhalten. Die Auswahl wird unabhängig von Patiententexten gespeichert.

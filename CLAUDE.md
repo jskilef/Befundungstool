@@ -32,6 +32,7 @@ Playwright browsers live in `.playwright-browsers/` (gitignored, copied from Rep
 | `src/chest/`, `src/mra/` | Chest radiograph and MR/CT angiography builders (`mra` keeps its id; `state.modality` = `mra` \| `cta`) |
 | `src/settings/` | `config.js` (radnote v2 rules), `unified.js` (`befundungstool-settings` v1 + legacy imports), `crypto.js` (encrypted envelopes) |
 | `src/core/storage-migration.js` | Runs first: one-time copy of `radnote-*` browser keys to `befundungstool-*` |
+| `src/core/draft-tabs.js` | One stored draft, several tabs: only the owner tab saves it, others show a notice (audit C06) |
 | `src/dictation/` | Fluency Direct compatibility mode |
 | `src/speech/` | Offline dictation: `text.js` (silence check, hallucination filter, spoken commands), `capture.js` (microphone → 16 kHz memory buffer), `whisper.js` (Transformers.js Whisper worker + runner), `panel.js` (toolbar button, pending transcript, settings) |
 | `src/ai/` | `providers.js` (API requests), `contract.js` (prompts + strict per-section response format), `diff.js`, `local.js` (WebLLM/Transformers.js workers, model folders), `panel.js` (KI-Prüfung UI) |
