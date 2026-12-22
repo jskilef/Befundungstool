@@ -2,13 +2,29 @@
 
 Audited: pull request 2 (`desktop-electron` at `78f27ce`): the Electron app for Windows, macOS and Linux and the phone support. Tested as it is and, in a throwaway copy, merged with `main` at `72f71e1`.
 
-Nothing in the pull request was changed. All probes used synthetic data and ran outside the repository, on Linux without a graphics card.
+Nothing in the pull request was changed during the audit. All probes used synthetic data and ran outside the repository, on Linux without a graphics card.
 
 ## Summary
 
-- **Not ready to merge yet.** It conflicts with `main`, and one high-priority defect can cost a whole report.
+- **Not ready to merge yet** (state at the audit; see the status below). It conflicts with `main`, and one high-priority defect can cost a whole report.
 - **Tests:** the four desktop tests pass on the branch. After resolving the conflicts, all 55 engine and browser tests and the four desktop tests pass. None of the defects below is covered by them.
 - **Foundation:** the sandbox, navigation, permission and network rules hold; see "Checked and found fine".
+
+## Status after the fixes (same day)
+
+Fixed in pull request 2 (`desktop-electron`, up to `1646f23`). The findings below describe the state before.
+
+| Finding | Status |
+| --- | --- |
+| E01 | Fixed: closing and quitting ask "Der aktuelle Befund ist nicht gespeichert." and keep the report by default. No question when there is nothing to lose or the draft is stored. Logging off or shutting down Windows does not trigger the question. |
+| E02 | Fixed: the box no longer appears. The buttons of these questions are still "OK" and "Cancel"; Electron offers no setting for them. |
+| E03 | Fixed for dictation and GGUF models (they use the processor) and for WebLLM (it says that WebGPU is unavailable), also in the web version. Checked with a real Whisper and a real GGUF model on a computer without a graphics card. |
+| E04 | Fixed: a message offers to reload the page or to quit. |
+| E05 | Fixed: `%LOCALAPPDATA%`, with a one-time move of data from earlier test builds; *Über Befundungstool* and the README corrected. The move is tested on Windows by the automated checks of the pull request, not by hand. |
+| E06 | Fixed: model list, Linux menu entry, `--no-sandbox` in the AppImage's menu entry, GGUF status. Documented in the README: relay, terminal servers, reduced sandbox of the AppImage on newer Ubuntu versions. |
+| Conflicts, Electron | `main` merged; Electron 45.8.2. `cross-spawn` and `tar` updated; 10 reports of `npm audit` remain in the build tools (none critical). |
+
+New tests: `tests/desktop/closing-desktop.cjs` (E01, E02, E04), plus cases for E03, E05 and E06 in the existing files. The closing test fails on the code before the fixes.
 
 ## Confirmed defects
 
