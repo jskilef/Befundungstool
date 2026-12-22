@@ -1,7 +1,7 @@
 'use strict';
-/* Loaded into the desktop app before its own code (electron -r) by tests/desktop/closing-desktop.cjs: crashes the
-   page once after its first load and reports what follows. This runs without Playwright, which fails on its own or
-   waits forever when a page crashes. BT_TEST_ANSWER is the button "pressed" in the app's message (0 reload, 1 quit). */
+/* Loaded into the desktop app before its own code (electron -r) by tests/desktop/closing-desktop.cjs: ends the
+   page process once after its first load and reports what follows. This runs without Playwright, which itself fails
+   when a page crashes. BT_TEST_ANSWER is the button "pressed" in the app's message (0 reload, 1 quit). */
 const { app, dialog } = require('electron');
 
 dialog.showMessageBox = async (win, options) => {
@@ -17,6 +17,8 @@ app.on('browser-window-created', (event, { webContents }) => {
         app.quit();
       });
     });
-    setImmediate(() => webContents.forcefullyCrashRenderer());
+    // Killed as by a system that runs out of memory. forcefullyCrashRenderer() aborts the process instead; on GitHub's
+    // Ubuntu runner the app then heard nothing of it for minutes, probably because a core dump was being written.
+    setImmediate(() => process.kill(webContents.getOSProcessId(), 'SIGKILL'));
   });
 });
