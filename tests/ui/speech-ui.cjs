@@ -94,6 +94,9 @@ function wav(file, seconds, speech) {
       await waitStatus('Aufnahme');
       assert.equal(await page.locator('#speechRecord').getAttribute('aria-pressed'), 'true');
       await page.waitForFunction(() => /Stopp · [12] s/.test(document.querySelector('#speechRecord').textContent));
+      await page.waitForFunction(() => Number(document.querySelector('#speechLevel').getAttribute('aria-valuenow')) > -30);
+      assert(await page.locator('#speechLevel').isVisible());
+      assert.equal(await page.locator('#speechLevel').getAttribute('aria-label'), 'Mikrofonpegel');
       await page.waitForTimeout(800);
       await page.locator('#speechRecord').click();
       await waitStatus('Transkript prüfen');
@@ -233,6 +236,15 @@ function wav(file, seconds, speech) {
       await ui.setSetting(page, '#speechModel', 'whisper-large-v3-turbo-german');
       await page.reload();
       assert.equal(await page.inputValue('#speechModel'), 'whisper-large-v3-turbo-german');
+
+      // A local model folder is forgotten on reload: said before the recording, not after it.
+      await ui.setSetting(page, '#speechModel', 'folder');
+      await page.reload();
+      await page.locator('#speechRecord').click();
+      assert.equal(await status(), 'Zuerst den Modellordner wählen.');
+      assert(await page.locator('#settingsSheet').evaluate(d => d.open));
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'speechFolder');
+      assert.equal(await page.locator('#speechRecord').getAttribute('aria-pressed'), 'false');
       await ui.openSettings(page, 'general');
       await page.locator('#featureSpeech').uncheck();
       await ui.closeSettings(page);
@@ -255,7 +267,8 @@ function wav(file, seconds, speech) {
       await waitStatus('Aufnahme');
       await page.waitForTimeout(1200);
       await page.locator('#speechRecord').click();
-      await waitStatus('Keine Sprache erkannt. Nichts eingefügt.');
+      await waitStatus('Das Mikrofon liefert kein Signal.');
+      assert(await page.locator('#speechLevel').isHidden());
       assert.equal(calls.length, 0, 'model never called');
       assert.deepEqual(external, [], 'runtime not even loaded');
       assert.equal(await page.locator('.speech-pending').count(), 0);

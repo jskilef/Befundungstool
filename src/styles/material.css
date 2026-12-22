@@ -305,6 +305,9 @@ html[data-side-empty=true] .side{display:none!important}
 :root[data-palette][data-theme] .speech-record.speech-recording{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container);border-color:var(--md-sys-color-error)}
 :root[data-palette][data-theme] .speech-record.speech-recording svg{animation:speech-pulse 1.2s ease-in-out infinite}
 @keyframes speech-pulse{50%{opacity:.35}}
+:root[data-palette][data-theme] .speech-level{width:64px;height:4px;border-radius:2px;overflow:hidden;background:var(--md-sys-color-surface-container-highest)}
+:root[data-palette][data-theme] .speech-level[hidden]{display:none}
+:root[data-palette][data-theme] .speech-level-bar{display:block;height:100%;width:0;border-radius:2px;background:var(--md-sys-color-primary)}
 :root[data-palette][data-theme] .speech-status{font-size:12px;line-height:16px;color:var(--md-sys-color-on-surface-variant);max-width:360px}
 :root[data-palette][data-theme] .speech-status.speech-error{color:var(--md-sys-color-error)}
 :root[data-palette][data-theme] .speech-inline:empty{display:none}
