@@ -47,6 +47,7 @@
     'Dictation model ready.': 'Diktiermodell bereit.', 'Dictation model unloaded.': 'Diktiermodell entladen.',
     'Dictation on this device (WebGPU)': 'Diktat auf diesem Gerät (WebGPU)', 'Dictation on this device (CPU)': 'Diktat auf diesem Gerät (CPU)',
     'Folder chosen:': 'Ordner gewählt:', 'Choose the folder again after reloading the page.': 'Ordner nach dem Neuladen der Seite erneut wählen.',
+    'A program file from jsDelivr differs from the checked version and was not run. Try again later or use another connection; if it happens again, report it.': 'Eine Programmdatei von jsDelivr weicht von der geprüften Version ab und wurde nicht ausgeführt. Später oder über eine andere Verbindung erneut versuchen; bei Wiederholung bitte melden.',
     'The speech recognition runtime could not load from jsDelivr. Check network access or workplace download restrictions.': 'Die Spracherkennung konnte nicht von jsDelivr geladen werden. Netzwerkzugang oder Download-Beschränkungen am Arbeitsplatz prüfen.',
     'The dictation model could not be downloaded. Check network access, or use a local model folder.': 'Das Diktiermodell konnte nicht geladen werden. Netzwerkzugang prüfen oder einen lokalen Modellordner verwenden.',
     'The dictation model could not be loaded in this browser.': 'Das Diktiermodell konnte in diesem Browser nicht geladen werden.',

@@ -2,15 +2,17 @@
 
 Use the exact matching repository and keep its directory structure. Accept any required upstream terms yourself. Report Studio does not bundle models or grant rights to their weights. These are download sources, not claims of clinical accuracy.
 
+The links name the exact revision the app uses for the presets (`PINNED` in `src/ai/local.js`).
+
 | Selection | Files |
 | --- | --- |
-| CPU Qwen3 0.6B (q8) | https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/tree/main |
-| CPU SmolLM2 135M (q8) | https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/tree/main |
-| WebGPU Qwen3 0.6B (MLC) | https://huggingface.co/mlc-ai/Qwen3-0.6B-q4f16_1-MLC/tree/main |
-| WebGPU Qwen3 1.7B (MLC) | https://huggingface.co/mlc-ai/Qwen3-1.7B-q4f16_1-MLC/tree/main |
-| WebGPU Qwen3 4B (MLC) | https://huggingface.co/mlc-ai/Qwen3-4B-q4f16_1-MLC/tree/main |
-| MedGemma 4B, CPU or WebGPU (ONNX, q4, experimental) | https://huggingface.co/geeek/medgemma-4b-it-ONNX/tree/main |
-| MedGemma 1.5 4B, CPU or WebGPU (ONNX, q4, experimental) | https://huggingface.co/geeek/medgemma-1.5-4b-it-ONNX/tree/main |
+| CPU Qwen3 0.6B (q8) | https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/tree/79346d370dfae34801d26993fda9ae2372900fd0 |
+| CPU SmolLM2 135M (q8) | https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/tree/12fd25f77366fa6b3b4b768ec3050bf629380bac |
+| WebGPU Qwen3 0.6B (MLC) | https://huggingface.co/mlc-ai/Qwen3-0.6B-q4f16_1-MLC/tree/8c14ce481d4c692769976ad52afea453a102df19 |
+| WebGPU Qwen3 1.7B (MLC) | https://huggingface.co/mlc-ai/Qwen3-1.7B-q4f16_1-MLC/tree/80b3abcec6c3b3f5355dc0cc99cc4fb578f192bc |
+| WebGPU Qwen3 4B (MLC) | https://huggingface.co/mlc-ai/Qwen3-4B-q4f16_1-MLC/tree/a5c9fab855e3ccbdfed2e7e69683d75f30332161 |
+| MedGemma 4B, CPU or WebGPU (ONNX, q4, experimental) | https://huggingface.co/geeek/medgemma-4b-it-ONNX/tree/da377e17ee89e7b3812279cc224ac7ab1ad787f8 |
+| MedGemma 1.5 4B, CPU or WebGPU (ONNX, q4, experimental) | https://huggingface.co/geeek/medgemma-1.5-4b-it-ONNX/tree/e6dc9241a02bd6e496fce7a8bdea52ce33207117 |
 
 ## CPU Qwen / SmolLM2
 
@@ -38,7 +40,7 @@ Keep mlc-chat-config.json, tensor-cache.json (and ndarray-cache.json if present)
 - [Qwen3 1.7B library](https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_84/base/Qwen3-1.7B-q4f16_1_cs1k-webgpu.wasm)
 - [Qwen3 4B library](https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_84/base/Qwen3-4B-q4f16_1_cs1k-webgpu.wasm)
 
-These exact filenames match the WebLLM 0.2.85 registry. Preserve the filename when downloading; incompatible libraries cannot load the weights. Runtime JavaScript is still fetched from jsDelivr.
+These exact filenames match the WebLLM 0.2.85 registry. Preserve the filename when downloading; incompatible libraries cannot load the weights. Runtime JavaScript is still fetched from jsDelivr and checked against its checksum.
 
 ## Models outside the preset lists
 

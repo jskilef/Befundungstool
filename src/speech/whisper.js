@@ -9,13 +9,14 @@
    then blocked inside the worker.
    Audio is transferred to the worker (not copied) and zero-filled there after transcription. */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('../core/runtime.js') : root.BefundRuntime);
+  if (node) module.exports = api;
   else root.SpeechWhisper = api;
-})(globalThis, function () {
+})(globalThis, function (Runtime) {
   'use strict';
 
-  const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+  const TRANSFORMERS_URL = Runtime.URLS.transformers3;
   const Q8 = { encoder_model: 'q8', decoder_model_merged: 'q8' };
   const PRESETS = {
     'whisper-small': {
@@ -58,7 +59,7 @@
     return names;
   }
 
-  // Classic worker (Blob URL): dynamic import of the pinned runtime, one pipeline kept per model key.
+  // Classic worker (Blob URL): imports the pinned runtime after its checksum was verified, one pipeline kept per model key.
   const WORKER_SOURCE = `
 const MODEL_ORIGIN='https://befundungstool-speech-model.invalid/';
 let filesConfigured=false;
@@ -69,7 +70,8 @@ self.onmessage=async e=>{const {id,type,key,model,revision,device,dtype,audio,la
   if(files)useModelFiles(files);
   if(!asr||loadedKey!==key){
    if(asr){try{await asr.dispose()}catch{}}asr=null;loadedKey=null;stage='library';
-   const lib=await import('${TRANSFORMERS_URL}');
+   const lib=await importVerified('${TRANSFORMERS_URL}',RUNTIME_FILES);
+   await verifyOnnx(lib,RUNTIME_FILES);
    lib.env.backends.onnx.wasm.numThreads=self.crossOriginIsolated?Math.min(8,navigator.hardwareConcurrency||4):1;
    lib.env.backends.onnx.wasm.proxy=false;
    if(files){lib.env.allowLocalModels=true;lib.env.allowRemoteModels=false;lib.env.useBrowserCache=false;lib.env.localModelPath=MODEL_ORIGIN;}
@@ -84,13 +86,14 @@ self.onmessage=async e=>{const {id,type,key,model,revision,device,dtype,audio,la
   self.postMessage({id,type:'result',text:String(result&&result.text||'')});
  }catch(error){
   if(audio&&audio.fill)audio.fill(0);
-  const message=String(error&&error.message||'');let code=stage;
-  if(stage!=='transcribe'){if(/out of memory|allocation|memory access|bad_alloc/i.test(message))code='memory';else if(/webgpu|requestDevice|adapter/i.test(message))code='webgpu';else if(/fetch|network|download|HTTP|404|403|failed to load/i.test(message))code=stage==='library'?'library':'download';}
+  const message=String(error&&error.message||'');let code=error&&error.name==='IntegrityError'?'integrity':stage;
+  if(code!=='integrity'&&stage!=='transcribe'){if(/out of memory|allocation|memory access|bad_alloc/i.test(message))code='memory';else if(/webgpu|requestDevice|adapter/i.test(message))code='webgpu';else if(/fetch|network|download|HTTP|404|403|failed to load/i.test(message))code=stage==='library'?'library':'download';}
   self.postMessage({id,type:'error',code});
  }
 };`;
 
   const ERRORS = {
+    integrity: Runtime.CHANGED,
     library: 'The speech recognition runtime could not load from jsDelivr. Check network access or workplace download restrictions.',
     download: 'The dictation model could not be downloaded. Check network access, or use a local model folder.',
     model: 'The dictation model could not be loaded in this browser.',
@@ -140,7 +143,7 @@ self.onmessage=async e=>{const {id,type,key,model,revision,device,dtype,audio,la
     function ensureWorker(key) {
       if (worker && workerKey === key) return worker;
       terminate();
-      const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'text/javascript' }));
+      const url = URL.createObjectURL(new Blob([Runtime.workerSource() + WORKER_SOURCE], { type: 'text/javascript' }));
       try { worker = new WorkerImpl(url); } finally { URL.revokeObjectURL(url); }
       workerKey = key;
       worker.onmessage = event => handlers.get(event.data?.id)?.(event.data);

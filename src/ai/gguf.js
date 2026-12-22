@@ -5,10 +5,11 @@
    carries all metadata, every shard carries split.no / split.count / split.tensors.count.
    Format reference: GGUF v2/v3 (magic "GGUF", little-endian). */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('../core/runtime.js') : root.BefundRuntime);
+  if (node) module.exports = api;
   else root.AiGguf = api;
-})(globalThis, function () {
+})(globalThis, function (Runtime) {
   'use strict';
 
   const MAGIC = 0x46554747; // "GGUF" little-endian
@@ -150,11 +151,10 @@
     return `${prefix}-${pad(index + 1)}-of-${pad(count)}.gguf`;
   }
 
-  /* In-browser llama.cpp runtime (wllama, MIT). Loaded lazily from jsDelivr at a pinned version;
-     the model file stays on this device. WebGPU is used automatically when available, otherwise CPU
+  /* In-browser llama.cpp runtime (wllama, MIT). Loaded lazily from jsDelivr at a pinned version
+     and checked against its checksum (src/core/runtime.js); the model file stays on this device. WebGPU is used automatically when available, otherwise CPU
      (multi-threaded only when the page is cross-origin isolated, e.g. through the local launcher). */
-  const WLLAMA_VERSION = '3.8.1';
-  const WLLAMA_BASE = `https://cdn.jsdelivr.net/npm/@wllama/wllama@${WLLAMA_VERSION}/esm/`;
+  const { URLS, FILES } = Runtime;
   // 8192 fits the radgen 3–4B models in browser memory (tested); long reports need the room.
   const CONTEXT_TOKENS = 8192;
 
@@ -164,7 +164,32 @@
     return e;
   }
 
-  // importer and FileImpl are injectable for tests.
+  // On file:// pages browsers refuse module workers from Blob URLs (wllama would wait forever), and a worker
+  // cannot read the page's Blob URLs. wllama's worker code also runs as a classic worker, so there the module
+  // gets its own Worker class and the WebAssembly file as a data: URL.
+  const isFilePage = () => location.protocol === 'file:';
+  const CLASSIC_WORKER = 'const Worker = class extends globalThis.Worker { constructor(url) { super(url); } };\n';
+  const importWllama = url => Runtime.importVerified(url, FILES, isFilePage() ? CLASSIC_WORKER : '');
+  const dataURL = blob => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+  // Checked copies of the WebAssembly file, plus the script and file wllama needs without JSPI (Safari).
+  async function wasmFiles() {
+    const url = async source => {
+      const blob = await Runtime.fetchVerified(source, FILES, 'application/wasm');
+      return isFilePage() ? dataURL(blob) : URL.createObjectURL(blob);
+    };
+    if (typeof WebAssembly.Suspending === 'function' || /Firefox\//.test(navigator.userAgent)) return { wasm: await url(URLS.wllamaWasm) };
+    const script = await Runtime.fetchVerified(URLS.wllamaCompat, FILES, 'text/javascript');
+    const wasm = await url(URLS.wllamaCompatWasm);
+    return { wasm, compat: { worker: { code: await script.text() }, wasm } };
+  }
+
+  // importer, loadWasm and FileImpl are injectable for tests.
   /* Lifecycle (audit A03): every unload, cancellation or file change advances `generation`. Work that
      started under an older generation is obsolete: after each asynchronous step it is rejected and its
      runtime instance is disposed (once), so a cancelled or replaced load never becomes current and the
@@ -180,7 +205,7 @@
     error.tokens = { used, limit: CONTEXT_TOKENS };
     return error;
   }
-  function createRunner({ onProgress = () => {}, importer = url => import(url), FileImpl = globalThis.File } = {}) {
+  function createRunner({ onProgress = () => {}, importer = importWllama, loadWasm = wasmFiles, FileImpl = globalThis.File } = {}) {
     let wllama = null, loadedKey = null, file = null, busy = false, generation = 0;
     const pending = new Set();          // instances still loading
     const disposed = new WeakSet();
@@ -209,12 +234,14 @@
       const started = generation;
       const obsolete = () => started !== generation;
       onProgress('Loading browser model:', ' ' + target.name);
-      let lib;
-      try { lib = await importer(WLLAMA_BASE + 'index.js'); } catch {
-        throw new Error('The llama.cpp browser runtime could not load from jsDelivr. Check network access or workplace download restrictions.');
+      let lib, runtime;
+      try { [lib, runtime] = await Promise.all([importer(URLS.wllama), loadWasm()]); } catch (error) {
+        throw new Error(error?.name === 'IntegrityError' ? Runtime.CHANGED : 'The llama.cpp browser runtime could not load from jsDelivr. Check network access or workplace download restrictions.');
       }
-      if (obsolete()) throw new Error(SUPERSEDED);
-      const instance = new lib.Wllama({ default: WLLAMA_BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true });
+      const freeWasm = () => URL.revokeObjectURL(runtime.wasm);
+      if (obsolete()) { freeWasm(); throw new Error(SUPERSEDED); }
+      const instance = new lib.Wllama({ default: runtime.wasm }, { suppressNativeLog: true });
+      instance.setCompat?.(runtime.compat || null); // never wllama's own, unchecked download
       pending.add(instance);
       try {
         const shards = await split(target);
@@ -233,6 +260,8 @@
       } catch (error) {
         await dispose(instance);
         throw error;
+      } finally {
+        freeWasm();
       }
       pending.delete(instance);
       wllama = instance;
@@ -298,5 +327,5 @@
     };
   }
 
-  return { TYPE, DEFAULT_SHARD_BYTES, WLLAMA_VERSION, SUPERSEDED, TOO_LONG, CONTEXT_TOKENS, parse, plan, split, shardName, createRunner };
+  return { TYPE, DEFAULT_SHARD_BYTES, SUPERSEDED, TOO_LONG, CONTEXT_TOKENS, parse, plan, split, shardName, createRunner };
 });

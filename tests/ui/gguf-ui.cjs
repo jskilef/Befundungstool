@@ -8,8 +8,7 @@ const path = require('node:path');
 const ui = require('../helpers/ui.cjs');
 const { buildGguf } = require('../helpers/gguf.cjs');
 
-const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.html'), 'utf8');
-const RUNTIME = 'https://cdn.jsdelivr.net/npm/@wllama/wllama@3.8.1/esm/index.js';
+const runtime = require('../helpers/runtime.cjs');
 // Fake wllama: records what the app passes and answers from the report sections it receives.
 const fakeRuntime = `
 export class Wllama {
@@ -24,7 +23,10 @@ export class Wllama {
     return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ ...(revise ? { sections: [{ id: 'findings', text: findings.text.replace('gross', 'groß') }] } : {}), issues: [], changes: [] }) } }] };
   }
   async exit() { window.__wllama.exited = true; }
+  setCompat(compat) { window.__wllama.compat = compat; }
 }`;
+const files = { [runtime.URLS.wllama]: fakeRuntime, [runtime.URLS.wllamaWasm]: 'synthetic wasm' };
+const html = runtime.expecting(fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.html'), 'utf8'), files);
 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-gguf-'));
@@ -41,7 +43,7 @@ export class Wllama {
     await context.route('**/*', route => {
       const url = route.request().url();
       if (url.startsWith('https://befundungstool.test/')) return route.fulfill({ contentType: 'text/html', body: html });
-      if (url === RUNTIME) return route.fulfill({ contentType: 'application/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: fakeRuntime });
+      if (files[url]) return route.fulfill(runtime.respond(files[url]));
       external.push(url);
       return route.abort();
     });
@@ -73,7 +75,8 @@ export class Wllama {
     await page.locator('#aiRevise').click();
     await waitStatus('Überarbeitung abgeschlossen');
     const state = await page.evaluate(() => window.__wllama);
-    assert.equal(state.paths.default, 'https://cdn.jsdelivr.net/npm/@wllama/wllama@3.8.1/esm/wasm/wllama.wasm');
+    assert.match(state.paths.default, /^blob:/, 'checked copy of the WebAssembly file');
+    assert.equal(state.compat, null, 'no unchecked fallback download');
     assert.deepEqual(state.loads, [{ names: ['model-00001-of-00001.gguf'], n_ctx: 8192 }]);
     assert.deepEqual(state.chats[0].response_format.json_schema.schema.properties.sections.items.properties.id.enum, ['findings'], 'schema bound to the sent sections');
     assert.equal(state.chats[0].response_format.type, 'json_schema');

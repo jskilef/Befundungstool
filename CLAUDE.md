@@ -32,6 +32,7 @@ Playwright browsers live in `.playwright-browsers/` (gitignored, copied from Rep
 | `src/chest/`, `src/mra/` | Chest radiograph and MR/CT angiography builders (`mra` keeps its id; `state.modality` = `mra` \| `cta`) |
 | `src/settings/` | `config.js` (radnote v2 rules), `unified.js` (`befundungstool-settings` v1 + legacy imports), `crypto.js` (encrypted envelopes) |
 | `src/core/storage-migration.js` | Runs first: one-time copy of `radnote-*` browser keys to `befundungstool-*` |
+| `src/core/runtime.js` | Program files for browser models: addresses, SHA-384 checksums, checked loading (page and workers) |
 | `src/core/draft-tabs.js` | One stored draft, several tabs: only the owner tab saves it, others show a notice (audit C06) |
 | `src/dictation/` | Fluency Direct compatibility mode |
 | `src/speech/` | Offline dictation: `text.js` (silence check, hallucination filter, spoken commands), `capture.js` (microphone → 16 kHz memory buffer), `whisper.js` (Transformers.js Whisper worker + runner), `panel.js` (toolbar button, pending transcript, settings) |
@@ -52,7 +53,10 @@ Playwright browsers live in `.playwright-browsers/` (gitignored, copied from Rep
 ## Architecture rules
 
 - Output is **one self-contained HTML file** that works from `file://`, over HTTPS, and through the optional launcher. Edit `src/`, never `dist/`.
-- **No runtime dependencies in the core editor.** It must make zero network requests unless the user selects an AI provider. AI runtimes (WebLLM, Transformers.js) are loaded lazily from pinned CDN URLs only in browser-model mode.
+- **No runtime dependencies in the core editor.** It must make zero network requests unless the user selects an AI provider. AI runtimes (WebLLM, Transformers.js, wllama) are loaded lazily from pinned CDN URLs only in browser-model mode.
+- **Checked program files (audit R1):** every runtime file goes through `src/core/runtime.js` (exact npm version, SHA-384, run from a Blob URL); a changed or unlisted file is refused. Preset models have a fixed Hugging Face revision (`PINNED` in `src/ai/local.js`, `PRESETS` in `src/speech/whisper.js`). A new runtime version needs new addresses and checksums, for WebLLM also of the model libraries.
+- **Content-Security-Policy (audit R2):** `scripts/build.cjs` writes it into the page with a hash per script, so inline handlers, `eval` and scripts from network hosts are blocked. New kinds of resources need an entry there. The launcher adds its session script's hash and forbids embedding (`frame-ancestors`); GitHub Pages cannot send headers, so the hosted page can be embedded.
+- **`file://` limits in Chromium:** module workers from Blob URLs fail, and workers cannot read the page's Blob URLs. Use classic workers (see `src/ai/gguf.js`).
 - Modules publish a browser global and `module.exports` when `module` exists, so engine code is testable in Node without a bundler. No ES-module imports between source files.
 - New build slots go in `scripts/build.cjs`; the build fails on missing or unfilled slots.
 - Keep dependencies minimal: `@playwright/test` (pinned) is the only dev dependency. Ask before adding any.

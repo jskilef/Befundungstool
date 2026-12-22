@@ -43,7 +43,7 @@ const folder = (root, names, contents = {}) => names.map(n => Object.assign(file
   assert(!L.usesCpuWorker({ local: 'webllm', model: 'custom-local' }, { format: 'mlc' }));
   assert(!L.usesCpuWorker({ local: 'webllm', model: 'Qwen3-0.6B-q4f16_1-MLC' }));
   assert.throws(() => L.buildLocalRequest('wasm', 'Qwen3-0.6B-q4f16_1-MLC', 's', 'i'), /supported browser model/);
-  assert.equal(L.downloadPage('Qwen3-0.6B-q4f16_1-MLC'), 'https://huggingface.co/mlc-ai/Qwen3-0.6B-q4f16_1-MLC/tree/main');
+  assert.equal(L.downloadPage('Qwen3-0.6B-q4f16_1-MLC'), 'https://huggingface.co/mlc-ai/Qwen3-0.6B-q4f16_1-MLC/tree/' + L.PINNED['Qwen3-0.6B-q4f16_1-MLC'].revision);
   assert.equal(L.downloadPage('custom-local'), null);
 
   // Runner lifecycle with a fake Worker.
@@ -64,7 +64,7 @@ const folder = (root, names, contents = {}) => names.map(n => Object.assign(file
 
   let pending = runner.request(cpu);
   const w1 = workers[0];
-  assert.equal(w1.options.type, 'classic');
+  assert.equal(w1.options, undefined, 'classic worker: module workers fail on file://');
   assert.equal(w1.messages[0].device, 'wasm');
   assert.equal(w1.messages[0].files, undefined, 'no local files: online preset');
   w1.reply({ type: 'progress', progress: 0.5 });
@@ -112,15 +112,18 @@ const folder = (root, names, contents = {}) => names.map(n => Object.assign(file
   const gpuRunner = L.createRunner({ env: { ...env, navigator: { gpu: {} } } });
   pending = gpuRunner.request(L.buildLocalRequest('webllm', 'Qwen3-0.6B-q4f16_1-MLC', 's', 'i'));
   const gpuWorker = workers.at(-1);
-  assert.equal(gpuWorker.options.type, 'module');
+  assert.equal(gpuWorker.options, undefined);
   gpuWorker.onerror();
   await assert.rejects(pending, /Browser model worker failed/);
   await assert.rejects(L.createRunner({ env: { ...env, Worker: undefined } }).request(cpu), /workers are unavailable/);
 
   // Worker sources keep Report Studio's offline guarantees for local folders.
   assert.match(L.CPU_WORKER_SOURCE, /Model network downloads disabled/);
-  assert.match(L.CPU_WORKER_SOURCE, /transformers@3\.8\.1/);
-  assert.match(L.CPU_WORKER_SOURCE, /transformers@4\.3\.0/);
-  assert.match(L.BROWSER_WORKER_SOURCE, /web-llm@0\.2\.85/);
+  // Runtimes load only through the checksum loader; every preset has a fixed revision (audit R1).
+  for (const source of [L.CPU_WORKER_SOURCE, L.BROWSER_WORKER_SOURCE]) assert(!/[^a-zA-Z]import\(|https:\/\/cdn/.test(source));
+  for (const model of [...L.BROWSER_MODELS, ...L.CPU_MODELS].filter(m => m !== L.CUSTOM_MODEL)) {
+    assert.match(L.PINNED[model].revision, /^[0-9a-f]{40}$/, model);
+    if (model.endsWith('-MLC')) assert.match(L.PINNED[model].library, /^sha384-[A-Za-z0-9+/]{64}$/, model);
+  }
   console.log('Lokale Modelle: Ordnerprüfung, eigene ONNX/MLC-Modelle, Worker-Auswahl, Lebenszyklus, Abbruch, Fehlercodes, Fähigkeitsprüfung bestanden.');
 })().catch(error => { console.error(error); process.exit(1); });

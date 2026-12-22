@@ -54,15 +54,16 @@ const { buildGguf, readGguf } = require('../helpers/gguf.cjs');
     async createChatCompletion(options) { calls.push(['chat', options]); return { choices: [{ finish_reason: 'stop', message: { content: '{}' } }] }; }
     async exit() { calls.push(['exit']); }
   }
+  const loadWasm = async () => ({ wasm: 'blob:synthetic' });
   const progress = [];
-  const runner = G.createRunner({ importer: async url => { calls.push(['import', url]); return { Wllama: FakeWllama }; }, onProgress: (k, s = '') => progress.push(k + s) });
+  const runner = G.createRunner({ loadWasm, importer: async url => { calls.push(['import', url]); return { Wllama: FakeWllama }; }, onProgress: (k, s = '') => progress.push(k + s) });
   await assert.rejects(runner.request([]), /Choose a GGUF model file/);
   const file = new File([original], 'radgen-synthetic-Q4_K_M.gguf', { lastModified: 1 });
   runner.setFile(file);
   const schema = { type: 'object' };
   await runner.request([{ role: 'user', content: 'x' }], { schema });
   assert.equal(calls[0][1], 'https://cdn.jsdelivr.net/npm/@wllama/wllama@3.8.1/esm/index.js');
-  assert.equal(calls[1][1], 'https://cdn.jsdelivr.net/npm/@wllama/wllama@3.8.1/esm/wasm/wllama.wasm');
+  assert.equal(calls[1][1], 'blob:synthetic', 'checked copy');
   assert.deepEqual(calls[2], ['load', ['model-00001-of-00001.gguf'], 8192]);
   assert.deepEqual(calls[3][1].response_format.json_schema.schema, schema);
   assert.equal(calls[3][1].max_tokens, 4096, 'short prompt: full output budget');
@@ -88,7 +89,7 @@ const { buildGguf, readGguf } = require('../helpers/gguf.cjs');
       async tokenize(text) { return new Array(Math.ceil(text.length / 4)).fill(1); }
       async createChatCompletion(options) { budget = options.max_tokens; return { choices: [{ finish_reason: 'stop', message: { content: '{}' } }] }; }
     }
-    const exact = G.createRunner({ importer: async () => ({ Wllama: TokenizingWllama }) });
+    const exact = G.createRunner({ loadWasm, importer: async () => ({ Wllama: TokenizingWllama }) });
     exact.setFile(file);
     await exact.request([{ role: 'user', content: 'x'.repeat(24000) }]);
     assert.equal(budget, 8192 - 6000 - 32, 'fits by the real count although the estimate would refuse it');
@@ -106,10 +107,10 @@ const { buildGguf, readGguf } = require('../helpers/gguf.cjs');
   const controller = new AbortController();
   controller.abort();
   await assert.rejects(runner.request([], { signal: controller.signal }), e => e.name === 'AbortError');
-  const failing = G.createRunner({ importer: async () => ({ Wllama: class extends FakeWllama { async loadModel() { throw new Error('unknown model architecture: xyz'); } } }) });
+  const failing = G.createRunner({ loadWasm, importer: async () => ({ Wllama: class extends FakeWllama { async loadModel() { throw new Error('unknown model architecture: xyz'); } } }) });
   failing.setFile(file);
   await assert.rejects(failing.request([]), /architecture may not be supported/);
-  const offline = G.createRunner({ importer: async () => { throw new TypeError('Failed to fetch'); } });
+  const offline = G.createRunner({ loadWasm, importer: async () => { throw new TypeError('Failed to fetch'); } });
   offline.setFile(file);
   await assert.rejects(offline.request([]), /could not load from jsDelivr/);
   // Audit A03: abort, unload or a file change while a model is loading leaves nothing behind.
@@ -123,7 +124,7 @@ const { buildGguf, readGguf } = require('../helpers/gguf.cjs');
       async createChatCompletion() { log.chats++; return { choices: [{ finish_reason: 'stop', message: { content: '{}' } }] }; }
       async exit() { log.exits++; }
     }
-    const r = G.createRunner({ importer: async () => ({ Wllama: SlowWllama }) });
+    const r = G.createRunner({ loadWasm, importer: async () => ({ Wllama: SlowWllama }) });
     const waitLoading = async () => { while (!releaseLoad) await new Promise(res => setTimeout(res, 5)); };
     return { r, log, waitLoading, finish: () => releaseLoad() };
   }

@@ -6,22 +6,25 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.html'), 'utf8');
-const RUNTIMES = ['https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1', 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0'];
+const runtime = require('../helpers/runtime.cjs');
+const { PINNED } = require('../../src/ai/local.js');
 
 // Runs inside the real worker. Behaviour is driven by markers in the synthetic report text.
 const fakeRuntime = `
-export const env = {backends: {onnx: {wasm: {}}}};
+export const env = ${runtime.ENV};
 export async function pipeline(task, model, options) {
   options.progress_callback({status: 'progress', progress: 100});
   let lastMessages = null;
+  // Version 4 finds a tokenizer only under a path that is not a URL.
+  if (env.allowLocalModels && (/^https?:/.test(env.localModelPath) || !(await fetch(env.localModelPath + model + '/tokenizer.json')).ok)) throw new Error('no tokenizer');
   const generator = async rendered => {
     const content = lastMessages.at(-1).content;
     const payload = JSON.parse(content.slice(content.indexOf('{"language"')));
     const findings = payload.sections.find(s => s.id === 'findings') || payload.sections[0];
     if (findings.text.includes('FAKE_HANG')) await new Promise(() => {});
     if (findings.text.includes('FAKE_PROSE')) return [{generated_text: 'The report looks fine.'}];
-    const info = model + '|' + options.dtype + '|' + options.device + '|merged:' + (lastMessages.length === 1);
+    const checked = Object.values(env.backends.onnx.wasm.wasmPaths).every(url => url.startsWith('blob:'));
+    const info = [model, options.revision, options.dtype, options.device, 'merged:' + (lastMessages.length === 1), 'checked:' + checked].join('|');
     // Like a real model: rewritten sections only for Revise (a Review answer with sections is rejected).
     const review = lastMessages.map(m => m.content).join(' ').includes('Nur prüfen');
     return [{generated_text: JSON.stringify({...(review ? {} : {sections: [{id: findings.id, text: findings.text.replace('gross', 'groß')}]}), issues: [{category: 'runtime', detail: info}], changes: []})}];
@@ -31,6 +34,8 @@ export async function pipeline(task, model, options) {
   generator.dispose = async () => {};
   return generator;
 }`;
+const files = { [runtime.URLS.transformers3]: fakeRuntime, [runtime.URLS.transformers4]: fakeRuntime, ...runtime.ONNX_FILES };
+const html = runtime.expecting(fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.html'), 'utf8'), files);
 
 function makeFolder(name, files) {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bt-model-')), name);
@@ -50,7 +55,7 @@ function makeFolder(name, files) {
     await context.route('**/*', route => {
       const url = route.request().url();
       if (url.startsWith('https://befundungstool.test/')) return route.fulfill({ contentType: 'text/html', body: html });
-      if (RUNTIMES.includes(url)) return route.fulfill({ contentType: 'application/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: fakeRuntime });
+      if (files[url]) return route.fulfill(runtime.respond(files[url]));
       if (url.startsWith('blob:')) return route.continue();
       external.push(url);
       return route.abort();
@@ -66,7 +71,7 @@ function makeFolder(name, files) {
     for (const id of ['#aiEndpoint', '#aiKey', '#aiModel']) assert(await page.locator(id).isHidden(), id + ' hidden in local mode');
     assert.equal(await page.inputValue('#aiLocalModel'), 'onnx-community/Qwen3-0.6B-ONNX');
     assert.equal(await page.locator('#aiDestination').textContent(), 'Befundverarbeitung: auf diesem Gerät · CPU / WASM');
-    assert.equal(await page.locator('#aiModelDownload').getAttribute('href'), 'https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/tree/main');
+    assert.equal(await page.locator('#aiModelDownload').getAttribute('href'), 'https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/tree/' + PINNED['onnx-community/Qwen3-0.6B-ONNX'].revision);
     await ui.closeSettings(page);
     assert.equal(await page.locator('#aiChip').textContent(), 'KI: auf diesem Gerät');
 
@@ -75,7 +80,7 @@ function makeFolder(name, files) {
     await page.locator('#aiRevise').click();
     await waitStatus('Überarbeitung abgeschlossen');
     assert.equal(await page.inputValue('.ai-draft'), 'Herz normal groß.');
-    assert.equal(await page.locator('#aiNotes .ai-issue').textContent(), 'runtimeonnx-community/Qwen3-0.6B-ONNX|q8|wasm|merged:false');
+    assert.equal(await page.locator('#aiNotes .ai-issue').textContent(), 'runtimeonnx-community/Qwen3-0.6B-ONNX|' + PINNED['onnx-community/Qwen3-0.6B-ONNX'].revision + '|q8|wasm|merged:false|checked:true');
     assert.equal(await page.locator('#aiModelProgress').textContent(), 'Browser-Modell bereit.');
     assert(await page.locator('#aiRevise').isEnabled());
 
@@ -120,7 +125,7 @@ function makeFolder(name, files) {
     await ui.closeSettings(page);
     await page.locator('#aiReview').click();
     await waitStatus('Prüfung abgeschlossen');
-    assert.equal(await page.locator('#aiNotes .ai-issue').textContent(), 'runtimelocal-model|q4|wasm|merged:true');
+    assert.equal(await page.locator('#aiNotes .ai-issue').textContent(), 'runtimelocal-model||q4|wasm|merged:true|checked:true');
 
     // MLC folders need WebGPU.
     await ui.openSettings(page, 'ai');
