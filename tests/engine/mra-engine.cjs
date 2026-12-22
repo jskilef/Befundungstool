@@ -145,4 +145,20 @@ for(const status of ['abnormal','variant','pending'])assert.deepEqual(notices('a
 const s=E.markNormal(state('abdomen','pelvis'));s.findings['aorta-abdominal-mid'].diameter='45';assert.equal(E.generate(s).notices.length,1);assert.deepEqual(E.generate({...s,regions:['pelvis']}).notices,[]);
 });
 test('Jeder Leitlinienwert gehört zu einem vorhandenen Gefäß und nennt seine Quelle',()=>{for(const [id,x] of Object.entries(E.diameterLimits)){assert(A.vessels.some(v=>v.baseId===id),id);assert(Number.isFinite(x.above)!==Number.isFinite(x.from),id);assert.match(x.basis,/\((ESC|ESVS) 2024\)$/)}});
+test('Läsion ohne Stenose: Ausdehnung, Länge und Multifokalität beschreiben nie die fehlende Stenose',()=>{
+const txt=c=>E.lesionText(A.byId['femoral-common-r'],{...E.newLesion(),stenosis:'none',...c}),start='A. femoralis communis rechts: ';
+assert.equal(txt({multifocal:true}),start+'Keine Stenose; multifokale pathologische Veränderungen.');
+assert.equal(txt({extent:'long'}),start+'Keine Stenose; langstreckige pathologische Veränderung.');
+assert.equal(txt({extent:'long',multifocal:true,length:'40'}),start+'Keine Stenose; multifokale langstreckige pathologische Veränderungen; Läsionslänge 40 mm.');
+assert.equal(txt({plaque:'calcified',extent:'long',multifocal:true}),start+'Verkalkte Plaques ohne Stenose (langstreckig) mit multifokalem Befall.');
+assert.equal(txt({pathologies:['aneurysm'],diameter:'20',extent:'long',length:'40'}),start+'Keine Stenose; Aneurysma mit einem maximalen Durchmesser von 20 mm über eine Länge von 40 mm (langstreckig).');
+// "Sonstige Pathologie" keeps them too, with and without a stated grade.
+for(const stenosis of ['none','unspecified'])assert.match(txt({stenosis,pathologies:['other'],note:'Wandverdickung',extent:'long',length:'40'}),/Wandverdickung; langstreckige pathologische Veränderung; Läsionslänge 40 mm\.$/);
+// Every combination names what was entered and never attaches it to the missing stenosis.
+for(const plaque of ['','mixed'])for(const pathologies of [[],['dissection'],['other']])for(const extent of ['','short','long'])for(const multifocal of [false,true])for(const length of ['','40']){
+const out=txt({plaque,pathologies,extent,multifocal,length});
+assert(!/Keine Stenose[^;.]*(multifokal|streckig|Länge)/.test(out),out);
+if(extent)assert.match(out,extent==='long'?/langstreckig/i:/kurzstreckig/i);if(multifocal)assert.match(out,/multifokal/i);if(length)assert.match(out,/40 mm/);
+}
+});
 console.log(n+' MR-Angiographie-Regeltests bestanden.');

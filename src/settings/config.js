@@ -1,6 +1,6 @@
 /* Versioned personal configuration. Report drafts are deliberately separate. */
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('../builders/persistence.js'):root.BuilderPersistence);if(typeof module==='object'&&module.exports)module.exports=api;else root.RadnoteConfig=api})(globalThis,function(P){'use strict';
-const format='radnote-settings',version=2,builtins=['structured','chest','skeletal','combined','freestyle'];
+const maxMacros=1000,format='radnote-settings',version=2,builtins=['structured','chest','skeletal','combined','freestyle'];
 const clone=value=>JSON.parse(JSON.stringify(value));
 function validMacro(m){return !!(m&&(m.capitalize==null||typeof m.capitalize==='boolean')&&(m.category==null||(typeof m.category==='string'&&m.category.length<=100))&&(m.favorite==null||typeof m.favorite==='boolean')&&typeof m.title==='string'&&m.title.trim()&&m.title.length<=80&&typeof m.code==='string'&&m.code.length<=80&&['tab','space'].includes(m.trigger||'tab')&&((m.trigger||'tab')==='space'?/^[\p{L}\p{N}_-]+$/u:/^\.[A-Za-z0-9_-]+$/).test(m.code)&&typeof m.text==='string'&&m.text.trim()&&m.text.length<=100000)}
 function validTemplates(data){const keys=new Set();return Array.isArray(data)&&data.length<=100&&data.every(t=>{if(!t||typeof t.id!=='string'||!/^custom-[a-z0-9-]+$/i.test(t.id)||keys.has(t.id)||typeof t.name!=='string'||!t.name.trim()||t.name.length>80||!Array.isArray(t.fields)||!t.fields.length||t.fields.length>30)return false;keys.add(t.id);return t.fields.every(f=>{if(!f||typeof f.id!=='string'||!/^custom-[a-z0-9-]+$/i.test(f.id)||keys.has(f.id)||typeof f.label!=='string'||!f.label.trim()||f.label.length>80||typeof f.defaultText!=='string'||f.defaultText.length>100000||f.ai!==undefined&&typeof f.ai!=='boolean')return false;keys.add(f.id);return true})})}
@@ -25,7 +25,7 @@ function parse(data){
  if(data?.format&&!full)throw Error('Invalid configuration file');
  if(full&&![1,version].includes(data.version))throw Error('Unsupported configuration version');
  const raw=Array.isArray(data)?data:data?.macros;
- if(!Array.isArray(raw)||raw.length>1000||!raw.every(validMacro)||new Set(raw.map(m=>m.code)).size!==raw.length)throw Error('Invalid configuration file');
+ if(!Array.isArray(raw)||raw.length>maxMacros||!raw.every(validMacro)||new Set(raw.map(m=>m.code)).size!==raw.length)throw Error('Invalid configuration file');
  const macros=raw.map(m=>({title:m.title,code:m.code,text:m.text,trigger:m.trigger||'tab',category:m.category||'general',favorite:m.favorite===true,...(m.capitalize===true?{capitalize:true}:{})}));
  if(!full){if(data?.templates!==undefined||data?.settings!==undefined||data?.chestFavorites!==undefined)throw Error('Invalid configuration file');return {kind:'macros',macros}};
  if(data.builderFavorites!==undefined&&!P.valid(data.builderFavorites)||!validTemplates(data.templates)||!validSettings(data.settings)||!validFavorites(data.chestFavorites)||!builtins.concat(data.templates.map(t=>t.id)).includes(data.settings.selectedTemplate))throw Error('Invalid configuration file');
@@ -33,7 +33,7 @@ function parse(data){
 }
 function merge(current,incoming,newId){
  const macros=[...new Map([...current.macros,...incoming.macros].map(m=>[m.code,clone(m)])).values()];
- if(macros.length>1000)throw Error('Configuration limit exceeded');
+ if(macros.length>maxMacros)throw Error('Configuration limit exceeded');
  if(incoming.kind==='macros')return {...current,macros};
  const templates=clone(current.templates),keys=new Set(templates.flatMap(t=>[t.id,...t.fields.map(f=>f.id)])),mapping=new Map();
  function unused(){let id;do{id=newId()}while(keys.has(id));keys.add(id);return id}
@@ -49,5 +49,5 @@ function merge(current,incoming,newId){
  if(!validTemplates(templates)||!validFavorites(chestFavorites)||templateAi&&!validTemplateAi(templateAi))throw Error('Configuration limit exceeded');
  return {macros,templates,chestFavorites,...(current.builderFavorites||incoming.builderFavorites?{builderFavorites:P.merge(current.builderFavorites,incoming.builderFavorites,newId)}:{}),settings:{...incoming.settings,...(templateAi?{templateAi}:{}),selectedTemplate:mapping.get(incoming.settings.selectedTemplate)||incoming.settings.selectedTemplate}};
 }
-return {format,version,builtins,features,validMacro,validTemplates,validSettings,validSpeech,validAiExcluded,validTemplateAi,mergeTemplateAi,validCopyFormat,parse,merge};
+return {format,version,maxMacros,builtins,features,validMacro,validTemplates,validSettings,validSpeech,validAiExcluded,validTemplateAi,mergeTemplateAi,validCopyFormat,parse,merge};
 });
