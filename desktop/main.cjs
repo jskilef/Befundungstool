@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createServer } = require('../server/local-server.cjs');
 const policy = require('./policy.cjs');
+const { dataFolder } = require('./data-folder.cjs');
 const gpu = require('./gpu.cjs');
 
 const has = flag => process.argv.includes(flag);
@@ -25,10 +26,14 @@ const ICON = path.join(APP_ROOT, 'icons', 'icon-512.png');
 // browser data (settings, vault, drafts, cached models), so the default never changes on its own.
 const PORT = Number(process.env.BEFUNDUNGSTOOL_DESKTOP_PORT || policy.DEFAULT_PORT);
 const ORIGIN = policy.appOrigin(PORT);
-if (process.env.BEFUNDUNGSTOOL_DESKTOP_DATA) app.setPath('userData', path.resolve(process.env.BEFUNDUNGSTOOL_DESKTOP_DATA));
+const DATA = process.env.BEFUNDUNGSTOOL_DESKTOP_DATA
+  ? path.resolve(process.env.BEFUNDUNGSTOOL_DESKTOP_DATA)
+  : dataFolder({ platform: process.platform, name: app.getName(), local: process.env.LOCALAPPDATA, roaming: process.env.APPDATA });
+if (DATA) app.setPath('userData', DATA);
 
 let mainWindow = null;
 let server = null;
+let quitting = false;
 const german = () => /^de\b/i.test(app.getLocale());
 const text = (de, en) => (german() ? de : en);
 
@@ -61,7 +66,8 @@ function startServer() {
   if (!fs.existsSync(path.join(APP_ROOT, 'befundungstool.html'))) return Promise.reject(Object.assign(new Error('missing'), { code: 'MISSING' }));
   // Provider requests go through Chromium's network stack instead of Node's fetch: it uses the system
   // proxy settings and certificate store, which managed (hospital) networks with TLS inspection require.
-  const instance = createServer({ root: APP_ROOT, upstreamFetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit', bypassCustomProtocolHandlers: true }) });
+  // no-store: a model list cached on disk would outlive a changed key.
+  const instance = createServer({ root: APP_ROOT, upstreamFetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit', cache: 'no-store', bypassCustomProtocolHandlers: true }) });
   return new Promise((resolve, reject) => {
     instance.once('error', reject);
     instance.listen(PORT, '127.0.0.1', () => { instance.off('error', reject); resolve(instance); });
@@ -136,8 +142,8 @@ function openGpuReport() {
 function showAbout() {
   dialog.showMessageBox(mainWindow, {
     type: 'info', title: 'Befundungstool', message: `Befundungstool ${app.getVersion()}`, buttons: ['OK'], noLink: true,
-    detail: text(`Desktop-App (Electron ${process.versions.electron}). Berichte, Einstellungen und Modelle bleiben auf diesem Computer:\n${app.getPath('userData')}\n\nMIT-Lizenz. Kein Medizinprodukt: Befunde immer ärztlich prüfen.`,
-      `Desktop app (Electron ${process.versions.electron}). Reports, settings and models stay on this computer:\n${app.getPath('userData')}\n\nMIT license. Not a medical device: always review reports clinically.`)
+    detail: text(`Desktop-App (Electron ${process.versions.electron}). Einstellungen, gespeicherte Entwürfe und Modelle liegen in diesem Ordner:\n${app.getPath('userData')}\n\nBefundtext verlässt die App nur, wenn Sie ihn kopieren, exportieren oder drucken oder eine KI-Aktion starten; das Ziel steht dort dabei.\n\nMIT-Lizenz. Kein Medizinprodukt: Befunde immer ärztlich prüfen.`,
+      `Desktop app (Electron ${process.versions.electron}). Settings, saved drafts and models are kept in this folder:\n${app.getPath('userData')}\n\nReport text leaves the app only when you copy, export or print it or start an AI action; the destination is shown there.\n\nMIT license. Not a medical device: always review reports clinically.`)
   });
 }
 
@@ -196,17 +202,82 @@ function contextMenu(params) {
   if (items.length) Menu.buildFromTemplate(items).popup({ window: mainWindow });
 }
 
+// ---- Closing and crashes ------------------------------------------------------------------------------
+const PAGE_ANSWER_MS = 3000;
+
+// A crashed page has nothing left to lose; one that does not answer in time may still hold a report.
+function hasUnsavedWork(contents) {
+  if (contents.isCrashed()) return false;
+  return Promise.race([
+    contents.executeJavaScript('window.BefundungstoolUnsavedWork?.() === true').catch(() => false),
+    new Promise(resolve => setTimeout(resolve, PAGE_ANSWER_MS, true))
+  ]);
+}
+
+async function mayDiscard(win) {
+  if (win.isMinimized()) win.restore(); // the question belongs to the window and would stay hidden with it
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning', title: 'Befundungstool', noLink: true, defaultId: 0, cancelId: 0,
+    message: text('Der aktuelle Befund ist nicht gespeichert.', 'The current report is not saved.'),
+    detail: text('Beim Schließen geht er verloren. Kopieren oder exportieren Sie ihn vorher.', 'Closing discards it. Copy or export it first.'),
+    buttons: [text('Zurück zum Befund', 'Back to the report'), text('Verwerfen und schließen', 'Discard and close')]
+  });
+  return response === 1;
+}
+
+// Closing the window or quitting never discards a report silently (audit E01). Whether there is one, only the page
+// knows, so the first attempt is stopped and repeated after its answer.
+function guardClosing(win) {
+  let asking = false, settled = false, quitAfterwards = false;
+  win.on('close', async event => {
+    if (settled) return;
+    event.preventDefault();
+    quitAfterwards ||= quitting;
+    quitting = false;
+    if (asking) return;
+    asking = true;
+    const leave = !(await hasUnsavedWork(win.webContents)) || await mayDiscard(win);
+    asking = false;
+    if (win.isDestroyed()) return;
+    if (!leave) { quitAfterwards = false; return; }
+    settled = true;
+    if (quitAfterwards) app.quit(); else win.close();
+  });
+}
+
+// A crashed page leaves a dead window (audit E04). Large browser models can exhaust the memory, so this is expected
+// now and then. The user decides about reloading: an automatic one could crash again in a loop.
+function recoverFromCrash(win) {
+  win.webContents.on('render-process-gone', async (event, { reason }) => {
+    if (reason === 'clean-exit' || win.isDestroyed()) return;
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'error', title: 'Befundungstool', noLink: true, defaultId: 0, cancelId: 0,
+      message: text('Die Seite ist abgestürzt.', 'The page crashed.'),
+      detail: text('Der angezeigte Befund ist verloren; ein gespeicherter Entwurf bleibt erhalten. Häufige Ursachen sind ein zu großes Browser-Modell oder ein Fehler des Grafiktreibers. Passiert es wieder, starten Sie die App mit --safe-gpu.',
+        'The report shown is lost; a saved draft is kept. Common causes are a browser model that is too large or a graphics driver error. If it happens again, start the app with --safe-gpu.'),
+      buttons: [text('Neu laden', 'Reload'), text('Beenden', 'Quit')]
+    });
+    if (win.isDestroyed()) return;
+    if (response === 1) app.quit(); else win.webContents.reload();
+  });
+}
+
 // ---- Window -----------------------------------------------------------------------------------------
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1400, height: 950, minWidth: 720, minHeight: 500, show: false, title: 'Befundungstool', icon: ICON,
     webPreferences: {
       contextIsolation: true, sandbox: true, nodeIntegration: false, nodeIntegrationInWorker: false, webSecurity: true,
-      spellcheck: false, devTools: DEVTOOLS, navigateOnDragDrop: false, safeDialogs: true
+      spellcheck: false, devTools: DEVTOOLS, navigateOnDragDrop: false,
+      // true would offer "prevent additional dialogs": once ticked, every question in the app counts as "no" without
+      // being shown, and "Neuer Befund" does nothing while the previous report stays (audit E02).
+      safeDialogs: false
     }
   });
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => { mainWindow = null; });
+  guardClosing(mainWindow);
+  recoverFromCrash(mainWindow);
   mainWindow.webContents.on('context-menu', (event, params) => contextMenu(params));
   if (GPU_INFO_AT_START) {
     mainWindow.webContents.once('did-finish-load', async () => {
@@ -232,6 +303,7 @@ function main() {
   // macOS convention: closing the window keeps the app in the Dock; clicking the Dock icon reopens it.
   app.on('window-all-closed', () => { if (!MAC) app.quit(); });
   app.on('activate', () => { if (!mainWindow && server) createWindow(); });
+  app.on('before-quit', () => { quitting = true; });
   app.on('will-quit', () => { server?.closeAllConnections(); server?.close(); });
   app.whenReady().then(async () => {
     configureSession(session.defaultSession);

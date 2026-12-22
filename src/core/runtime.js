@@ -78,7 +78,14 @@
     lib.env.useWasmCache = false; // version 4 would store its own, unchecked copy
   }
 
+  /* Is there a graphics card for browser models? Chromium can offer a software imitation instead (SwiftShader;
+     the desktop app's GPU switches unlock it), which is many times slower than CPU mode (audit E03). */
+  async function hasGpu(gpu = globalThis.navigator?.gpu) {
+    const adapter = await gpu?.requestAdapter?.();
+    return !!adapter && !(adapter.info?.isFallbackAdapter ?? adapter.isFallbackAdapter);
+  }
+
   const workerSource = () => [`const RUNTIME_FILES=${JSON.stringify(FILES)};`, fetchVerified, importVerified, verifyOnnx].join('\n') + '\n';
 
-  return { URLS, FILES, CHANGED, fetchVerified, importVerified, verifyOnnx, workerSource };
+  return { URLS, FILES, CHANGED, fetchVerified, importVerified, verifyOnnx, hasGpu, workerSource };
 });

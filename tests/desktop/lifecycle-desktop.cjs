@@ -47,6 +47,24 @@ function run(env, { killAfterMs = 20000, until } = {}) {
     fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 
+  // Windows: data belongs into the local part of the profile, and earlier data in the roaming part moves along (audit E05).
+  if (process.platform === 'win32') {
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-profile-'));
+    const local = path.join(profile, 'Local'), roaming = path.join(profile, 'Roaming');
+    fs.mkdirSync(local);
+    fs.mkdirSync(path.join(roaming, 'Befundungstool', 'Local Storage'), { recursive: true });
+    fs.writeFileSync(path.join(roaming, 'Befundungstool', 'synthetic.txt'), 'x');
+    const app = await launchDesktop({ env: { BEFUNDUNGSTOOL_DESKTOP_DATA: '', LOCALAPPDATA: local, APPDATA: roaming } });
+    try {
+      assert.equal(await app.app.evaluate(({ app: electron }) => electron.getPath('userData')), path.join(local, 'Befundungstool'));
+      assert(fs.existsSync(path.join(local, 'Befundungstool', 'synthetic.txt')), 'earlier data moved');
+      assert(!fs.existsSync(path.join(roaming, 'Befundungstool')), 'nothing left in the roaming part');
+    } finally {
+      await app.close();
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    }
+  }
+
   // --safe-gpu: no WebGPU/blocklist switches, the app still runs.
   const safe = await launchDesktop({ args: ['--safe-gpu'] });
   try {

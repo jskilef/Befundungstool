@@ -69,7 +69,15 @@ const W = require('../../src/speech/whisper.js');
   for (const source of [L.CPU_WORKER_SOURCE, L.BROWSER_WORKER_SOURCE, W.WORKER_SOURCE]) {
     new Function('self', 'RUNTIME', 'return async () => {' + R.workerSource() + source + '}');
   }
+  // Graphics card check: a software adapter counts as none, whichever way the browser reports it (audit E03).
+  const answers = adapter => ({ requestAdapter: async () => adapter });
+  assert.equal(await R.hasGpu(undefined), false, 'no WebGPU');
+  assert.equal(await R.hasGpu(answers(null)), false, 'no adapter');
+  assert.equal(await R.hasGpu(answers({ info: { isFallbackAdapter: true } })), false);
+  assert.equal(await R.hasGpu(answers({ isFallbackAdapter: true })), false);
+  assert.equal(await R.hasGpu(answers({ info: { isFallbackAdapter: false } })), true);
+  assert.equal(await R.hasGpu(answers({ info: {} })), true, 'browsers without this information');
   // Both dictionaries translate the message.
   for (const file of ['ai/panel.js', 'speech/panel.js']) assert(fs.readFileSync(path.join(src, file), 'utf8').includes(`'${R.CHANGED}':`), file);
-  console.log('Laufzeitdateien: Prüfsummen für alle Adressen, geänderte und unbekannte Dateien abgelehnt, ONNX-Dateien geprüft, Worker-Quelltext vollständig bestanden.');
+  console.log('Laufzeitdateien: Prüfsummen für alle Adressen, geänderte und unbekannte Dateien abgelehnt, ONNX-Dateien geprüft, Worker-Quelltext vollständig, Software-Grafik zählt nicht als Grafikkarte bestanden.');
 })().catch(error => { console.error(error); process.exit(1); });

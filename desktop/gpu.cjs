@@ -56,7 +56,7 @@ function summarize(info, german) {
     `${german ? 'Modus' : 'Mode'}: ${info.mode}${info.switches.length ? ' (' + info.switches.join(', ') + ')' : ''}`,
     `WebGPU (navigator.gpu): ${info.webgpu?.available ? yes : no}`,
     `WebGPU ${german ? 'Adapter' : 'adapter'}: ${adapter ? [adapter.info.vendor, adapter.info.architecture, adapter.info.description].filter(Boolean).join(' · ') || yes : info.webgpu?.error || no}`,
-    adapter ? `${german ? 'Fallback-Adapter (Software)' : 'Fallback adapter (software)'}: ${adapter.isFallbackAdapter ? yes : no}` : null,
+    adapter ? `${german ? 'Fallback-Adapter (Software)' : 'Fallback adapter (software)'}: ${adapter.isFallbackAdapter ? yes + (german ? ' – Browser-Modelle rechnen auf der CPU' : ' – browser models use the CPU') : no}` : null,
     adapter ? `shader-f16: ${adapter.features.includes('shader-f16') ? yes : no} · maxBufferSize: ${adapter.limits.maxBufferSize ?? '?'}` : null,
     `crossOriginIsolated (${german ? 'mehrere CPU-Threads' : 'multi-threaded CPU'}): ${info.crossOriginIsolated ? yes : no}`,
     `navigator.hardwareConcurrency: ${info.hardwareConcurrency ?? '?'}`,

@@ -393,11 +393,21 @@
       ui.chip.title = state === 'locked' ? t('Unlock saved configuration') : t('AI settings');
     }
 
+    // Known only after asking the browser; asked once, when GGUF is first selected.
+    let gpu = null;
+    function gpuLabel() {
+      if (gpu === null) {
+        gpu = !!root.navigator?.gpu;
+        root.BefundRuntime.hasGpu().then(real => { if (real !== gpu) { gpu = real; renderDestination(); } }, () => {});
+      }
+      return gpu ? 'WebGPU' : 'CPU';
+    }
+
     function renderDestination() {
       const provider = ui.provider.value;
       if (provider === 'none') { ui.destination.textContent = t('No AI provider selected. Nothing is sent.'); return; }
       if (isLocal(provider)) { ui.destination.textContent = t('Report processing: on this device') + ' · ' + (provider === 'wasm' ? 'CPU / WASM' : 'WebGPU'); return; }
-      if (provider === 'gguf') { ui.destination.textContent = t('Report processing: on this device') + ' · GGUF · ' + (root.navigator?.gpu ? 'WebGPU' : 'CPU'); return; }
+      if (provider === 'gguf') { ui.destination.textContent = t('Report processing: on this device') + ' · GGUF · ' + gpuLabel(); return; }
       let origin;
       try {
         const url = new URL(Providers.validateURL(ui.endpoint.value.trim()));

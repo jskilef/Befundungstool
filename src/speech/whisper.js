@@ -111,8 +111,8 @@ self.onmessage=async e=>{const {id,type,key,model,revision,device,dtype,audio,la
 
   /* One worker at a time. Every call carries a generation: stop(), a model change or cancellation
      terminates the worker and rejects pending work; a late result is never delivered.
-     gpu(): resolves true when a WebGPU adapter is available. */
-  function createRunner({ onProgress = () => {}, WorkerImpl = globalThis.Worker, gpu = async () => !!(await globalThis.navigator?.gpu?.requestAdapter?.()) } = {}) {
+     gpu(): resolves true when WebGPU runs on a real graphics card. */
+  function createRunner({ onProgress = () => {}, WorkerImpl = globalThis.Worker, gpu = Runtime.hasGpu } = {}) {
     let worker = null, workerKey = null, generation = 0, nextId = 0, folder = null;
     const handlers = new Map();      // request id -> handler; replies are routed by id
 

@@ -3,6 +3,10 @@
 const assert = require('node:assert/strict');
 const policy = require('../../desktop/policy.cjs');
 const gpu = require('../../desktop/gpu.cjs');
+const { dataFolder } = require('../../desktop/data-folder.cjs');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const pkg = require('../../package.json');
 
 const origin = policy.appOrigin(policy.DEFAULT_PORT);
@@ -51,6 +55,52 @@ assert.match(summary, /WebGPU \(navigator\.gpu\): ja/);
 assert.match(summary, /crossOriginIsolated .*: ja/);
 assert.match(summary, /GPU: Synthetic GPU · Treiber 1\.0/);
 
+// Data folder on Windows: the local part of the profile, with a one-time move of earlier data (audit E05).
+{
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-data-'));
+  const name = 'Befundungstool';
+  let count = 0;
+  const profile = () => {
+    const dir = path.join(base, String(++count)), local = path.join(dir, 'Local'), roaming = path.join(dir, 'Roaming');
+    fs.mkdirSync(local, { recursive: true });
+    fs.mkdirSync(roaming, { recursive: true });
+    const fill = (parent, text) => { fs.mkdirSync(path.join(parent, name, 'Local Storage'), { recursive: true }); fs.writeFileSync(path.join(parent, name, 'Local Storage', 'data'), text); };
+    const read = parent => { try { return fs.readFileSync(path.join(parent, name, 'Local Storage', 'data'), 'utf8'); } catch { return null; } };
+    return { local, roaming, fill, read, folder: fileSystem => dataFolder({ platform: 'win32', name, local, roaming }, fileSystem) };
+  };
+  try {
+    for (const platform of ['darwin', 'linux']) assert.equal(dataFolder({ platform, name, local: '/x', roaming: '/y' }), null, 'default on ' + platform);
+    assert.equal(dataFolder({ platform: 'win32', name, local: undefined, roaming: '/y' }), null);
+
+    const fresh = profile();
+    assert.equal(fresh.folder(), path.join(fresh.local, name));
+    assert.equal(fs.existsSync(path.join(fresh.roaming, name)), false);
+
+    const earlier = profile();
+    earlier.fill(earlier.roaming, 'earlier');
+    fs.mkdirSync(path.join(earlier.local, name)); // an empty folder does not prevent the move
+    assert.equal(earlier.folder(), path.join(earlier.local, name));
+    assert.equal(earlier.read(earlier.local), 'earlier');
+    assert.equal(fs.existsSync(path.join(earlier.roaming, name)), false, 'moved, not copied');
+    assert.equal(earlier.folder(), path.join(earlier.local, name), 'later starts');
+
+    const both = profile();
+    both.fill(both.local, 'current');
+    both.fill(both.roaming, 'earlier');
+    assert.equal(both.folder(), path.join(both.local, name));
+    assert.equal(both.read(both.local), 'current', 'current data is never replaced');
+    assert.equal(both.read(both.roaming), 'earlier');
+
+    const locked = profile();
+    locked.fill(locked.roaming, 'earlier');
+    const failing = { ...fs, renameSync() { throw Object.assign(new Error('in use'), { code: 'EPERM' }); } };
+    assert.equal(locked.folder(failing), path.join(locked.roaming, name), 'the earlier folder stays in use');
+    assert.equal(locked.read(locked.roaming), 'earlier');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+}
+
 // Packaging: allow-listed files only, unsigned builds for all three systems into dist/desktop/, named so
 // scripts/release.cjs picks them up (befundungstool-v<version>-<os>-...).
 const build = pkg.build;
@@ -59,6 +109,8 @@ assert.deepEqual(targets('win'), ['portable']);
 assert.deepEqual(targets('mac'), ['dmg']);
 assert.deepEqual(build.mac.target[0].arch, ['arm64', 'x64'], 'Apple Silicon and Intel');
 assert.deepEqual(targets('linux'), ['deb', 'AppImage']);
+// Without this, electron-builder writes --no-sandbox into the AppImage's menu entry (audit E06).
+assert.deepEqual(build.appImage.executableArgs, []);
 assert.equal(build.mac.identity, '-', 'ad-hoc signature (required on Apple Silicon), no developer certificate');
 assert.equal(build.mac.hardenedRuntime, false, 'hardened runtime would reject the ad-hoc signed Electron framework');
 assert.match(build.mac.extendInfo.NSMicrophoneUsageDescription, /Offline/, 'macOS asks for the microphone with a reason');

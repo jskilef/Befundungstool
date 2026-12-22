@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
-    "electron": "45.4.1",
+    "electron": "45.8.2",
     "electron-builder": "26.18.0"
   },
   "build": {
@@ -108,22 +108,17 @@
         }
       ],
       "icon": "public/icons/icon-512.png",
-      "category": "Office",
+      "category": "Office;MedicalSoftware",
+      "description": "Radiologischer Befundeditor",
       "executableName": "befundungstool",
       "maintainer": "Befundungstool contributors",
-      "synopsis": "Radiology report editor with optional local AI",
-      "desktop": {
-        "entry": {
-          "Name": "Befundungstool",
-          "Comment": "Radiologischer Befundeditor",
-          "Categories": "Office;MedicalSoftware;"
-        }
-      }
+      "synopsis": "Radiology report editor with optional local AI"
     },
     "deb": {
       "artifactName": "befundungstool-v${version}-linux-${arch}.${ext}"
     },
     "appImage": {
+      "executableArgs": [],
       "artifactName": "befundungstool-v${version}-linux-${arch}.${ext}"
     }
   }

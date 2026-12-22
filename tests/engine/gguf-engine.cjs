@@ -70,6 +70,19 @@ const { buildGguf, readGguf } = require('../helpers/gguf.cjs');
   assert.equal(calls[3][1].penalty_repeat, 1.1);
   assert.equal(calls[2][2], 8192, 'context');
   assert(progress.includes('Browser model ready. (CPU)'));
+  // Without a real graphics card the model is kept off WebGPU, although the browser offers it (audit E03).
+  for (const [gpu, layers, label] of [[false, 0, ' (CPU)'], [true, undefined, ' (WebGPU)']]) {
+    const loads = [], notes = [];
+    class GpuWllama extends FakeWllama {
+      isSupportWebGPU() { return true; }
+      async loadModel(files, params) { loads.push(params.n_gpu_layers); }
+    }
+    const checked = G.createRunner({ loadWasm, hasGpu: async () => gpu, importer: async () => ({ Wllama: GpuWllama }), onProgress: (k, s = '') => notes.push(k + s) });
+    checked.setFile(file);
+    await checked.request([{ role: 'user', content: 'x' }]);
+    assert.deepEqual(loads, [layers]);
+    assert.equal(notes.at(-1), 'Browser model ready.' + label);
+  }
   // Long prompts: the output budget is what the context leaves; a report that cannot fit is refused
   // before generation (no cut-off answer), with token counts.
   await runner.request([{ role: 'user', content: 'x'.repeat(15000) }]);

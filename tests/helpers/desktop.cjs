@@ -70,6 +70,8 @@ async function launchDesktop({ args = [], env = {}, dataDir } = {}) {
     app, page, port, dataDir, origin: `http://127.0.0.1:${port}`,
     stdout: () => stdout,
     async close() {
+      // Text typed by a test would make the app ask before closing (audit E01): answer "discard".
+      await app.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 1 }); }).catch(() => {});
       await app.close().catch(() => app.process().kill());
       if (ownData) fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
