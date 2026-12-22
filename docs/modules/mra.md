@@ -44,7 +44,8 @@ Akutes Aortensyndrom (`state.aorticSyndromes`, bis zu 5; beide Modalitäten): Ao
 
 Die Klassifikationen werden nebeneinander aus Zonen und Entry abgeleitet, weil sie sich bei Bogen- und retrograden Dissektionen unterscheiden; keine wird geraten:
 
-- Stanford: A bei Beteiligung von Zone 0; B nur, wenn die Aorta ascendens (thorakale Region ausgewählt) ausdrücklich beurteilt ist.
+- Stanford: A bei Beteiligung von Zone 0; B nur, wenn die Aorta ascendens (thorakale Region ausgewählt) ausdrücklich beurteilt und nicht beteiligt ist. Beteiligt ist sie auch, wenn dort oder an der Aortenwurzel eine Läsion „Dissektion“ dokumentiert ist oder eine weitere Dissektion bzw. ein intramurales Hämatom sie einschließt. Dasselbe gilt für B(p,d) nach SVS/STS und für TEM (B zusätzlich mit nicht beteiligtem Aortenbogen).
+- Eine Läsion „Dissektion“ an einem Aortenabschnitt außerhalb jeder angegebenen Ausdehnung sperrt die Übernahme, solange eine Dissektion oder ein intramurales Hämatom angegeben ist: Ausdehnung anpassen oder ein weiteres Aortensyndrom angeben.
 - SVS/STS (nur Dissektion): Entry in Zone 0 → A; Entry ab Zone 1 → B(p,d) mit proximaler und distaler Zone, auch retrograd („B0,9“); Entry nicht abgrenzbar bei Beteiligung von Zone 0 über Zone 0 hinaus → I (indeterminiert). Ohne Beteiligung von Zone 0 liegt das Entry definitionsgemäß ab Zone 1 (B(p,d), sofern die Aorta ascendens beurteilt ist). Bei Zone 0 ohne Entry-Angabe entfällt sie.
 - TEM (nur Dissektion; Typ und Entry): A bei Beteiligung von Zone 0; non-A non-B bei proximaler Zone 1–2 und beurteilter Aorta ascendens; B ab Zone 3 bei beurteilter Aorta ascendens und beurteiltem Aortenbogen. Entry: E0 nicht abgrenzbar, E1 Zone 0, E2 Zone 1–2, E3 ab Zone 3. Malperfusion (M) ist auch ein klinischer Befund und wird nicht abgeleitet.
 

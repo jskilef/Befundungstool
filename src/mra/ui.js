@@ -601,7 +601,7 @@
         const parts = [['Stanford', c.stanford], ['SVS/STS', c.svsSts], ['TEM', c.tem]].filter(y => y[1]).map(y => y[0] + ' ' + y[1]);
         card.append(el('p', parts.length
           ? 'Klassifikation (aus Zonen und Entry): ' + parts.join(' · ')
-          : 'Keine Klassifikation: Dafür muss die Aorta ascendens beteiligt oder ausdrücklich beurteilt sein.', { class: 'hint', 'data-field': 'syndrome-classification' }));
+          : 'Keine Klassifikation: Dafür muss die Aorta ascendens beteiligt oder ausdrücklich beurteilt und frei von einer Dissektion sein.', { class: 'hint', 'data-field': 'syndrome-classification' }));
       }
       if (x.type === 'dissection') {
         const candidates = E.config.dissectionBranches.filter(id => selected.some(v => v.id === id));
