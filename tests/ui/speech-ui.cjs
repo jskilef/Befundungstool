@@ -8,11 +8,10 @@ const os = require('node:os');
 const path = require('node:path');
 const ui = require('../helpers/ui.cjs');
 
-const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.html'), 'utf8');
-const RUNTIME = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+const runtime = require('../helpers/runtime.cjs');
 // Fake runtime inside the real worker: reports the pipeline call and returns Whisper-like output.
 const fakeRuntime = `
-export const env = { backends: { onnx: { wasm: {} } } };
+export const env = ${runtime.ENV};
 export async function pipeline(task, model, options) {
   options.progress_callback && options.progress_callback({ status: 'progress', progress: 100 });
   const asr = async (audio, settings) => {
@@ -23,6 +22,8 @@ export async function pipeline(task, model, options) {
   asr.dispose = async () => {};
   return asr;
 }`;
+const files = { [runtime.URLS.transformers3]: fakeRuntime, ...runtime.ONNX_FILES };
+const html = runtime.expecting(fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.html'), 'utf8'), files);
 
 function wav(file, seconds, speech) {
   const rate = 16000, n = rate * seconds, data = Buffer.alloc(n * 2);
@@ -53,7 +54,7 @@ function wav(file, seconds, speech) {
     await context.route('**/*', async route => {
       const url = route.request().url();
       if (url.startsWith('https://befundungstool.test/')) return route.fulfill({ contentType: 'text/html', body: html });
-      if (url === RUNTIME) { external.push(url); return route.fulfill({ contentType: 'application/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: fakeRuntime }); }
+      if (files[url]) { external.push(url); return route.fulfill(runtime.respond(files[url])); }
       if (url.startsWith('https://record.test/')) {
         calls.push(JSON.parse(decodeURIComponent(url.split('?')[1])));
         if (hold.promise) await hold.promise;
@@ -93,10 +94,13 @@ function wav(file, seconds, speech) {
       await waitStatus('Aufnahme');
       assert.equal(await page.locator('#speechRecord').getAttribute('aria-pressed'), 'true');
       await page.waitForFunction(() => /Stopp · [12] s/.test(document.querySelector('#speechRecord').textContent));
+      await page.waitForFunction(() => Number(document.querySelector('#speechLevel').getAttribute('aria-valuenow')) > -30);
+      assert(await page.locator('#speechLevel').isVisible());
+      assert.equal(await page.locator('#speechLevel').getAttribute('aria-label'), 'Mikrofonpegel');
       await page.waitForTimeout(800);
       await page.locator('#speechRecord').click();
       await waitStatus('Transkript prüfen');
-      assert.deepEqual(external, [RUNTIME], 'only the pinned runtime is fetched (models: fake)');
+      assert.deepEqual([...external].sort(), Object.keys(files).sort(), 'only the pinned runtime files are fetched (models: fake)');
       assert.equal(calls.length, 1);
       assert.equal(calls[0].task, 'automatic-speech-recognition');
       assert.equal(calls[0].model, 'onnx-community/whisper-small');
@@ -232,6 +236,15 @@ function wav(file, seconds, speech) {
       await ui.setSetting(page, '#speechModel', 'whisper-large-v3-turbo-german');
       await page.reload();
       assert.equal(await page.inputValue('#speechModel'), 'whisper-large-v3-turbo-german');
+
+      // A local model folder is forgotten on reload: said before the recording, not after it.
+      await ui.setSetting(page, '#speechModel', 'folder');
+      await page.reload();
+      await page.locator('#speechRecord').click();
+      assert.equal(await status(), 'Zuerst den Modellordner wählen.');
+      assert(await page.locator('#settingsSheet').evaluate(d => d.open));
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'speechFolder');
+      assert.equal(await page.locator('#speechRecord').getAttribute('aria-pressed'), 'false');
       await ui.openSettings(page, 'general');
       await page.locator('#featureSpeech').uncheck();
       await ui.closeSettings(page);
@@ -254,7 +267,8 @@ function wav(file, seconds, speech) {
       await waitStatus('Aufnahme');
       await page.waitForTimeout(1200);
       await page.locator('#speechRecord').click();
-      await waitStatus('Keine Sprache erkannt. Nichts eingefügt.');
+      await waitStatus('Das Mikrofon liefert kein Signal.');
+      assert(await page.locator('#speechLevel').isHidden());
       assert.equal(calls.length, 0, 'model never called');
       assert.deepEqual(external, [], 'runtime not even loaded');
       assert.equal(await page.locator('.speech-pending').count(), 0);

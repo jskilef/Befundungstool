@@ -143,6 +143,12 @@ function response(status, data, headers = {}) {
   assert.equal(calls, 1);
   await assert.rejects(P.sendRequest(openai, { fetchImpl: async () => response(418, { error: { code: 'teapot_leak' } }) }), e => e.hint === 'Provider request failed.' && e.code === null);
   await assert.rejects(P.sendRequest(openai, { fetchImpl: async () => response(200, undefined) }), /non-JSON/);
+  // Cancelling while the answer is still arriving is a cancellation, not a broken endpoint.
+  for (const call of [o => P.sendRequest(openai, o), o => P.listModels('https://api.example.test/v1', o)]) {
+    const stop = new AbortController();
+    const json = async () => { stop.abort(); throw new DOMException('The operation was aborted.', 'AbortError'); };
+    await assert.rejects(call({ signal: stop.signal, fetchImpl: async () => ({ ok: true, status: 200, json }) }), { name: 'AbortError' });
+  }
 
   // Cancelling during a retry wait rejects with AbortError.
   const controller = new AbortController();

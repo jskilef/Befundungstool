@@ -137,6 +137,14 @@
     return /^\d+$/.test(header) ? Number(header) * 1000 : Math.max(0, Date.parse(header) - Date.now());
   }
 
+  // null for anything that is not JSON; cancelling while the answer arrives stays a cancellation (audit C07).
+  function readJson(response, signal) {
+    return response.json().catch(error => {
+      if (signal?.aborted || error?.name === 'AbortError') throw error;
+      return null;
+    });
+  }
+
   /* Sends one request with at most two retries for HTTP 500/503/504.
      With `viaLocal`, the request goes through the loopback launcher's /api proxy. */
   async function sendRequest(request, { signal, onRetry, fetchImpl = globalThis.fetch, viaLocal = false, localToken = '', provider = '' } = {}) {
@@ -146,7 +154,7 @@
         headers: viaLocal ? { 'Content-Type': 'application/json', 'x-local-token': localToken } : request.headers,
         body: JSON.stringify(viaLocal ? request : request.body)
       });
-      const data = await response.json().catch(() => null);
+      const data = await readJson(response, signal);
       if (response.ok) {
         if (!data) throw new ProviderError('The endpoint returned non-JSON data. Check its URL.');
         return data;
@@ -199,7 +207,7 @@
       ? await fetchImpl('/api', { method: 'POST', redirect: 'error', signal, headers: { 'Content-Type': 'application/json', 'x-local-token': localToken }, body: JSON.stringify({ url: url.href, method: 'GET', headers: auth }) })
       : await fetchImpl(url.href, { method: 'GET', redirect: 'error', signal, ...(key ? { headers: auth } : {}) });
     if (!response.ok) throw new ProviderError(HINTS[response.status] || 'Provider request failed.', { status: response.status });
-    const data = await response.json().catch(() => null);
+    const data = await readJson(response, signal);
     if (!Array.isArray(data?.data)) throw new ProviderError('The endpoint returned non-JSON data. Check its URL.');
     return data.data.map(m => String(m?.id || '')).filter(id => id && !/embed/i.test(id)).slice(0, 200);
   }

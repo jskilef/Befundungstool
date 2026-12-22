@@ -25,14 +25,15 @@
     return error;
   }
 
-  /* onLimit: the buffer is full (the caller stops). onTick(seconds): recorded length, ~4×/s.
+  /* onLimit: the buffer is full (the caller stops). onTick(seconds, level): recorded length and the
+     loudest chunk since the last tick in dBFS (level display), ~4×/s.
      media / AudioContextImpl / AudioWorkletNodeImpl are injectable for tests. */
   function createCapture({
     maxSeconds = MAX_SECONDS, onLimit = () => {}, onTick = () => {},
     media = globalThis.navigator?.mediaDevices, AudioContextImpl = globalThis.AudioContext, AudioWorkletNodeImpl = globalThis.AudioWorkletNode
   } = {}) {
     let epoch = 0, recording = false, stream = null, ctx = null, node = null, source = null, timer = null;
-    let buffer = null, length = 0, rate = SpeechText.SAMPLE_RATE, limited = false;
+    let buffer = null, length = 0, rate = SpeechText.SAMPLE_RATE, limited = false, loudest = 0;
 
     function append(chunk) {
       if (!recording || !buffer) { chunk.fill?.(0); return; }
@@ -40,6 +41,9 @@
       const n = Math.min(room, chunk.length);
       buffer.set(n === chunk.length ? chunk : chunk.subarray(0, n), length);
       length += n;
+      let sum = 0;
+      for (const sample of chunk) sum += sample * sample;
+      loudest = Math.max(loudest, Math.sqrt(sum / (chunk.length || 1)));
       chunk.fill(0);
       if (length >= buffer.length && !limited) { limited = true; onLimit(); }
     }
@@ -77,12 +81,12 @@
         if (started !== epoch) throw abortError();
         node = new AudioWorkletNodeImpl(ctx, PROCESSOR);
         buffer = new Float32Array(Math.ceil(maxSeconds * rate));
-        length = 0;
+        length = loudest = 0;
         recording = true;
         node.port.onmessage = event => { if (event.data instanceof Float32Array) append(event.data); };
         source = ctx.createMediaStreamSource(stream);
         source.connect(node);
-        timer = setInterval(() => onTick(length / rate), 250);
+        timer = setInterval(() => { onTick(length / rate, SpeechText.decibels(loudest)); loudest = 0; }, 250);
       } catch (error) {
         recording = false;
         wipe();

@@ -44,10 +44,10 @@ Use the hosted site in the phone's browser (Chrome on Android, Safari on iPhone/
 - Templates: structured, "Befund und Beurteilung", freestyle, and custom templates with named, reorderable fields and default text.
 - Macros: `.code` + Tab inserts text; word expansion (`re` + Space → `rechts `); optional *Großschreibung übernehmen* per macro (`Re` + Space → `Rechts `); categories, favorites, search; `[[placeholders]]` with F2.
 - Frozen text survives new reports; undo/redo (Ctrl/Cmd+Z, 200 steps); copy per field, copy report, export .txt (Ctrl/Cmd+S), print/PDF. Under gear → *Allgemein* → *Kopieren und Export*: section headings in capitals, as the fields are named, or none, and 0–3 blank lines between sections. Empty sections are left out.
-- Optional draft saving on this device. Fluency Direct dictation compatibility mode ([details](docs/radnote/FLUENCY_DIRECT.md)).
+- Optional draft saving on this device; with several open tabs, one saves the draft and the others say that they do not. Macros, templates and favorites are shared between open tabs. Fluency Direct dictation compatibility mode ([details](docs/radnote/FLUENCY_DIRECT.md)).
 - **Offline dictation** ("Diktieren" in the report toolbar): Whisper runs in the browser. Choose a model under the gear icon → *Allgemein* → *Offline-Diktat*: Whisper small (CPU, ≈ 250 MB) or Whisper large-v3-turbo (WebGPU ≈ 560 MB, otherwise CPU ≈ 1.1 GB; much better medical terms), the experimental German fine-tune Whisper large-v3-turbo German by primeLine (same sizes), or a local model folder. Recordings last at most 30 s; the transcript appears as editable text under the section and is inserted only with *Einfügen*. "Neuer Absatz" / "neue Zeile" become paragraph and line breaks (switchable). Silence inserts nothing.
 
-**Report builders** (dropdown "Baukasten"): chest radiograph, MR angiography, head CT with ASPECTS, skeletal radiography (21 regions), esophagram. Unassessed structures never produce normal statements; manual preview edits are protected; transfers ask before appending or replacing. Details: [builders](docs/modules/builders.md), [chest](docs/modules/chest.md), [MRA](docs/modules/mra.md), [terminology sources](docs/radnote/TERMINOLOGY.md).
+**Report builders** (dropdown "Baukasten"): chest radiograph, MR and CT angiography, head CT with ASPECTS, skeletal radiography (21 regions), esophagram. Unassessed structures never produce normal statements; manual preview edits are protected; transfers ask before appending or replacing. The vascular builder also covers plaques, stents and stent grafts, bypasses, aortic prostheses (EVAR, FEVAR/BEVAR, TEVAR, open, thoracoabdominal, frozen elephant trunk) and acute aortic syndromes with SVS/STS zones, Stanford and TEM classification; it notes vessels marked normal above the guideline diameter. Details: [builders](docs/modules/builders.md), [chest](docs/modules/chest.md), [MRA](docs/modules/mra.md), [terminology sources](docs/radnote/TERMINOLOGY.md).
 
 **AI review ("KI-Prüfung", optional)**
 - Set up once under the gear icon → *KI* (or *KI einrichten* in the report toolbar). The chip in the top bar shows the current provider, or that AI is off or locked.
@@ -81,6 +81,8 @@ Use the hosted site in the phone's browser (Chrome on Android, Safari on iPhone/
 
 Dictation audio stays in the browser's memory (at most 30 s), is cleared after transcription and is never stored or uploaded; the dictation model and runtime are downloaded once, only after you choose a dictation model. Report text stays in the browser unless you copy, export or print it, enable draft saving (stored on this device), or run an AI action. API modes send the report sections and template notes to the endpoint shown in the panel; browser-model modes process them locally but download runtime and model files. API keys are never stored in plaintext: they stay in memory, in the password-encrypted configuration file, and (unless you choose *Vergessen*) in the encrypted copy in this browser. *Verbindung testen* sends a short fixed test text, not the report. On the hosted version, choosing a browser model also loads a small service worker from the same site (`coi-sw.js`) so the model can use several CPU threads; it transmits nothing. Use de-identified text and institution-approved services. See the [clinical and data notice](CLINICAL_NOTICE.md).
 
+Program files for in-browser models come from jsDelivr in fixed versions and run only if they match a stored checksum; the preset models use a fixed revision. A Content-Security-Policy lets the page run only its own scripts. The launcher also keeps other websites from embedding the app; GitHub Pages offers no setting for that, so the hosted page can be embedded.
+
 ## Development
 
 Requires Node.js 22+ for development.
@@ -97,6 +99,8 @@ npm run desktop:build         # dist/desktop/: packages for this system (exe, dm
 npm run test:desktop          # desktop checks only (Playwright drives Electron)
 npm run desktop:start-check   # start the desktop app 10 times without Playwright; each start must reach "ready"
 ```
+
+The same checks run on every pull request and before each deployment to GitHub Pages; if one fails, nothing is published (`.github/workflows/`).
 
 Browser checks use Chromium from `.playwright-browsers/` when present, otherwise from `npx playwright install chromium`. Desktop checks run as part of `npm test` once the Electron binary is installed; without it they are skipped with a note. All tests use synthetic reports, mocked providers and a synthetic in-browser runtime; they do not evaluate model quality or clinical accuracy.
 

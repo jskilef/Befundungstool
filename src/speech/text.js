@@ -38,6 +38,18 @@
     const varies = p90 >= Math.max(p10 * 2.5, 0.01);
     return { speechMs, speech: speechMs >= 250 && varies };
   }
+
+  // 0 dBFS = full scale; -100 stands for digital silence.
+  const decibels = level => Math.max(-100, Math.round(20 * Math.log10(Math.max(level, 1e-5))));
+
+  /* Why a recording without speech was rejected, so that a quiet or muted microphone is recognisable:
+     'silent' (no signal at all), 'quiet' (too few frames above the absolute -40 dBFS) or 'noise'. */
+  function rejection(samples, sampleRate = SAMPLE_RATE) {
+    const levels = frameLevels(samples, sampleRate).sort((a, b) => a - b);
+    const loud = levels[Math.floor(levels.length * 0.9)] || 0;
+    if (!(levels.at(-1) > 1e-5)) return { reason: 'silent', level: -100 };
+    return { reason: levels.filter(l => l > 0.01).length * FRAME_MS < 250 ? 'quiet' : 'noise', level: decibels(loud) };
+  }
   const hasSpeech = (samples, sampleRate) => speechActivity(samples, sampleRate).speech;
 
   // Whole-transcript phrases Whisper produces from silence or noise (subtitle and video endings).
@@ -86,5 +98,5 @@
     return out;
   }
 
-  return { SAMPLE_RATE, frameLevels, speechActivity, hasSpeech, cleanTranscript, applyCommands, resample };
+  return { SAMPLE_RATE, frameLevels, speechActivity, hasSpeech, decibels, rejection, cleanTranscript, applyCommands, resample };
 });

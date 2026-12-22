@@ -19,6 +19,13 @@
       ['mra', 'MR-Angiographie'],
       ['cta', 'CT-Angiographie']
     ],
+    // Findings order within a region: by vessel (right and left together) or side by side.
+    layouts: [
+      ['vessel', 'Nach Gefäßen (rechts und links zusammen)'],
+      ['side', 'Region, dann Seite (je Region Rechts/Links)'],
+      ['sideRegion', 'Seite, darin Regionen (erst rechts, dann links)'],
+      ['sideOnly', 'Seite ohne Regionen (erst rechts, dann links)']
+    ],
     statuses: [
       ['pending', 'Noch nicht beurteilt'],
       ['normal', 'Unauffällig'],
@@ -280,6 +287,20 @@
     sacChange: 5 // mm against the smallest prior post-EVAR diameter (SVS 2018, ESVS 2024)
   };
 
+  // Diameters (mm) that do not fit a vessel marked normal; by baseId. One value per vessel, no difference by
+  // sex (user decision 2026-12-22): where a guideline gives two, the higher one, so a notice holds for both.
+  // ESC 2024 (doi 10.1093/eurheartj/ehae179): Figure 5 (upper normal values), 9.2.1.1, 9.2.3.
+  // ESVS 2024 (doi 10.1016/j.ejvs.2023.11.002): chapter 9. Vessels without a value in mm there have no limit.
+  const diameterLimits = {
+    'aortic-root': { above: 40, basis: 'oberer Normwert 40 mm (ESC 2024)' },
+    'aorta-ascending': { above: 40, basis: 'oberer Normwert 40 mm (ESC 2024)' },
+    'aortic-arch': { above: 37, basis: 'oberer Normwert 37 mm (ESC 2024)' },
+    'aorta-descending': { above: 29, basis: 'oberer Normwert 29 mm (ESC 2024)' },
+    'aorta-abdominal': { from: 25, basis: 'ab 25 mm Kontrolle, ab 30 mm Aneurysma (ESC 2024)' },
+    'iliac-common': { from: 18, basis: 'ab 18 mm Aneurysma (ESVS 2024)' },
+    'iliac-internal': { from: 8, basis: 'ab 8 mm Aneurysma (ESVS 2024)' }
+  };
+
   const clone = x => JSON.parse(JSON.stringify(x));
 
   function emptyState() {
@@ -287,6 +308,7 @@
       version: 1,
       examType: config.id,
       modality: 'mra',
+      layout: 'vessel',
       reportStructure: 'separate',
       regions: [],
       findings: {},
@@ -313,6 +335,7 @@
       runoff: '',
       note: '',
       plaque: '',
+      plaqueSingle: false,
       calcificationLimited: false
     };
   }
@@ -374,6 +397,7 @@
       reconstitution: l.reconstitution === true,
       note: str(l.note),
       plaque: enumValue(l.plaque, config.plaques),
+      plaqueSingle: l.plaqueSingle === true,
       calcificationLimited: l.calcificationLimited === true
     };
   }
@@ -490,6 +514,7 @@
     if (!raw || typeof raw !== 'object') return s;
     // Drafts from before the modality switch are MR angiographies.
     s.modality = enumValue(raw.modality, config.modalities, 'mra');
+    s.layout = enumValue(raw.layout, config.layouts, 'vessel');
     s.regions = A.regions
       .filter(r => Array.isArray(raw.regions) && raw.regions.includes(r.id))
       .map(r => r.id);
@@ -526,9 +551,10 @@
     return config.modalities.find(m => m[0] === (state && state.modality))?.[1] || config.modalities[0][1];
   }
 
-  // A reset or new report starts a new examination of the same modality.
+  // A reset or new report starts a new examination of the same modality and layout.
   function resetState(state) {
-    return { ...emptyState(), modality: sanitize(state).modality };
+    const { modality, layout } = sanitize(state);
+    return { ...emptyState(), modality, layout };
   }
 
   function setRegions(state, regions) {
@@ -617,67 +643,140 @@
   const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
   const withoutEndPunctuation = text => text.trim().replace(/[.!?]+$/, '');
 
-  function stenosisSentence(v, l, targetText) {
-    let text = stenosisTerm(l) + ' ' + targetText;
+  const hasStenosis = l => !['unspecified', 'none'].includes(l.stenosis);
+  const namedPathologies = l => l.pathologies.filter(p => p !== 'other');
+
+  function stenosisDetails(l) {
+    let text = '';
     const details = [];
     if (l.percent && l.stenosis !== 'occlusion') details.push('geschätzte Lumeneinengung ' + dec(l.percent) + ' %');
     if (l.calcificationLimited) details.push('Graduierung durch Verkalkung eingeschränkt');
     if (details.length) text += ' (' + details.join(', ') + ')';
+    if (!hasStenosis(l)) return text;
     if (l.length) text += ' über eine Länge von ' + dec(l.length) + ' mm';
     if (l.multifocal) text += ' mit multifokalem Befall';
-    return text + '.';
+    return text;
   }
 
-  function pathologySentence(v, l, p, targetText) {
-    if (p === 'other') {
-      if (l.note.trim()) return 'Sonstige Pathologie ' + locative(v, l) + ': ' + withoutEndPunctuation(l.note) + '.';
-      return 'Nicht näher spezifizierte sonstige Pathologie ' + locative(v, l) + '.';
-    }
-    let text = config.pathologies.find(x => x[0] === p)[1] + ' ' + targetText;
-    if (l.diameter && ['aneurysm', 'ectasia'].includes(p)) text += ' mit einem maximalen Durchmesser von ' + dec(l.diameter) + ' mm';
+  // Length, extent and multifocality of a lesion without a stenosis (which would carry them itself):
+  // never "Keine Stenose mit multifokalem Befall" (audit C07).
+  function lesionSpread(l) {
+    let text = '';
     if (l.length) text += ' über eine Länge von ' + dec(l.length) + ' mm';
-    if (l.extent && l.stenosis === 'unspecified') text += ' (' + (l.extent === 'short' ? 'kurzstreckig' : 'langstreckig') + ')';
-    if (l.multifocal && l.stenosis === 'unspecified') text += ' mit multifokalem Befall';
-    return text + '.';
+    if (l.extent) text += ' (' + (l.extent === 'short' ? 'kurzstreckig' : 'langstreckig') + ')';
+    if (l.multifocal) text += ' mit multifokalem Befall';
+    return text;
+  }
+
+  function pathologyDetails(l, p) {
+    let text = '';
+    if (l.diameter && ['aneurysm', 'ectasia'].includes(p)) text += ' mit einem maximalen Durchmesser von ' + dec(l.diameter) + ' mm';
+    if (!hasStenosis(l)) return text + lesionSpread(l);
+    if (l.length) text += ' über eine Länge von ' + dec(l.length) + ' mm';
+    return text;
   }
 
   const plaqueAdjectives = { calcified: 'Verkalkte', mixed: 'Gemischte', noncalcified: 'Nicht verkalkte' };
+  // Plural by default; "Einzelne Plaque" in the editor switches to the singular.
+  const plaqueText = l => plaqueAdjectives[l.plaque] + (l.plaqueSingle ? ' Plaque' : ' Plaques');
 
-  function calcificationSentences(v, l) {
-    const sentences = [];
-    if (l.plaque) sentences.push(plaqueAdjectives[l.plaque] + ' Plaque ' + locative(v, l) + '.');
-    // With a grade, the limitation is part of the stenosis sentence.
-    if (l.calcificationLimited && l.stenosis === 'unspecified') {
-      sentences.push('Stenosegrad ' + target(v, l) + ' wegen Verkalkung nicht sicher bestimmbar.');
+  // Dative after "mit": "mit kurzstreckiger geringgradiger Stenose", "mit vollständigem Verschluss".
+  function stenosisDative(l) {
+    const closed = ['occlusion', 'subtotal'].includes(l.stenosis);
+    const extent = { short: 'kurzstreckig', long: 'langstreckig' }[l.extent];
+    const grade = { mild: 'geringgradig', moderate: 'mittelgradig', severe: 'hochgradig', subtotal: 'subtotal', occlusion: 'vollständig' }[l.stenosis];
+    const ending = closed ? 'em ' : 'er ';
+    return (extent ? extent + ending : '') + grade + ending + (closed ? 'Verschluss' : 'Stenose');
+  }
+
+  // Nominative vessel name for the heading form ("Proximale A. femoralis superficialis rechts").
+  // Feminine names derive from their genitive; others keep the label with the section named.
+  function vesselHeading(v, l) {
+    const side = v.sideText ? ' ' + v.sideText : '';
+    if (v.genitive.startsWith('der ') && !v.sectionPosition) {
+      const name = v.genitive.slice(4).replace(/^([a-zäöü]\S*)en /, '$1e ') + side;
+      const pos = { proximal: 'proximale', middle: 'mittlere', distal: 'distale' }[l.position];
+      return cap((pos ? pos + ' ' : '') + name);
     }
-    return sentences;
+    const section = { proximal: 'proximaler', middle: 'mittlerer', distal: 'distaler' }[l.position];
+    return A.label(v) + (section ? ', ' + section + ' Abschnitt' : '');
+  }
+
+  // Each statement exists twice: as a sentence naming the vessel, and as a fragment for the
+  // heading form. A lesion that would name its vessel more than once names it once, up front:
+  // "A. femoralis communis rechts: Gemischte Plaques mit kurzstreckiger geringgradiger Stenose."
+  function lesionStatements(v, l) {
+    const out = [];
+    const add = (sentence, fragment, mentions = 1) => out.push({ sentence, fragment, mentions });
+    const targetText = target(v, l), place = locative(v, l);
+    const unspecified = l.stenosis === 'unspecified';
+    const plaque = l.plaque && plaqueText(l);
+    // A plaque without stenosis carries the spread, unless a named pathology does.
+    const plaqueSpread = plaque && l.stenosis === 'none' && !namedPathologies(l).length;
+    const spreadAlone = !hasStenosis(l) && !namedPathologies(l).length && !plaqueSpread;
+    if (!unspecified && plaque) {
+      const fragment = lowerFirst(plaque) + (l.stenosis === 'none' ? ' ohne Stenose' : ' mit ' + stenosisDative(l)) + stenosisDetails(l) + (plaqueSpread ? lesionSpread(l) : '');
+      add('', fragment, 2);
+    } else if (!unspecified) {
+      add(stenosisTerm(l) + ' ' + targetText + stenosisDetails(l) + '.', lowerFirst(stenosisTerm(l)) + stenosisDetails(l));
+    }
+    for (const p of l.pathologies) {
+      if (p === 'other') {
+        const note = withoutEndPunctuation(l.note);
+        add(note ? 'Sonstige Pathologie ' + place + ': ' + note + '.' : 'Nicht näher spezifizierte sonstige Pathologie ' + place + '.',
+          note || 'nicht näher spezifizierte sonstige Pathologie');
+        continue;
+      }
+      const name = config.pathologies.find(x => x[0] === p)[1];
+      add(name + ' ' + targetText + pathologyDetails(l, p) + '.', name + pathologyDetails(l, p));
+    }
+    if (unspecified && plaque) add(plaque + ' ' + place + '.', lowerFirst(plaque));
+    // With a grade, the limitation is part of the stenosis statement.
+    if (l.calcificationLimited && unspecified) {
+      add('Stenosegrad ' + targetText + ' wegen Verkalkung nicht sicher bestimmbar.', 'Stenosegrad wegen Verkalkung nicht sicher bestimmbar');
+    }
+    if (l.percent && unspecified) add('Geschätzte Lumeneinengung ' + targetText + ' von ' + dec(l.percent) + ' %.', 'geschätzte Lumeneinengung ' + dec(l.percent) + ' %');
+    if (l.diameter && !l.pathologies.some(p => ['aneurysm', 'ectasia'].includes(p))) {
+      add('Maximaler Gefäßdurchmesser ' + place + ': ' + dec(l.diameter) + ' mm.', 'maximaler Gefäßdurchmesser ' + dec(l.diameter) + ' mm');
+    }
+    if (spreadAlone && (l.extent || l.multifocal)) {
+      const spread = { short: 'kurzstreckige ', long: 'langstreckige ' }[l.extent] || '';
+      const what = l.multifocal
+        ? 'Multifokale ' + spread + 'pathologische Veränderungen'
+        : l.extent === 'short' ? 'Kurzstreckige pathologische Veränderung' : 'Langstreckige pathologische Veränderung';
+      add(what + ' ' + place + '.', lowerFirst(what));
+    }
+    if (l.length && spreadAlone) add('Läsionslänge ' + place + ': ' + dec(l.length) + ' mm.', 'Läsionslänge ' + dec(l.length) + ' mm');
+    if (l.collaterals) add('Kollateralisierung ' + place + '.', 'Kollateralisierung');
+    if (l.reconstitution) add('Distale Rekonstitution ' + A.genitive(v) + '.', 'distale Rekonstitution');
+    if (l.runoff) add('Distaler Abstrom ' + place + ': ' + runoffLabel(l.runoff) + '.', l.runoff === 'absent' ? 'kein nachweisbarer distaler Abstrom' : 'distaler Abstrom ' + runoffLabel(l.runoff));
+    if (l.note.trim() && !l.pathologies.includes('other')) {
+      add('Zusatzbefund ' + place + ': ' + withoutEndPunctuation(l.note) + '.', withoutEndPunctuation(l.note));
+    }
+    return out;
   }
 
   function lesionText(v, l) {
-    const sentences = [];
-    const targetText = target(v, l);
-    const unspecified = l.stenosis === 'unspecified';
-    if (!unspecified) sentences.push(stenosisSentence(v, l, targetText));
-    for (const p of l.pathologies) sentences.push(pathologySentence(v, l, p, targetText));
-    sentences.push(...calcificationSentences(v, l));
-    if (l.percent && unspecified) sentences.push('Geschätzte Lumeneinengung ' + targetText + ' von ' + dec(l.percent) + ' %.');
-    if (l.diameter && !l.pathologies.some(p => ['aneurysm', 'ectasia'].includes(p))) {
-      sentences.push('Maximaler Gefäßdurchmesser ' + locative(v, l) + ': ' + dec(l.diameter) + ' mm.');
-    }
-    if (unspecified && !l.pathologies.length && (l.extent || l.multifocal)) {
-      const what = l.multifocal
-        ? 'Multifokale pathologische Veränderungen'
-        : l.extent === 'short' ? 'Kurzstreckige pathologische Veränderung' : 'Langstreckige pathologische Veränderung';
-      sentences.push(what + ' ' + locative(v, l) + '.');
-    }
-    if (l.length && unspecified && !l.pathologies.length) sentences.push('Läsionslänge ' + locative(v, l) + ': ' + dec(l.length) + ' mm.');
-    if (l.collaterals) sentences.push('Kollateralisierung ' + locative(v, l) + '.');
-    if (l.reconstitution) sentences.push('Distale Rekonstitution ' + A.genitive(v) + '.');
-    if (l.runoff) sentences.push('Distaler Abstrom ' + locative(v, l) + ': ' + runoffLabel(l.runoff) + '.');
-    if (l.note.trim() && !l.pathologies.includes('other')) {
-      sentences.push('Zusatzbefund ' + locative(v, l) + ': ' + withoutEndPunctuation(l.note) + '.');
-    }
-    return sentences.join(' ') || 'Nicht näher charakterisierte Gefäßveränderung ' + locative(v, l) + '.';
+    const statements = lesionStatements(v, l);
+    if (!statements.length) return 'Nicht näher charakterisierte Gefäßveränderung ' + locative(v, l) + '.';
+    if (statements.reduce((n, x) => n + x.mentions, 0) < 2) return statements[0].sentence;
+    return vesselHeading(v, l) + ': ' + cap(statements.map(x => x.fragment).join('; ')) + '.';
+  }
+
+  const positionAdverbs = { proximal: 'proximal', middle: 'im mittleren Abschnitt', distal: 'distal' };
+
+  // Several lesions of one vessel share one heading; the position moves in front of each lesion.
+  // Lesions are separated by semicolons, the statements of one lesion by commas:
+  // "A. femoralis superficialis rechts: Proximal hochgradige Stenose, Kollateralisierung; distal …"
+  function lesionGroupText(v, lesions) {
+    // Anatomical order; lesions without a position (the whole vessel) first. The sort is stable.
+    const rank = l => ['', 'proximal', 'middle', 'distal'].indexOf(l.position);
+    const parts = [...lesions].sort((a, b) => rank(a) - rank(b)).map(l => {
+      const statements = lesionStatements(v, l);
+      const body = statements.length ? statements.map(x => x.fragment).join(', ') : 'nicht näher charakterisierte Gefäßveränderung';
+      return (positionAdverbs[l.position] ? positionAdverbs[l.position] + ' ' : '') + body;
+    });
+    return vesselHeading(v, {}) + ': ' + cap(parts.join('; ')) + '.';
   }
 
   function stenosisTerm(l) {
@@ -685,7 +784,7 @@
     if (l.extent === 'short' && ['occlusion', 'subtotal'].includes(l.stenosis)) return 'Kurzstreckiger ' + lowerFirst(term);
     if (l.extent === 'long' && ['occlusion', 'subtotal'].includes(l.stenosis)) return 'Langstreckiger ' + lowerFirst(term);
     if (l.extent && ['mild', 'moderate', 'severe'].includes(l.stenosis)) {
-      return (l.extent === 'short' ? 'Kurzstreckige' : 'Langstreckige') + ', ' + lowerFirst(term);
+      return (l.extent === 'short' ? 'Kurzstreckige ' : 'Langstreckige ') + lowerFirst(term);
     }
     return term;
   }
@@ -695,12 +794,12 @@
   // Lesions without a positive grade or named pathology keep their full description, so that
   // a free-text or "no stenosis" lesion never loses its only content.
   function impressionText(v, l) {
-    const named = l.pathologies.filter(p => p !== 'other');
-    const graded = !['unspecified', 'none'].includes(l.stenosis);
+    const named = namedPathologies(l);
+    const graded = hasStenosis(l);
     if (!graded && !named.length) {
       // A non-stenotic plaque stays one short sentence.
       if (l.stenosis === 'none' && l.plaque && !l.note.trim() && !l.calcificationLimited) {
-        return plaqueAdjectives[l.plaque] + ' Plaque ' + target(v, l) + ' ohne Stenose.';
+        return plaqueText(l) + ' ' + target(v, l) + ' ohne Stenose.';
       }
       return lesionText(v, { ...l, length: '' });
     }
@@ -712,7 +811,7 @@
     if (l.calcificationLimited && graded) details.push('Graduierung durch Verkalkung eingeschränkt');
     if (l.diameter && named.some(p => ['aneurysm', 'ectasia'].includes(p))) details.push('maximaler Durchmesser ' + dec(l.diameter) + ' mm');
     const sentences = [join(terms) + ' ' + target(v, l) + (details.length ? ' (' + details.join(', ') + ')' : '') + '.'];
-    if (l.pathologies.includes('other')) sentences.push(pathologySentence(v, l, 'other', target(v, l)));
+    if (l.pathologies.includes('other')) sentences.push(lesionStatements(v, { ...l, pathologies: ['other'], stenosis: 'unspecified' })[0].sentence);
     return sentences.join(' ');
   }
 
@@ -1066,15 +1165,25 @@
     return syndromeRegions(x).some(r => regions.includes(r));
   }
 
-  // A segment counts as uninvolved only when it was explicitly assessed (invariant 1).
-  const assessedSegment = (s, id) => s.regions.includes('thorax') && ['normal', 'variant', 'abnormal'].includes(finding(s, id).status);
-  const ascendingAssessed = s => assessedSegment(s, 'aorta-ascending-mid');
+  // A dissection of a single segment, documented as its lesion instead of an aortic syndrome.
+  const dissectedLesion = (s, id) => finding(s, id).status === 'abnormal' && finding(s, id).lesions.some(l => l.pathologies.includes('dissection'));
+  // Segments covered by a dissection or intramural haematoma; both follow the Stanford types.
+  const wallSyndromes = s => s.aorticSyndromes.filter(x => x.type !== 'pau' && syndromeVisible(x, s.regions));
+  const inWallSyndrome = (s, id) => wallSyndromes(s).some(x => syndromeVessels(x).includes(id));
 
-  // Stanford: A with zone 0 involvement, B with an explicitly assessed ascending aorta outside it.
+  // A segment counts as uninvolved only when it was explicitly assessed (invariant 1) and neither its
+  // own finding nor another aortic syndrome documents a dissection there. The stated extent alone does
+  // not settle this: a dissected ascending aorta outside it still rules out type B.
+  const uninvolvedSegment = (s, id) => s.regions.includes('thorax') && ['normal', 'variant', 'abnormal'].includes(finding(s, id).status) &&
+    !dissectedLesion(s, id) && !inWallSyndrome(s, id);
+  // The optional aortic root is part of zone 0; it need not be assessed, but must not be dissected.
+  const ascendingUninvolved = s => uninvolvedSegment(s, 'aorta-ascending-mid') && !dissectedLesion(s, 'aortic-root-mid');
+
+  // Stanford: A with zone 0 involvement, B with an explicitly assessed, uninvolved ascending aorta.
   function stanford(x, s) {
     if (x.type === 'pau' || !syndromeZones(x).length) return '';
     if (x.proximal === '0') return 'A';
-    return ascendingAssessed(s) ? 'B' : '';
+    return ascendingUninvolved(s) ? 'B' : '';
   }
 
   // SVS/STS (2020): the entry decides A (zone 0) or B (zone 1 or beyond) with proximal and distal
@@ -1084,22 +1193,21 @@
     const zones = syndromeZones(x);
     if (x.type !== 'dissection' || !zones.length) return '';
     const b = 'B' + x.proximal + ',' + x.distal;
-    if (x.proximal !== '0') return ascendingAssessed(s) ? b : '';
+    if (x.proximal !== '0') return ascendingUninvolved(s) ? b : '';
     if (x.entry === '0') return 'A';
     if (x.entry === 'unclear') return x.distal === '0' ? 'A' : 'I';
     return x.entry ? b : '';
   }
 
   // TEM (type, entry): A with zone 0 involvement, non-A non-B with arch involvement (zone 1–2),
-  // otherwise B; non-A non-B needs an explicitly assessed ascending aorta, B also an assessed
-  // arch. Malperfusion is
-  // clinical and never derived.
+  // otherwise B; non-A non-B needs an explicitly assessed, uninvolved ascending aorta, B also such an
+  // arch. Malperfusion is clinical and never derived.
   function tem(x, s) {
     if (x.type !== 'dissection' || !syndromeZones(x).length) return '';
     let type = '';
     if (x.proximal === '0') type = 'A';
-    else if (ascendingAssessed(s) && Number(x.proximal) <= 2) type = 'non-A non-B';
-    else if (ascendingAssessed(s) && assessedSegment(s, 'aortic-arch-mid')) type = 'B';
+    else if (ascendingUninvolved(s) && Number(x.proximal) <= 2) type = 'non-A non-B';
+    else if (ascendingUninvolved(s) && uninvolvedSegment(s, 'aortic-arch-mid')) type = 'B';
     if (!type) return '';
     const entry = x.entry === 'unclear' ? 'E0' : x.entry === '' ? '' : x.entry === '0' ? 'E1' : Number(x.entry) <= 2 ? 'E2' : 'E3';
     return type + (entry ? ', ' + entry : '');
@@ -1254,6 +1362,16 @@
     return issues;
   }
 
+  // Hints for the reader only: they neither block the transfer nor enter the report text.
+  function notices(raw) {
+    raw = sanitize(raw);
+    return A.selectedVessels(raw.regions).flatMap(v => {
+      const f = finding(raw, v.id), limit = diameterLimits[v.baseId], mm = Number(number(f.diameter));
+      if (f.status !== 'normal' || !limit || !(mm > limit.above || mm >= limit.from)) return [];
+      return [A.label(v) + ': als unauffällig markiert, aber ' + dec(mm) + ' mm; ' + limit.basis + '.'];
+    });
+  }
+
   function validate(raw) {
     raw = sanitize(raw);
     const issues = [], recorded = aorticRecordVessels(raw);
@@ -1324,6 +1442,13 @@
         seen.add(b.vessel);
       });
     });
+    // Extent and classification would contradict a dissection documented on another aortic segment.
+    if (wallSyndromes(raw).length) {
+      for (const id of ['aortic-root-mid', 'aorta-ascending-mid', 'aortic-arch-mid', 'aorta-descending-mid', 'aorta-abdominal-mid']) {
+        if (!selectedIds.some(v => v.id === id) || !dissectedLesion(raw, id) || inWallSyndrome(raw, id)) continue;
+        issues.push(A.label(A.byId[id]) + ': Dissektion dokumentiert, aber nicht in der Ausdehnung des Aortensyndroms enthalten; bitte die Ausdehnung anpassen oder ein weiteres Aortensyndrom angeben.');
+      }
+    }
     const links = endograftLinks(raw);
     raw.endografts.forEach((e, i) => {
       if (!endograftVisible(e, raw.regions)) return; // not in the text while its region is deselected
@@ -1432,7 +1557,8 @@
         'dreigefäßiger Unterschenkelabstrom'
       ][patent];
       const patentNames = patentIds.map(id => A.byId[id].name);
-      texts.push(text + (patentNames.length ? ' über ' + join(patentNames) : '') + '.');
+      const via = (patentNames.length ? ' über ' + join(patentNames) : '') + '.';
+      texts.push({ side, text: text + via, bare: cap(text.replace(/^(Rechts|Links) /, '')) + via });
       ids.forEach(id => covered.add(id));
       summary.push({ text: text + '.', priority: patent < 3 ? 82 : 5 });
     }
@@ -1458,6 +1584,9 @@
   // segment it covers was explicitly assessed (clinical invariant 1): the whole region, its
   // non-optional segments (majorGenitive), or one side of a region without unpaired segments.
   // Otherwise the normal segments are listed one by one.
+  // shared: members of the region that are listed under an earlier region (Truncus brachiocephalicus,
+  // A. subclavia). The phrase names them too, so each must be normal; their findings stand in the
+  // other paragraph, where an "Im Übrigen" here would not refer to them.
   // Normal-marked segments whose normal statement would contradict other documentation:
   // reduced/absent runoff, the aortic segment of a reported endograft, a segment inside an acute
   // aortic syndrome, or a branch into which a dissection extends.
@@ -1470,19 +1599,19 @@
     return new Set([...ids].filter(id => finding(s, id).status === 'normal'));
   }
 
-  function normalStatement(region, vessels, s, normal, contradicted) {
+  function normalStatement(region, vessels, shared, s, normal, contradicted) {
     const f = v => finding(s, v.id);
     const assessed = v => f(v).status !== 'pending' && !contradicted.has(v.id);
     const isNormal = v => f(v).status === 'normal' && !contradicted.has(v.id);
-    const covers = set => set.length > 0 && set.every(assessed) && set.some(isNormal);
+    const covers = (set, others) => set.length > 0 && set.every(assessed) && set.some(isNormal) && others.every(isNormal);
     let covered = [], phrase = '';
     const major = vessels.filter(v => !v.optional);
-    if (covers(vessels)) [covered, phrase] = [vessels, region.genitive];
-    else if (region.majorGenitive && covers(major)) [covered, phrase] = [major, region.majorGenitive];
+    if (covers(vessels, shared)) [covered, phrase] = [vessels, region.genitive];
+    else if (region.majorGenitive && covers(major, shared.filter(v => !v.optional))) [covered, phrase] = [major, region.majorGenitive];
     else if (!vessels.some(v => v.side === 'mid')) {
       for (const side of ['r', 'l']) {
         const own = vessels.filter(v => v.side === side);
-        if (!covers(own)) continue;
+        if (!covers(own, shared.filter(v => v.side === side))) continue;
         covered = own;
         phrase = region.sideGenitive?.[side] || region.genitive + ' ' + (side === 'r' ? 'rechts' : 'links');
         break;
@@ -1497,6 +1626,43 @@
       (extras.length ? ' sowie ' + join(normalNames(extras)) : '') + '.';
   }
 
+  // Region names without a side, for lines that already name the side.
+  const sideFreeLabel = region => region.id.startsWith('arm') ? 'Obere Extremität' : region.label;
+  const sideFreeGenitive = region => region.id.startsWith('arm') ? 'der Arterien der oberen Extremität' : region.genitive;
+
+  // Normal statement for one side of a region. covered: every segment of that side was assessed;
+  // the phrase then names the region, otherwise the major segments or the single normal segments.
+  function sideNormalInfo(region, vessels, shared, s, normal, contradicted) {
+    const f = v => finding(s, v.id);
+    const assessed = v => f(v).status !== 'pending' && !contradicted.has(v.id);
+    const isNormal = v => f(v).status === 'normal' && !contradicted.has(v.id);
+    const covers = (set, others) => set.length > 0 && set.every(assessed) && set.some(v => normal.includes(v)) && others.every(isNormal);
+    const rest = set => set.some(v => f(v).status !== 'normal');
+    if (covers(vessels, shared)) return { covered: true, rest: rest(vessels), phrase: sideFreeGenitive(region) };
+    const major = vessels.filter(v => !v.optional);
+    if (region.majorGenitive && covers(major, shared.filter(v => !v.optional))) {
+      const extras = normal.filter(v => v.optional);
+      return { covered: true, major: true, rest: rest(major), phrase: region.majorGenitive + (extras.length ? ' sowie ' + join(normalNames(extras)) : '') };
+    }
+    return { covered: false, rest: false, phrase: normal.length ? join(normalNames(normal)) : '' };
+  }
+
+  // Inside a line that names side and region: "(Im Übrigen) regelrechte Darstellung."
+  function sideNormalStatement(info) {
+    const lead = info.rest ? 'Im Übrigen regelrechte' : 'Regelrechte';
+    if (info.covered && !info.major) return lead + ' Darstellung.';
+    return info.phrase ? lead + ' Darstellung ' + info.phrase + '.' : '';
+  }
+
+  // One normal sentence for a whole side: covered regions first, then single segments.
+  function sideOnlyNormalStatements(infos) {
+    const covered = infos.filter(x => x.covered && x.phrase), partial = infos.filter(x => !x.covered && x.phrase);
+    if (!covered.length && !partial.length) return [];
+    const lead = covered.some(x => x.rest) ? 'Im Übrigen regelrechte' : 'Regelrechte';
+    const names = covered.length ? join(covered.map(x => x.phrase)) + (partial.length ? ' sowie ' + join(partial.map(x => x.phrase)) : '') : join(partial.map(x => x.phrase));
+    return [lead + ' Darstellung ' + names + '.'];
+  }
+
   function generate(raw) {
     const s = sanitize(raw);
     normalizeMeasurements(s);
@@ -1507,20 +1673,34 @@
     const summary = [...runoff.summary], variantSummary = [];
     const contradicted = contradictedNormals(s), recorded = aorticRecordVessels(s);
     const links = endograftLinks(s), linkedLesions = new Set([...links.values()].map(x => x.lesion));
-    for (const { region, vessels } of groups) {
+    const strict = ['sideRegion', 'sideOnly'].includes(s.layout);
+    const sides = { r: [], l: [] };
+    const reason = v => finding(s, v.id).note.trim();
+    const limitedText = list => list.length ? 'Nicht beurteilbar: ' + join(list.map(v => A.label(v) + (reason(v) ? ' (' + reason(v) + ')' : ''))) + '.' : '';
+    for (const { region, vessels, shared } of groups) {
+      // "side": unpaired vessels and aortic records stay on the region line, then one line per
+      // side; regions without both sides keep the plain paragraph. The strict layouts move every
+      // sided segment into the side blocks; unpaired vessels keep their region paragraph.
+      const split = strict ? vessels.some(v => v.side !== 'mid')
+        : s.layout === 'side' && ['r', 'l'].every(side => vessels.some(v => v.side === side));
+      const bucketOf = v => split ? v.side : 'all';
+      const head = split ? 'mid' : 'all';
+      const buckets = split ? ['mid', 'r', 'l'] : ['all'];
+      // Within a side line the side is already named.
+      const textVessel = v => split && v.side !== 'mid' ? { ...v, sideText: '' } : v;
       const normal = [], limited = [], abnormal = [], variants = [];
       for (const v of vessels) {
-        const f = finding(s, v.id);
+        const f = finding(s, v.id), tv = textVessel(v), bucket = bucketOf(v);
         if (f.status === 'pending') continue;
         assessed++;
         if (f.status === 'variant') {
           variants.push(v);
           continue;
         }
-        if (f.diameter && f.status !== 'unassessable') abnormal.push('Maximaler Gefäßdurchmesser ' + A.genitive(v) + ': ' + dec(f.diameter) + ' mm.');
+        if (f.diameter && f.status !== 'unassessable') abnormal.push({ bucket, text: 'Maximaler Gefäßdurchmesser ' + A.genitive(tv) + ': ' + dec(f.diameter) + ' mm.' });
         if (['normal', 'abnormal'].includes(f.status) && f.runoff && !runoff.covered.has(v.id)) {
           const text = 'Distaler Abstrom ' + locative(v, {}) + ': ' + runoffLabel(f.runoff) + '.';
-          abnormal.push(text);
+          abnormal.push({ bucket, text: 'Distaler Abstrom ' + locative(tv, {}) + ': ' + runoffLabel(f.runoff) + '.' });
           if (f.runoff !== 'patent') summary.push({ text, priority: f.runoff === 'absent' ? 82 : f.runoff === 'reduced' ? 60 : 15 });
         }
         if (f.status === 'normal') {
@@ -1532,44 +1712,93 @@
           limited.push(v);
           continue;
         }
-        for (const l of reportedLesions(f, recorded.has(v.id))) {
-          if (linkedLesions.has(l)) continue; // named in the endograft sentence
-          abnormal.push(lesionText(v, l));
-          summary.push({ text: impressionText(v, l), priority: severity(l) });
-        }
+        // Lesions named in an endograft sentence are not repeated.
+        const lesions = reportedLesions(f, recorded.has(v.id)).filter(l => !linkedLesions.has(l));
+        if (lesions.length > 1) abnormal.push({ bucket, text: lesionGroupText(tv, lesions) });
+        else if (lesions.length) abnormal.push({ bucket, text: lesionText(tv, lesions[0]) });
+        for (const l of lesions) summary.push({ text: impressionText(v, l), priority: severity(l) });
         for (const d of f.devices) {
-          abnormal.push(deviceText(v, d));
+          abnormal.push({ bucket, text: deviceText(tv, d) });
           summary.push({ text: deviceSentence(v, d) + '.', priority: deviceSeverity(d) });
         }
       }
       s.endografts.forEach((e, i) => {
         if (!endograftVisible(e, s.regions) || !region.scope.includes(endograftRegions(e).find(r => s.regions.includes(r)))) return;
-        abnormal.unshift(endograftText(e, links.get(i), selected)); // the endograft frames the region's findings
+        abnormal.unshift({ bucket: head, text: endograftText(e, links.get(i), selected) }); // the endograft frames the region's findings
         summary.push({ text: endograftSentence(e, links.get(i)) + '.' + reconstructedBranches(e, selected, true), priority: endograftSeverity(e, selected) });
       });
       // The syndrome opens the paragraph of the first selected region of its extent, before endografts.
       const syndromes = s.aorticSyndromes.filter(x => syndromeVisible(x, s.regions) &&
         region.scope.includes(syndromeRegions(x).find(r => s.regions.includes(r))));
-      abnormal.unshift(...syndromes.map(x => syndromeText(x, s, selected)));
+      abnormal.unshift(...syndromes.map(x => ({ bucket: head, text: syndromeText(x, s, selected) })));
       for (const x of syndromes) summary.push({ text: syndromeSentence(x, s) + '.', priority: syndromeSeverity(x) });
       const bypasses = s.bypasses.filter(b => b.from !== b.to && bypassVisible(b, selected) && vessels.some(v => v.id === b.from));
       for (const b of bypasses) {
-        abnormal.push(bypassText(b));
+        abnormal.push({ bucket: bucketOf(A.byId[b.from]), text: bypassText(b) }); // both ends keep their side
         summary.push({ text: bypassSentence(b) + '.', priority: bypassSeverity(b) });
       }
-      const parts = [...abnormal, ...variantTexts(variants, s)];
       variantSummary.push(...variantTexts(variants, s));
-      if (region.id === 'calf') parts.push(...runoff.texts);
       if (limited.length) {
-        const reason = v => finding(s, v.id).note.trim();
-        parts.push('Nicht beurteilbar: ' + join(limited.map(v => A.label(v) + (reason(v) ? ' (' + reason(v) + ')' : ''))) + '.');
         // The reason stays in the findings text.
         summary.push({ text: 'Nicht beurteilbar: ' + join(limited.map(A.label)) + '.', priority: 15 });
       }
-      // Last, so that "Im Übrigen" follows every finding and limitation of the region.
-      const normalText = normalStatement(region, vessels, s, normal, contradicted);
-      if (normalText) parts.push(normalText);
-      if (parts.length) paragraphs.push(region.label + ': ' + parts.join(' '));
+      const content = {}, missing = {}, normals = {};
+      for (const bucket of buckets) {
+        const own = list => list.filter(v => bucketOf(v) === bucket);
+        const parts = abnormal.filter(x => x.bucket === bucket).map(x => x.text);
+        parts.push(...variantTexts(own(variants).map(textVessel), s));
+        if (region.id === 'calf') parts.push(...runoff.texts.filter(x => bucket === 'all' || x.side === bucket).map(x => split ? x.bare : x.text));
+        content[bucket] = parts;
+        missing[bucket] = own(limited).map(textVessel);
+        // Last, so that "Im Übrigen" follows every finding and limitation of the region or side.
+        if (!split) normals[bucket] = normalStatement(region, vessels, shared, s, normal, contradicted);
+        else if (bucket === 'mid') normals[bucket] = own(normal).length ? 'Regelrechte Darstellung ' + join(normalNames(own(normal))) + '.' : '';
+        else {
+          const side = own(vessels).map(textVessel);
+          normals[bucket] = sideNormalInfo(region, side, own(shared), s, side.filter(v => normal.some(n => n.id === v.id)), contradicted);
+        }
+      }
+      const line = b => [...content[b], ...(limitedText(missing[b]) ? [limitedText(missing[b])] : []),
+        ...(typeof normals[b] === 'string' ? (normals[b] ? [normals[b]] : []) : (sideNormalStatement(normals[b]) ? [sideNormalStatement(normals[b])] : []))];
+      if (!split) {
+        if (line('all').length) paragraphs.push(region.label + ': ' + line('all').join(' '));
+        continue;
+      }
+      if (strict) {
+        if (line('mid').length) paragraphs.push(region.label + ': ' + line('mid').join(' '));
+        for (const side of ['r', 'l']) {
+          if (vessels.some(v => v.side === side)) sides[side].push({ region, content: content[side], missing: missing[side], normal: normals[side], line: line(side) });
+        }
+        continue;
+      }
+      // A region with nothing but normal statements stays one plain sentence.
+      if (buckets.every(b => !content[b].length && !missing[b].length)) {
+        const normalText = normalStatement(region, vessels, shared, s, normal, contradicted);
+        if (normalText) paragraphs.push(region.label + ': ' + normalText);
+        continue;
+      }
+      const [mid, right, left] = buckets.map(line);
+      paragraphs.push([
+        region.label.replace(/ rechts und links$/, '') + ':' + (mid.length ? ' ' + mid.join(' ') : ''),
+        ...(right.length ? ['Rechts: ' + right.join(' ')] : []),
+        ...(left.length ? ['Links: ' + left.join(' ')] : [])
+      ].join('\n'));
+    }
+    // Strict layouts: the side blocks follow the paragraphs of the unpaired vessels.
+    for (const side of ['r', 'l']) {
+      const title = side === 'r' ? 'Rechts:' : 'Links:';
+      const entries = sides[side].filter(x => x.line.length);
+      if (!entries.length) continue;
+      if (s.layout === 'sideRegion') {
+        paragraphs.push([title, ...entries.map(x => sideFreeLabel(x.region) + ': ' + x.line.join(' '))].join('\n'));
+        continue;
+      }
+      const limitedAll = limitedText(entries.flatMap(x => x.missing));
+      paragraphs.push(title + ' ' + [
+        ...entries.flatMap(x => x.content),
+        ...(limitedAll ? [limitedAll] : []),
+        ...sideOnlyNormalStatements(entries.map(x => x.normal))
+      ].join(' '));
     }
     const pending = selected.filter(v => finding(s, v.id).status === 'pending').length;
     if (!summary.length && assessed) summary.push({ text: 'Kein pathologischer Gefäßbefund in den beurteilten Abschnitten.', priority: 0 });
@@ -1580,7 +1809,7 @@
       .sort((a, b) => b.priority - a.priority)
       .map(x => x.text), ...variantSummary])]
       .join(' ');
-    return { befund: paragraphs.join('\n\n'), beurteilung, issues, assessed, pending, total: selected.length };
+    return { befund: paragraphs.join('\n\n'), beurteilung, issues, notices: notices(s), assessed, pending, total: selected.length };
   }
 
   function syncPreview(state) {
@@ -1595,7 +1824,7 @@
   }
 
   return {
-    config, limits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeZones: syndromeZones, aorticSyndromeRegions: syndromeRegions, aorticSyndromeVessels: syndromeVessels, aorticSyndromeClassification: (x, state) => ({ stanford: stanford(x, sanitize(state)), svsSts: svsSts(x, sanitize(state)), tem: tem(x, sanitize(state)) }), endograftLinks: state => endograftLinks(sanitize(state)), endograftRegions, endograftSacChange: (state, index) => sacChange(sanitize(state), index), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, diameterLimits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeZones: syndromeZones, aorticSyndromeRegions: syndromeRegions, aorticSyndromeVessels: syndromeVessels, aorticSyndromeClassification: (x, state) => ({ stanford: stanford(x, sanitize(state)), svsSts: svsSts(x, sanitize(state)), tem: tem(x, sanitize(state)) }), endograftLinks: state => endograftLinks(sanitize(state)), endograftRegions, endograftSacChange: (state, index) => sacChange(sanitize(state), index), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });

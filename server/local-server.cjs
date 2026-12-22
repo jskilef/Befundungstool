@@ -6,7 +6,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { randomBytes, timingSafeEqual } = require('node:crypto');
+const { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
 
 const CONTEXT_PATTERN = /context[ _-]?(length|window|size|overflow)|n_ctx|maximum context|too many tokens|input token count|prompt is too long|exceeds? the (maximum|max)|tokens to keep|longer than the model/i;
 const KNOWN_CODES = ['tier_not_allowed', 'rate_limit_exceeded', 'quota_exceeded', 'insufficient_quota', 'model_not_allowed', 'invalid_api_key', 'permission_denied', '1300'];
@@ -20,6 +20,8 @@ function defaultRoot() {
 
 function createServer({ upstreamFetch = fetch, root = defaultRoot() } = {}) {
   const token = randomBytes(32).toString('hex');
+  const session = `window.BefundungstoolLocal=Object.freeze({token:${JSON.stringify(token)}});`;
+  const sessionHash = createHash('sha256').update(session).digest('base64');
   const assets = {
     '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
     '/icons/icon-192.png': ['icons/icon-192.png', 'image/png'],
@@ -31,6 +33,9 @@ function createServer({ upstreamFetch = fetch, root = defaultRoot() } = {}) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
+    // No other page may embed the app (the page's own policy cannot say this in a <meta> tag).
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    res.setHeader('X-Frame-Options', 'DENY');
     const reply = (code, data) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
 
     // Blocks DNS-rebinding: only the exact loopback host is served.
@@ -38,10 +43,12 @@ function createServer({ upstreamFetch = fetch, root = defaultRoot() } = {}) {
 
     if (req.method === 'GET' && ['/', '/index.html', '/befundungstool.html'].includes(req.url)) {
       const html = fs.readFileSync(path.join(root, 'befundungstool.html'), 'utf8');
-      const session = `<script>window.BefundungstoolLocal=Object.freeze({token:${JSON.stringify(token)}});</script>\n<script>`;
       // Cross-origin isolation: lets browser models (llama.cpp, ONNX) use several CPU threads.
       res.writeHead(200, { 'Content-Type': 'text/html;charset=utf-8', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' });
-      return res.end(html.replace('<script>', () => session));
+      // The page's policy lists its scripts by hash; the session script is added to that list.
+      return res.end(html
+        .replace('script-src ', () => `script-src 'sha256-${sessionHash}' `)
+        .replace('<script>', () => `<script>${session}</script>\n<script>`));
     }
     if (req.method === 'GET' && Object.hasOwn(assets, req.url)) {
       const [file, type] = assets[req.url];

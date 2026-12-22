@@ -1,19 +1,21 @@
 /* Browser-local inference (adapted from Report Studio v1.6.0): WebLLM on WebGPU, Transformers.js on
    CPU/WebAssembly or WebGPU, preset models and user-selected model folders (ONNX or MLC).
-   Worker sources, folder validation and model lists are verbatim from Report Studio.
+   Folder validation and model lists are verbatim from Report Studio; the worker sources load their
+   runtime through src/core/runtime.js (checksums) and preset models at a fixed revision (PINNED).
    Lifecycle rules: one worker per provider/model/bundle revision; cancel, unload and model changes
    terminate the worker and revoke its Blob URL; local model files never fall back to online downloads. */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('../core/runtime.js') : root.BefundRuntime);
+  if (node) module.exports = api;
   else root.AiLocal = api;
-})(globalThis, function () {
+})(globalThis, function (Runtime) {
   'use strict';
 
 const BROWSER_MODELS=['Qwen3-0.6B-q4f16_1-MLC','Qwen3-1.7B-q4f16_1-MLC','Qwen3-4B-q4f16_1-MLC','geeek/medgemma-4b-it-ONNX','geeek/medgemma-1.5-4b-it-ONNX','custom-local'];
 const CPU_MODELS=['onnx-community/Qwen3-0.6B-ONNX','HuggingFaceTB/SmolLM2-135M-Instruct','geeek/medgemma-4b-it-ONNX','geeek/medgemma-1.5-4b-it-ONNX','custom-local'];
-const CPU_WORKER_SOURCE="\nconst MODEL_FILES_ORIGIN='https://report-studio-model.invalid/';\nlet filesConfigured=false;function useModelFiles(entries){if(!entries?.length||filesConfigured)return;filesConfigured=true;const files=new Map(entries);const nativeFetch=self.fetch.bind(self);self.fetch=async(input,options)=>{const url=new URL(typeof input==='string'?input:input.url);if(url.origin==='https://report-studio-model.invalid'){const path=decodeURIComponent(url.pathname.slice(1)).replace(/^local-model\\//,'').replace(/^_bundle\\/[^/]+\\//,'');const file=files.get(path);return file?new Response(file,{status:200,headers:{'Content-Type':path.endsWith('.json')?'application/json':path.endsWith('.wasm')?'application/wasm':'application/octet-stream'}}):new Response('Missing local model file',{status:404});}if(url.hostname==='huggingface.co'||url.hostname.endsWith('.huggingface.co')||url.hostname.endsWith('.hf.co'))return new Response('Model network downloads disabled',{status:404});return nativeFetch(input,options);};}\nlet generator=null,currentModel=null,stage='library';self.postMessage({type:'ready'});self.onmessage=async e=>{try{const {model,messages,files,custom,device='wasm'}=e.data;useModelFiles(files);const med=['geeek/medgemma-4b-it-ONNX','geeek/medgemma-1.5-4b-it-ONNX'].includes(model);if(!generator||currentModel!==model){if(generator)await generator.dispose();stage='library';const lib=med||custom?await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0'):await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');stage='model';lib.env.allowLocalModels=!!files?.length;lib.env.allowRemoteModels=!files?.length;if(files?.length)lib.env.useBrowserCache=false;if(files?.length)lib.env.localModelPath=MODEL_FILES_ORIGIN;lib.env.backends.onnx.wasm.numThreads=1;lib.env.backends.onnx.wasm.proxy=false;generator=await lib.pipeline('text-generation',files?.length?'local-model':model,{device,dtype:custom?.dtype||(med?'q4':'q8'),progress_callback:p=>{if(p.status==='progress')self.postMessage({type:'progress',progress:(Number(p.progress)||0)/100});}});currentModel=model;}stage='generate';const rendered=generator.tokenizer.apply_chat_template((med||custom?.mergeSystem)?[{role:'user',content:messages.map(m=>m.content).join('\\n\\n')}]:messages,{tokenize:false,add_generation_prompt:true,enable_thinking:false});const encoded=generator.tokenizer(rendered);if(encoded.input_ids.dims[1]>2048){self.postMessage({type:'error',code:'context'});return;}self.postMessage({type:'generating'});const output=await generator(rendered,{max_new_tokens:1024,do_sample:false,repetition_penalty:1.1,return_full_text:false});const text=output[0]?.generated_text;if(typeof text!=='string'||!text.trim())throw Error('Empty output');self.postMessage({type:'result',response:{choices:[{finish_reason:'stop',message:{content:text}}]}});}catch(error){const message=String(error?.message||'');let code=stage;if(stage==='model'){if(/out of memory|allocation|memory access|Array buffer allocation|bad_alloc/i.test(message))code='memory';else if(/unsupported model|model type|not supported|No Op registered|NOT_IMPLEMENTED/i.test(message))code='unsupported';else if(/fetch|network|download|HTTP|404|403|failed to load.*file/i.test(message))code='download';else if(/backend|wasm|session|compile|instantiate/i.test(message))code='runtime';}self.postMessage({type:'error',code});}};";
-const BROWSER_WORKER_SOURCE="\nconst MODEL_FILES_ORIGIN='https://report-studio-model.invalid/';\nlet filesConfigured=false;function useModelFiles(entries){if(!entries?.length||filesConfigured)return;filesConfigured=true;const files=new Map(entries);const nativeFetch=self.fetch.bind(self);self.fetch=async(input,options)=>{const url=new URL(typeof input==='string'?input:input.url);if(url.origin==='https://report-studio-model.invalid'){const path=decodeURIComponent(url.pathname.slice(1)).replace(/^_bundle\\/[^/]+\\//,'');const file=files.get(path);return file?new Response(file,{status:200,headers:{'Content-Type':path.endsWith('.json')?'application/json':path.endsWith('.wasm')?'application/wasm':'application/octet-stream'}}):new Response('Missing local model file',{status:404});}if(url.hostname==='huggingface.co'||url.hostname.endsWith('.huggingface.co')||url.hostname.endsWith('.hf.co'))return new Response('Model network downloads disabled',{status:404});return nativeFetch(input,options);};}\nlet engine=null,currentModel=null;self.onmessage=async e=>{try{const {model,messages,files,custom}=e.data;useModelFiles(files);if(!engine||currentModel!==model){if(engine)await engine.unload();const lib=await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.85/+esm');let appConfig;if(files?.length){const original=custom?{model_id:model}:lib.prebuiltAppConfig.model_list.find(m=>m.model_id===model);if(!original)throw Error('Unsupported model');const wasm=custom?.library||model.replace('-MLC','_cs1k-webgpu.wasm');const localBase=MODEL_FILES_ORIGIN+'_bundle/'+Date.now()+'/';appConfig={...lib.prebuiltAppConfig,model_list:[{...original,model:localBase,model_lib:localBase+wasm}]};}engine=await lib.CreateMLCEngine(model,{...(appConfig?{appConfig}:{}),initProgressCallback:p=>self.postMessage({type:'progress',progress:p.progress})});currentModel=model;}self.postMessage({type:'generating'});const response=await engine.chat.completions.create({messages,temperature:0.2,max_tokens:2048,response_format:{type:'json_object'},extra_body:{enable_thinking:false}});self.postMessage({type:'result',response});}catch{self.postMessage({type:'error'});}};";
+const CPU_WORKER_SOURCE="\nconst MODEL_FILES_ORIGIN='https://report-studio-model.invalid/';\nlet filesConfigured=false;function useModelFiles(entries){if(!entries?.length||filesConfigured)return;filesConfigured=true;const files=new Map(entries);const nativeFetch=self.fetch.bind(self);self.fetch=async(input,options)=>{const url=new URL(typeof input==='string'?input:input.url,MODEL_FILES_ORIGIN);if(url.origin==='https://report-studio-model.invalid'){const path=decodeURIComponent(url.pathname.slice(1)).replace(/^local-model\\//,'').replace(/^_bundle\\/[^/]+\\//,'');const file=files.get(path);return file?new Response(file,{status:200,headers:{'Content-Type':path.endsWith('.json')?'application/json':path.endsWith('.wasm')?'application/wasm':'application/octet-stream'}}):new Response('Missing local model file',{status:404});}if(url.hostname==='huggingface.co'||url.hostname.endsWith('.huggingface.co')||url.hostname.endsWith('.hf.co'))return new Response('Model network downloads disabled',{status:404});return nativeFetch(input,options);};}\nlet generator=null,currentModel=null,stage='library';self.postMessage({type:'ready'});self.onmessage=async e=>{try{const {model,messages,files,custom,pinned,device='wasm'}=e.data;useModelFiles(files);const med=['geeek/medgemma-4b-it-ONNX','geeek/medgemma-1.5-4b-it-ONNX'].includes(model);if(!generator||currentModel!==model){if(generator)await generator.dispose();stage='library';const lib=await importVerified(med||custom?RUNTIME.transformers4:RUNTIME.transformers3,RUNTIME_FILES);await verifyOnnx(lib,RUNTIME_FILES);stage='model';lib.env.allowLocalModels=!!files?.length;lib.env.allowRemoteModels=!files?.length;if(files?.length)lib.env.useBrowserCache=false;if(files?.length)lib.env.localModelPath='/';lib.env.backends.onnx.wasm.numThreads=1;lib.env.backends.onnx.wasm.proxy=false;generator=await lib.pipeline('text-generation',files?.length?'local-model':model,{device,...(files?.length?{}:{revision:pinned.revision}),dtype:custom?.dtype||(med?'q4':'q8'),progress_callback:p=>{if(p.status==='progress')self.postMessage({type:'progress',progress:(Number(p.progress)||0)/100});}});currentModel=model;}stage='generate';const rendered=generator.tokenizer.apply_chat_template((med||custom?.mergeSystem)?[{role:'user',content:messages.map(m=>m.content).join('\\n\\n')}]:messages,{tokenize:false,add_generation_prompt:true,enable_thinking:false});const encoded=generator.tokenizer(rendered);if(encoded.input_ids.dims[1]>2048){self.postMessage({type:'error',code:'context'});return;}self.postMessage({type:'generating'});const output=await generator(rendered,{max_new_tokens:1024,do_sample:false,repetition_penalty:1.1,return_full_text:false});const text=output[0]?.generated_text;if(typeof text!=='string'||!text.trim())throw Error('Empty output');self.postMessage({type:'result',response:{choices:[{finish_reason:'stop',message:{content:text}}]}});}catch(error){const message=String(error?.message||'');let code=error?.name==='IntegrityError'?'integrity':stage;if(stage==='model'){if(/out of memory|allocation|memory access|Array buffer allocation|bad_alloc/i.test(message))code='memory';else if(/unsupported model|model type|not supported|No Op registered|NOT_IMPLEMENTED/i.test(message))code='unsupported';else if(/fetch|network|download|HTTP|404|403|failed to load.*file/i.test(message))code='download';else if(/backend|wasm|session|compile|instantiate/i.test(message))code='runtime';}self.postMessage({type:'error',code});}};";
+const BROWSER_WORKER_SOURCE="\nconst MODEL_FILES_ORIGIN='https://report-studio-model.invalid/';\nlet filesConfigured=false;function useModelFiles(entries){if(!entries?.length||filesConfigured)return;filesConfigured=true;const files=new Map(entries);const nativeFetch=self.fetch.bind(self);self.fetch=async(input,options)=>{const url=new URL(typeof input==='string'?input:input.url);if(url.origin==='https://report-studio-model.invalid'){const path=decodeURIComponent(url.pathname.slice(1)).replace(/^_bundle\\/[^/]+\\//,'');const file=files.get(path);return file?new Response(file,{status:200,headers:{'Content-Type':path.endsWith('.json')?'application/json':path.endsWith('.wasm')?'application/wasm':'application/octet-stream'}}):new Response('Missing local model file',{status:404});}if(url.hostname==='huggingface.co'||url.hostname.endsWith('.huggingface.co')||url.hostname.endsWith('.hf.co'))return new Response('Model network downloads disabled',{status:404});return nativeFetch(input,options);};}\nlet engine=null,currentModel=null;self.onmessage=async e=>{try{const {model,messages,files,custom,pinned}=e.data;useModelFiles(files);if(!engine||currentModel!==model){if(engine)await engine.unload();const lib=await importVerified(RUNTIME.webllm,RUNTIME_FILES);let appConfig;if(files?.length){const original=custom?{model_id:model}:lib.prebuiltAppConfig.model_list.find(m=>m.model_id===model);if(!original)throw Error('Unsupported model');const wasm=custom?.library||model.replace('-MLC','_cs1k-webgpu.wasm');const localBase=MODEL_FILES_ORIGIN+'_bundle/'+Date.now()+'/';appConfig={...lib.prebuiltAppConfig,model_list:[{...original,model:localBase,model_lib:localBase+wasm}]};}else{const original=lib.prebuiltAppConfig.model_list.find(m=>m.model_id===model);appConfig={...lib.prebuiltAppConfig,model_list:[{...original,model:pinned.url,integrity:{model_lib:pinned.library}}]};}engine=await lib.CreateMLCEngine(model,{appConfig,initProgressCallback:p=>self.postMessage({type:'progress',progress:p.progress})});currentModel=model;}self.postMessage({type:'generating'});const response=await engine.chat.completions.create({messages,temperature:0.2,max_tokens:2048,response_format:{type:'json_object'},extra_body:{enable_thinking:false}});self.postMessage({type:'result',response});}catch(error){self.postMessage({type:'error',code:error?.name==='IntegrityError'?'integrity':undefined});}};";
 const CUSTOM_MODEL='custom-local';
 const LOCAL_DTYPES=['fp32','fp16','q8','int8','uint8','q4','q4f16','bnb4'];
 function modelFolderEntries(files){const entries=[];const seen=new Set();for(const file of files){const path=file.webkitRelativePath||file.name;const key=file.webkitRelativePath?path.split('/').slice(1).join('/'):path;if(!key||key.split('/').some(p=>!p||p==='.'||p==='..')||seen.has(key))throw Error('Invalid or duplicate model file path.');seen.add(key);entries.push([key,file]);}if(!entries.length)throw Error('Choose a model folder.');return entries;}
@@ -22,6 +24,20 @@ async function readModelJSON(entries,path){const file=entries.find(e=>e[0]===pat
 
   const MEDGEMMA = ['geeek/medgemma-4b-it-ONNX', 'geeek/medgemma-1.5-4b-it-ONNX'];
   const LOCAL_PROVIDERS = ['webllm', 'wasm'];
+  /* Preset models at a fixed Hugging Face revision, so a later upload cannot change what runs here (audit
+     R1). WebLLM also loads a compiled library per model from GitHub: `library` is its checksum for the
+     WebLLM version in src/core/runtime.js. Update both together. */
+  const PINNED = {
+    'onnx-community/Qwen3-0.6B-ONNX': { revision: '79346d370dfae34801d26993fda9ae2372900fd0' },
+    'HuggingFaceTB/SmolLM2-135M-Instruct': { revision: '12fd25f77366fa6b3b4b768ec3050bf629380bac' },
+    'geeek/medgemma-4b-it-ONNX': { revision: 'da377e17ee89e7b3812279cc224ac7ab1ad787f8' },
+    'geeek/medgemma-1.5-4b-it-ONNX': { revision: 'e6dc9241a02bd6e496fce7a8bdea52ce33207117' },
+    'Qwen3-0.6B-q4f16_1-MLC': { revision: '8c14ce481d4c692769976ad52afea453a102df19', library: 'sha384-/1lwl1XGZwvnrO/NGS5Vn0TBRBcOecaSo6tcVrmEwp5dYOmXWask7TkWfI0Ehw6v' },
+    'Qwen3-1.7B-q4f16_1-MLC': { revision: '80b3abcec6c3b3f5355dc0cc99cc4fb578f192bc', library: 'sha384-7QJDec7NGvNVHjD9ZRdHNFxHlk/iXvbqQ7xDxoO6lpVF7/GmSvWboR66CTWhsRL8' },
+    'Qwen3-4B-q4f16_1-MLC': { revision: 'a5c9fab855e3ccbdfed2e7e69683d75f30332161', library: 'sha384-QB/WFnhX7QZqBd40Q9xBb2zuTizKdvrjjH17IaigUbSuqhrLSogN8Hv8uHPlBzlO' }
+  };
+  const repository = model => 'https://huggingface.co/' + (model.endsWith('-MLC') ? 'mlc-ai/' + model : model);
+  const workerSource = source => `const RUNTIME=${JSON.stringify(Runtime.URLS)};\n` + Runtime.workerSource() + source;
   const MODEL_LABELS = {
     'Qwen3-0.6B-q4f16_1-MLC': 'Qwen3 0.6B · smallest',
     'Qwen3-1.7B-q4f16_1-MLC': 'Qwen3 1.7B · balanced',
@@ -72,6 +88,7 @@ async function readModelJSON(entries,path){const file=entries.find(e=>e[0]===pat
 
   function errorMessage(code, local) {
     switch (code) {
+      case 'integrity': return Runtime.CHANGED;
       case 'library': return 'CPU runtime could not load from jsDelivr. Try the local launcher and check browser shields or workplace download restrictions.';
       case 'memory': return 'CPU model initialization ran out of memory. Close other tabs and apps, then retry; the download size is smaller than the RAM needed.';
       case 'unsupported': return 'The CPU runtime does not support this model or an operator in its model file. This is a compatibility failure, not a report error.';
@@ -133,10 +150,10 @@ async function readModelJSON(entries,path){const file=entries.find(e=>e[0]===pat
       if (worker && workerKind !== kind) stop();
       if (!worker) {
         workerKind = kind;
-        workerURL = env.URL.createObjectURL(new env.Blob([usesCpuWorker(req, bundle) ? CPU_WORKER_SOURCE : BROWSER_WORKER_SOURCE], { type: 'text/javascript' }));
+        workerURL = env.URL.createObjectURL(new env.Blob([workerSource(usesCpuWorker(req, bundle) ? CPU_WORKER_SOURCE : BROWSER_WORKER_SOURCE)], { type: 'text/javascript' }));
         try {
           // Classic worker for CPU mode keeps direct file:// use working in more browsers.
-          worker = new env.Worker(workerURL, { type: req.local === 'wasm' ? 'classic' : 'module' });
+          worker = new env.Worker(workerURL); // classic: browsers refuse module workers from Blob URLs on file://
         } catch {
           release();
           throw Error('Browser worker could not start. Open the app through the local launcher; browser or workplace policy may block workers.');
@@ -171,7 +188,8 @@ async function readModelJSON(entries,path){const file=entries.find(e=>e[0]===pat
         worker.postMessage({
           model: req.model, messages: req.messages, device: req.local === 'wasm' ? 'wasm' : 'webgpu',
           custom: req.model === CUSTOM_MODEL ? { format: bundle.format, dtype: bundle.dtype, library: bundle.library, mergeSystem: bundle.mergeSystem } : undefined,
-          files: bundle?.model === req.model ? bundle.entries : undefined
+          files: bundle?.model === req.model ? bundle.entries : undefined,
+          pinned: PINNED[req.model] && { ...PINNED[req.model], url: repository(req.model) + '/resolve/' + PINNED[req.model].revision + '/' }
         });
       });
     }
@@ -184,14 +202,14 @@ async function readModelJSON(entries,path){const file=entries.find(e=>e[0]===pat
     };
   }
 
-  // Hugging Face page for a preset (null for custom models).
+  // Hugging Face page for a preset at its pinned revision (null for custom models).
   function downloadPage(model) {
     if (!model || model === CUSTOM_MODEL) return null;
-    return 'https://huggingface.co/' + (model.endsWith('-MLC') ? 'mlc-ai/' + model : model) + '/tree/main';
+    return repository(model) + '/tree/' + (PINNED[model]?.revision || 'main');
   }
 
   return {
-    BROWSER_MODELS, CPU_MODELS, CUSTOM_MODEL, LOCAL_DTYPES, MEDGEMMA, LOCAL_PROVIDERS, MODEL_LABELS,
+    BROWSER_MODELS, CPU_MODELS, CUSTOM_MODEL, LOCAL_DTYPES, MEDGEMMA, PINNED, LOCAL_PROVIDERS, MODEL_LABELS,
     CPU_WORKER_SOURCE, BROWSER_WORKER_SOURCE,
     modelsFor, modelFolderEntries, validateModelBundle, readModelJSON, describeCustomModel,
     buildLocalRequest, usesCpuWorker, errorMessage, createRunner, downloadPage

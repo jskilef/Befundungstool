@@ -56,7 +56,8 @@
     const summary = el('summary', '');
     panel.append(summary);
     const modality = select('Modalität', E.config.modalities, get().modality, value => commit(s => { s.modality = value; }), { id: 'mraModality' });
-    panel.append(modality);
+    const layout = select('Gliederung des Befunds', E.config.layouts, get().layout, value => commit(s => { s.layout = value; }), { id: 'mraLayout' });
+    panel.append(modality, layout);
     const intro = el('p', 'Zuerst ausschließlich die untersuchten Regionen auswählen. Ohne ausdrückliche Beurteilung entstehen keine Normalbefunde.', { class: 'hint' });
     panel.append(intro);
     const regions = el('div', null, { class: 'mra-regions', id: 'mraRegions' });
@@ -94,6 +95,8 @@
     preview.append(el('h3', 'Live-Vorschau · deutsche Befundtexte'));
     const warning = el('div', '', { id: 'mraWarnings', role: 'status', class: 'mra-warning' });
     preview.append(warning);
+    const diameterNotice = el('div', '', { id: 'mraDiameterNotice', role: 'status', class: 'mra-warning' });
+    preview.append(diameterNotice);
     const pending = el('div', '', { id: 'mraManualNotice', role: 'status', class: 'mra-warning' });
     preview.append(pending);
     const bLabel = el('label', 'Befund', { for: 'mraBefund' }), bText = el('textarea', null, { id: 'mraBefund', rows: '6' });
@@ -206,7 +209,16 @@
       card.append(select('Stenosegrad', E.config.stenoses, lesion.stenosis, value => change('stenosis', value), { 'data-field': 'stenosis' }));
       // CT-only fields; shown for MRA only while a value is set, so it can be reviewed and removed.
       const cta = E.sanitize(get()).modality === 'cta';
-      if (cta || lesion.plaque) card.append(select('Plaque', E.config.plaques, lesion.plaque, value => change('plaque', value), { 'data-field': 'plaque' }));
+      if (cta || lesion.plaque) {
+        card.append(select('Plaque', E.config.plaques, lesion.plaque, value => commit(s => {
+          const l = s.findings[v.id].lesions[index];
+          l.plaque = value;
+          if (!value) l.plaqueSingle = false;
+        }, true), { 'data-field': 'plaque' }));
+      }
+      if (lesion.plaque) {
+        card.append(checkbox('Einzelne Plaque (sonst Plural „Plaques“)', lesion.plaqueSingle, value => change('plaqueSingle', value), { 'data-field': 'plaqueSingle' }));
+      }
       if (cta || lesion.calcificationLimited) {
         card.append(checkbox('Stenosegrad durch Verkalkung eingeschränkt (Blooming)', lesion.calcificationLimited, value => change('calcificationLimited', value), { 'data-field': 'calcificationLimited' }));
       }
@@ -591,7 +603,7 @@
         const parts = [['Stanford', c.stanford], ['SVS/STS', c.svsSts], ['TEM', c.tem]].filter(y => y[1]).map(y => y[0] + ' ' + y[1]);
         card.append(el('p', parts.length
           ? 'Klassifikation (aus Zonen und Entry): ' + parts.join(' · ')
-          : 'Keine Klassifikation: Dafür muss die Aorta ascendens beteiligt oder ausdrücklich beurteilt sein.', { class: 'hint', 'data-field': 'syndrome-classification' }));
+          : 'Keine Klassifikation: Dafür muss die Aorta ascendens beteiligt oder ausdrücklich beurteilt und frei von einer Dissektion sein.', { class: 'hint', 'data-field': 'syndrome-classification' }));
       }
       if (x.type === 'dissection') {
         const candidates = E.config.dissectionBranches.filter(id => selected.some(v => v.id === id));
@@ -648,6 +660,10 @@
       stats.textContent = latest.assessed + ' von ' + latest.total + ' Gefäßabschnitten beurteilt · ' + latest.pending + ' noch offen';
       warning.textContent = latest.issues.join(' ');
       warning.hidden = !latest.issues.length;
+      diameterNotice.textContent = latest.notices.length
+        ? latest.notices.join(' ') + ' Bitte Status prüfen. Geschlecht und Körpergröße sind nicht berücksichtigt; dieser Hinweis sperrt die Übernahme nicht.'
+        : '';
+      diameterNotice.hidden = !latest.notices.length;
       pending.textContent = get().preview.pending
         ? 'Die Gefäßbefunde haben sich geändert. Ihre manuell bearbeitete Vorschau bleibt erhalten. Bitte vor der Übernahme neu generieren und abgleichen.'
         : '';
@@ -661,6 +677,7 @@
     function render() {
       summary.textContent = E.modalityLabel(get()) + ' · strukturierter Befund';
       modality.querySelector('select').value = E.sanitize(get()).modality;
+      layout.querySelector('select').value = E.sanitize(get()).layout;
       renderRegions();
       renderVessels();
       renderAorticSyndromes();

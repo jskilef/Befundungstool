@@ -119,6 +119,7 @@
     'Choose a GGUF model file.': 'Eine GGUF-Modelldatei wählen.', 'Not a GGUF file': 'Keine GGUF-Datei', 'Invalid GGUF file': 'Ungültige GGUF-Datei',
     'Unsupported GGUF version': 'Nicht unterstützte GGUF-Version', 'Unsupported GGUF tensor order': 'Nicht unterstützte GGUF-Tensorreihenfolge',
     'This GGUF file is already split. Select the first part instead.': 'Diese GGUF-Datei ist bereits geteilt. Stattdessen den ersten Teil wählen.',
+    'A program file from jsDelivr differs from the checked version and was not run. Try again later or use another connection; if it happens again, report it.': 'Eine Programmdatei von jsDelivr weicht von der geprüften Version ab und wurde nicht ausgeführt. Später oder über eine andere Verbindung erneut versuchen; bei Wiederholung bitte melden.',
     'The llama.cpp browser runtime could not load from jsDelivr. Check network access or workplace download restrictions.': 'Die llama.cpp-Browserlaufzeit konnte nicht von jsDelivr geladen werden. Netzwerkzugang oder Download-Beschränkungen am Arbeitsplatz prüfen.',
     'The model does not fit into browser memory. Close other tabs or choose a smaller model.': 'Das Modell passt nicht in den Browserspeicher. Andere Tabs schließen oder ein kleineres Modell wählen.',
     'The browser runtime could not load this model. Its architecture may not be supported yet; LM Studio can still run it.': 'Die Browserlaufzeit konnte dieses Modell nicht laden. Die Architektur wird eventuell noch nicht unterstützt; LM Studio kann es weiterhin ausführen.',

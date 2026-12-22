@@ -190,6 +190,10 @@ html{--side-w:320px}html[data-sidebar-width=narrow]{--side-w:272px}html[data-sid
 :root[data-palette][data-theme] .report .builder-control{display:flex;align-items:center;gap:8px;margin:0}
 :root[data-palette][data-theme] #aiActionsHost .ai-actions{margin:0}
 :root[data-palette][data-theme] .ai-banner{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:8px 24px;border-bottom:1px solid var(--md-sys-color-outline-variant);background:var(--md-sys-color-surface-container-low)}
+/* Inside the sticky toolbar: unsaved text must not go unnoticed while scrolling. */
+:root[data-palette][data-theme] .draft-notice:not([hidden]){display:flex;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:8px 16px;border-radius:var(--md-sys-shape-corner-medium);background:var(--md-ext-color-warning-container);color:var(--md-ext-color-on-warning-container)}
+:root[data-palette][data-theme] .draft-notice p{margin:0;font-size:14px;line-height:20px;flex:1 1 280px}
+:root[data-palette][data-theme] .draft-notice button{min-height:32px;padding:0 12px;font-size:12px;border-radius:var(--md-sys-shape-corner-small);border-color:currentColor;color:inherit;background:transparent}
 :root[data-palette][data-theme] .ai-banner .ai-destination{margin:0;padding:0;background:transparent;font-size:12px;color:var(--md-sys-color-on-surface-variant)}
 :root[data-palette][data-theme] .ai-banner #aiStatus{margin:0;font-size:14px}
 :root[data-palette][data-theme] .ai-banner.ai-busy #aiStatus::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;border:2px solid var(--md-sys-color-primary);border-right-color:transparent;animation:md-spin .8s linear infinite;vertical-align:-1px}
@@ -301,6 +305,9 @@ html[data-side-empty=true] .side{display:none!important}
 :root[data-palette][data-theme] .speech-record.speech-recording{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container);border-color:var(--md-sys-color-error)}
 :root[data-palette][data-theme] .speech-record.speech-recording svg{animation:speech-pulse 1.2s ease-in-out infinite}
 @keyframes speech-pulse{50%{opacity:.35}}
+:root[data-palette][data-theme] .speech-level{width:64px;height:4px;border-radius:2px;overflow:hidden;background:var(--md-sys-color-surface-container-highest)}
+:root[data-palette][data-theme] .speech-level[hidden]{display:none}
+:root[data-palette][data-theme] .speech-level-bar{display:block;height:100%;width:0;border-radius:2px;background:var(--md-sys-color-primary)}
 :root[data-palette][data-theme] .speech-status{font-size:12px;line-height:16px;color:var(--md-sys-color-on-surface-variant);max-width:360px}
 :root[data-palette][data-theme] .speech-status.speech-error{color:var(--md-sys-color-error)}
 :root[data-palette][data-theme] .speech-inline:empty{display:none}
