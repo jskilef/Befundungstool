@@ -59,6 +59,19 @@ Läsionen werden als Liste pro Gefäß gespeichert. Stenosegrade, pathologische 
 - Ausdehnung und Länge im Widerspruch: „kurzstreckig“ über 100 mm, „langstreckig“ unter 5 mm;
 - ein als unauffällig markiertes Gefäß mit reduziertem oder fehlendem distalem Abstrom. Bis zur Korrektur wird für dieses Gefäß keine „Regelrechte Darstellung“ ausgegeben (klinische Invariante 4).
 
+Hinweis ohne Sperre: Ein als unauffällig markiertes Gefäß mit einem Durchmesser über dem Leitlinienwert wird über dem Vorschautext genannt (`MRAEngine.diameterLimits`, `generate().notices`). Der Hinweis ändert weder Status noch Befundtext und verhindert die Übernahme nicht. Je Gefäß gilt ein Wert ohne Unterscheidung nach Geschlecht; nennt die Leitlinie zwei, gilt der höhere, bei mehreren Teilabschnitten der höchste:
+
+| Gefäß | Hinweis | Grundlage |
+| --- | --- | --- |
+| Aortenwurzel, Aorta ascendens | über 40 mm | ESC 2024, Abb. 5 (oberer Normwert; Frauen 34 bzw. 36 mm) |
+| Aortenbogen | über 37 mm | ESC 2024, Abb. 5 (proximaler Bogen; Frauen 34 mm, mittlerer Bogen 34/31 mm) |
+| Aorta descendens | über 29 mm | ESC 2024, Abb. 5 (proximaler Abschnitt; Frauen 26 mm, distaler Abschnitt 23/20 mm) |
+| Aorta abdominalis | ab 25 mm | ESC 2024, Abschnitt 9.2.3 (25–29 mm Kontrolle, ab 30 mm Aneurysma) |
+| A. iliaca communis | ab 18 mm | ESVS 2024, Kapitel 9 (Aneurysma; Frauen ab 15 mm) |
+| A. iliaca interna | ab 8 mm | ESVS 2024, Kapitel 9 (Aneurysma) |
+
+Quellen: [ESC-Leitlinie 2024](https://doi.org/10.1093/eurheartj/ehae179) und [ESVS-Leitlinie 2024](https://doi.org/10.1016/j.ejvs.2023.11.002). Für alle anderen Gefäße nennen diese Leitlinien keinen Wert in Millimetern; dort erscheint kein Hinweis. Körpergröße und Alter sind nicht berücksichtigt. Ein fehlender Hinweis bedeutet nicht, dass der Durchmesser normal ist.
+
 Eine Abstromzahl wird nur ausgegeben, wenn für A. tibialis anterior, A. tibialis posterior und A. fibularis derselben Seite jeweils explizit ein durchgängiger oder fehlender distaler Abstrom dokumentiert wurde. Eine Normalmarkierung oder ein Verschluss allein wird nicht zu einer Abstromzahl umgedeutet. Bei dokumentiertem distalem Abstrom trotz proximalem Verschluss zählt die explizite distale Durchgängigkeit. Widersprüchliche Abstromangaben desselben Gefäßes sperren die Übernahme bis zum Abgleich; aus reduzierten oder nicht beurteilbaren Abstromangaben wird keine Gefäßzahl abgeleitet.
 
 Gliederung (`state.layout`, Auswahl „Gliederung des Befunds“, bleibt bei Zurücksetzen und „Neuer Befund“ erhalten): `vessel` (Standard) ordnet die Befunde einer Region nach Gefäßen, rechts und links zusammen. `side` schreibt je Region, die Gefäße beider Seiten enthält, eine Zeile „Rechts:“ und eine Zeile „Links:“; die Seite steht dann nicht mehr am Gefäßnamen. Unpaarige Gefäße, akute Aortensyndrome und Aortenprothesen stehen in der Regionszeile davor. Bypässe stehen auf der Seite ihres Ursprungs und behalten die Seitenangaben beider Enden (Cross-over). Der Unterschenkelabstrom steht in der jeweiligen Seitenzeile ohne „Rechts/Links“. Normalbefunde je Seite lauten „(Im Übrigen) regelrechte Darstellung.“, bei den Hirnarterien „… der großen intrakraniellen Arterien“; sonst werden die regelrechten Gefäße einzeln genannt. Eine Region nur mit Normalbefunden bleibt ein Satz („Beckenarterien: Regelrechte Darstellung der Beckenarterien.“).

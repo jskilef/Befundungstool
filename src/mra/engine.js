@@ -287,6 +287,20 @@
     sacChange: 5 // mm against the smallest prior post-EVAR diameter (SVS 2018, ESVS 2024)
   };
 
+  // Diameters (mm) that do not fit a vessel marked normal; by baseId. One value per vessel, no difference by
+  // sex (user decision 2026-12-22): where a guideline gives two, the higher one, so a notice holds for both.
+  // ESC 2024 (doi 10.1093/eurheartj/ehae179): Figure 5 (upper normal values), 9.2.1.1, 9.2.3.
+  // ESVS 2024 (doi 10.1016/j.ejvs.2023.11.002): chapter 9. Vessels without a value in mm there have no limit.
+  const diameterLimits = {
+    'aortic-root': { above: 40, basis: 'oberer Normwert 40 mm (ESC 2024)' },
+    'aorta-ascending': { above: 40, basis: 'oberer Normwert 40 mm (ESC 2024)' },
+    'aortic-arch': { above: 37, basis: 'oberer Normwert 37 mm (ESC 2024)' },
+    'aorta-descending': { above: 29, basis: 'oberer Normwert 29 mm (ESC 2024)' },
+    'aorta-abdominal': { from: 25, basis: 'ab 25 mm Kontrolle, ab 30 mm Aneurysma (ESC 2024)' },
+    'iliac-common': { from: 18, basis: 'ab 18 mm Aneurysma (ESVS 2024)' },
+    'iliac-internal': { from: 8, basis: 'ab 8 mm Aneurysma (ESVS 2024)' }
+  };
+
   const clone = x => JSON.parse(JSON.stringify(x));
 
   function emptyState() {
@@ -1331,6 +1345,16 @@
     return issues;
   }
 
+  // Hints for the reader only: they neither block the transfer nor enter the report text.
+  function notices(raw) {
+    raw = sanitize(raw);
+    return A.selectedVessels(raw.regions).flatMap(v => {
+      const f = finding(raw, v.id), limit = diameterLimits[v.baseId], mm = Number(number(f.diameter));
+      if (f.status !== 'normal' || !limit || !(mm > limit.above || mm >= limit.from)) return [];
+      return [A.label(v) + ': als unauffällig markiert, aber ' + dec(mm) + ' mm; ' + limit.basis + '.'];
+    });
+  }
+
   function validate(raw) {
     raw = sanitize(raw);
     const issues = [], recorded = aorticRecordVessels(raw);
@@ -1768,7 +1792,7 @@
       .sort((a, b) => b.priority - a.priority)
       .map(x => x.text), ...variantSummary])]
       .join(' ');
-    return { befund: paragraphs.join('\n\n'), beurteilung, issues, assessed, pending, total: selected.length };
+    return { befund: paragraphs.join('\n\n'), beurteilung, issues, notices: notices(s), assessed, pending, total: selected.length };
   }
 
   function syncPreview(state) {
@@ -1783,7 +1807,7 @@
   }
 
   return {
-    config, limits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeZones: syndromeZones, aorticSyndromeRegions: syndromeRegions, aorticSyndromeVessels: syndromeVessels, aorticSyndromeClassification: (x, state) => ({ stanford: stanford(x, sanitize(state)), svsSts: svsSts(x, sanitize(state)), tem: tem(x, sanitize(state)) }), endograftLinks: state => endograftLinks(sanitize(state)), endograftRegions, endograftSacChange: (state, index) => sacChange(sanitize(state), index), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, diameterLimits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeZones: syndromeZones, aorticSyndromeRegions: syndromeRegions, aorticSyndromeVessels: syndromeVessels, aorticSyndromeClassification: (x, state) => ({ stanford: stanford(x, sanitize(state)), svsSts: svsSts(x, sanitize(state)), tem: tem(x, sanitize(state)) }), endograftLinks: state => endograftLinks(sanitize(state)), endograftRegions, endograftSacChange: (state, index) => sacChange(sanitize(state), index), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });
