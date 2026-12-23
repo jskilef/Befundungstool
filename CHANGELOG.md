@@ -19,6 +19,7 @@ First version, merging radnote 1.8.0 and Report Studio 1.6.0 into one standalone
 - Six themes: System, Studio Light, Slate Dark, Midnight, Cobalt Light, Cobalt Dark.
 
 ### New in the merged tool
+- Check when copying or exporting: a notice lists open placeholders and sides that differ between the findings and the impression, technique or clinical details, with buttons that jump to the spot. It works without AI, never changes the text or holds the copy back, and can be switched off under *Funktionen*.
 - AI Revise works per report section; proposals are applied only by explicit Replace/Append and respect frozen text and undo.
 - One settings file (`befundungstool-settings` v1), always saved password-encrypted with everything including API keys, with optional AI style notes per template. Imports radnote settings v1/v2, legacy macro files and Report Studio settings (plain and encrypted); Report Studio templates become field templates.
 - API keys are never written to browser storage in plaintext; an optional encrypted copy is unlocked by password once per session. Provider, model and endpoint are remembered.
