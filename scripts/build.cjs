@@ -42,7 +42,7 @@ const slots = {
   BUILDER_SCRIPTS: () => scripts([
     'src/builders/schema.js', 'src/builders/head-definition.js', 'src/builders/skeleton-definition.js',
     'src/builders/esophagram-definition.js', 'src/builders/registry.js', 'src/builders/state.js',
-    'src/builders/validation.js', 'src/builders/text.js', 'src/builders/head-generator.js',
+    'src/builders/contradictions.js', 'src/builders/validation.js', 'src/builders/text.js', 'src/builders/head-generator.js',
     'src/builders/skeleton-generator.js', 'src/builders/esophagram-generator.js', 'src/builders/generator.js',
     'src/builders/persistence.js', 'src/builders/ui.js'
   ]),

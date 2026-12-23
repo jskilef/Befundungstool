@@ -14,6 +14,7 @@ Die drei Untersuchungen sind in Radnotes vorhandenes **Baukasten-Dropdown** inte
 | `esophagram-definition.js` | Routine, Achalasie und fünf postoperative Modi, einschließlich Operationsanatomie |
 | `state.js` | Schema-basierte Wiederherstellung, Status, Regionswechsel, strukturierte Schnellwahlen und Favoritenauswahl |
 | `validation.js` | Gemeinsame und untersuchungsspezifische medizinische Plausibilität, Messwerte und ASPECTS |
+| `contradictions.js` | Eine Tabelle je Untersuchung: welcher Befund welchen Normalsatz verdrängt oder kürzt |
 | `text.js` | Gemeinsame Sprachhelfer, Seiten, Ausprägung, Aufzählungen und Verlauf |
 | `head-generator.js` | Deterministische CCT-Formulierungen und Prioritäten |
 | `skeleton-generator.js` | Deterministische regionale Skelettformulierungen und Klassifikationen |
@@ -53,6 +54,8 @@ ASPECTS erfasst C, L, IC, I und M1–M6 getrennt rechts und links. Erst zehn als
 
 Raumfordernde Blutungen (raumfordernde Wirkung, Ventrikelkompression, Herniation oder Mittellinienverlagerung) verdrängen den normalen Liquorbefund wie Tumoren; statt „Keine raumfordernde Läsion“ steht dann „Keine weitere raumfordernde Läsion“, und ein Hinweis bittet, Mittellinie und Zisternen bei Bedarf gesondert zu dokumentieren. Bei einem Befund in den basalen Zisternen entfällt nur „Basale Zisternen frei“. Weitere Regeln verhindern widersprechende Verlagerungsrichtungen, fehlende Richtungs-/Größenangaben und Kombinationen aus fehlendem Masseneffekt mit Shift, Kompression oder Herniation. Drei Größen einer Raumforderung werden nur gemeinsam ausgegeben; aus Dichte/Verkalkungen wird keine Ätiologie abgeleitet. Ein dokumentierter altersentsprechender Volumenverlust ist eine ausdrückliche Auswahl.
 
+Lokalisationen werden nur angeboten, wenn der Befundtyp dort liegen kann (`placeFits`), z. B. kein Subduralhämatom im Thalamus. Hinweise ohne Sperre gibt es für früher gespeicherte unpassende Lokalisationen, eine Mittellinienverlagerung zur Seite der Blutung oder Raumforderung, einen Hydrozephalus bei altersentsprechenden oder komprimierten inneren Liquorräumen, „Altersentsprechend“ neben Ödem oder Schwellung sowie ASPECTS 10/10 neben einem Infarktzeichen im gleichseitigen Mediastromgebiet. Ein generalisiertes Hirnödem (ohne Seite und Lokalisation, beidseits oder diffus) und eine diffuse Hirnschwellung verdrängen den normalen Liquorbefund.
+
 ## Röntgen-Skelett
 
 **Regionen:** Schädel, HWS, BWS, LWS, Becken, Hüfte, Femur, Knie, Unterschenkel, Sprunggelenk, Fuß, Zehen, Schulter, Klavikula, Humerus, Ellenbogen, Unterarm, Handgelenk, Hand, Finger und Rippen. Das sind 21 Auswahlmöglichkeiten einschließlich der drei getrennten Wirbelsäulenregionen.
@@ -61,11 +64,11 @@ Raumfordernde Blutungen (raumfordernde Wirkung, Ventrikelkompression, Herniation
 
 **Regionale Masken:** distaler Radius mit Abkippung, Verkürzung, Gelenkbeteiligung und Ulnastyloid; proximaler Humerus mit betroffenen Anteilen; Schenkelhals; pertrochantäre Fraktur; Patella/Tibiakopf/distales Femur; Knöchelfrakturen; Wirbelkörper mit Plattenimpression, Keilform, Höhe und Hinterkante. Mehrere Frakturen und Implantate sind möglich.
 
-Anatomiespezifische Befunde umfassen die geforderten Arthrosen, Luxationen, Patellastellungen, Chondrokalzinose, Fußdeformitäten, Erosionen, Amputationen und degenerativen Wirbelsäulenveränderungen. Bei Amputation sind Strahl und Höhe erforderlich. HWS-, BWS- und LWS-Segmente werden regionsabhängig angeboten; L5/S1 gehört zur LWS.
+Anatomiespezifische Befunde umfassen die geforderten Arthrosen, Luxationen, Patellastellungen, Chondrokalzinose, Fußdeformitäten, Erosionen, Amputationen und degenerativen Wirbelsäulenveränderungen. Bei Amputation sind Strahl und Höhe erforderlich. HWS-, BWS- und LWS-Segmente werden regionsabhängig angeboten: Bewegungssegmente (z. B. L4/5) für Osteochondrose und Spondylarthrose, einzelne Wirbel für Höhenminderung und Keilwirbel; L5/S1 gehört zur LWS. Angeboten werden nur passende Richtungen (Spondylolisthesis nach ventral, Retrolisthesis nach dorsal, Skoliose rechts- oder linkskonvex). Skoliose und Kyphose haben ein Feld für den Cobb-Winkel; unter 10° erscheint bei der Skoliose ein Hinweis. Früher gespeicherte Angaben bleiben im Text und in den Favoriten erhalten und werden in der Liste mit „(Lokalisation prüfen)“ bzw. „(Angabe prüfen)“ gekennzeichnet.
 
 **Klassifikationen:** Garden wird nur bei sicher beurteilbarer Schenkelhalsfraktur und passender Vollständigkeit, Impaktion/Stellung bzw. Dislokation/Fragmentkontakt ausgegeben. Weber verlangt eine passende Fibulafrakturhöhe relativ zur Syndesmose und bestätigte Beurteilbarkeit. Meyerding verlangt sicher beurteiltes ventrales Gleiten und die passende dokumentierte prozentuale Gleitstrecke. Keine Klasse wird allein aus Region oder Frakturvorhandensein errechnet.
 
-Frakturausschluss und periprothetische Fraktur werden als Konflikt erkannt. Pathologische Stellung, Fraktur, Gelenkspaltverschmälerung oder Degeneration verdrängen die entsprechenden Normaltexte. Zur pathologischen Stellung zählen auch Inkongruenz der Sprunggelenkgabel, Verdacht auf Syndesmosenverletzung, Hallux valgus, Patellahoch- und -tiefstand, Humeruskopfhochstand und eine kyphotische Fehlstellung bei Wirbelkörperfraktur; „Keine Luxation“ bleibt dabei stehen. Materiallage behauptet keine mechanische Stabilität; Konsolidierung wird nur im dokumentierten Umfang beschrieben. Osteomyelitisverdächtige Merkmale ergeben keine gesicherte infektiöse Diagnose.
+Frakturausschluss und periprothetische Fraktur werden als Konflikt erkannt. Pathologische Stellung, Fraktur, Gelenkspaltverschmälerung oder Degeneration verdrängen die entsprechenden Normaltexte. Zur pathologischen Stellung zählen auch Inkongruenz der Sprunggelenkgabel, Verdacht auf Syndesmosenverletzung, Hallux valgus, Patellahoch- und -tiefstand, Humeruskopfhochstand und eine kyphotische Fehlstellung bei Wirbelkörperfraktur; „Keine Luxation“ bleibt dabei stehen. Gelenkersatz, ausgeprägte Arthrose und Luxation verdrängen den normalen Gelenkspalt, Erosionen, Implantatkomplikationen und Wirbelkörperdeformierungen die normale Knochenstruktur, eine Kalktendinopathie die unauffälligen Weichteile. Hinweise ohne Sperre: Befund auf der nicht untersuchten Seite, Gelenkersatz und Arthrose desselben Gelenks auf derselben Seite, Wirbelkörperfraktur C1 (dafür gibt es den Knochen „Atlas“). Materiallage behauptet keine mechanische Stabilität; Konsolidierung wird nur im dokumentierten Umfang beschrieben. Osteomyelitisverdächtige Merkmale ergeben keine gesicherte infektiöse Diagnose.
 
 ## Breischluck / Ösophaguspassage
 
@@ -76,6 +79,14 @@ Frakturausschluss und periprothetische Fraktur werden als Konflikt erkannt. Path
 POEM betont den gastroösophagealen, Z-POEM den pharyngoösophagealen Übergang und residuelle Divertikel. Nach Fundoplikatio ist die Manschettenkonfiguration verfügbar. Nach Ösophagektomie stehen Anastomose, Konduit, Pyloruspassage und Entleerung zur Verfügung. Ein Magenhochzug wird nur nach ausdrücklicher Dokumentation beschrieben.
 
 Eine Achalasieinterpretation wird erst nach Bestätigung und dokumentierter Kombination aus Dilatation, distaler spitzer Einengung und verzögertem Übertritt ausgegeben. Eine isolierte Passagestörung genügt nicht. Fehlender beobachteter Reflux gilt ausschließlich für die durchgeführte Untersuchung. Extravasation ist nachweisbar, fraglich, nicht sicher beurteilbar oder ausdrücklich nicht nachweisbar; fehlender Nachweis wird nicht aus einem Operationsmodus abgeleitet. Gegensätzliche Passageangaben oder Stenoseformen werden blockiert bzw. Normalformulierungen angepasst.
+
+Jede Einengung, eine Dilatation und eine Kontrastmittelretention im Divertikel kürzen „Regelrechte Ösophagusmotilität und ungehinderte Kontrastmittelpassage in den Magen“ auf „Regelrechte Ösophagusmotilität“; bei einer dokumentierten Passagestörung entfällt der Satz ganz. Nach einer Operation entfällt bei einer Einengung am operierten Übergang auch der Satz zur dortigen Passage. Hinweise ohne Sperre: hochgradige Stenose mit einem Lumen über 13 mm, „kurzstreckig“ über bzw. „langstreckig“ unter 2 cm, unpassende Divertikellokalisation, widersprüchliche Angaben zu Retention und Entleerung.
+
+## Normalsätze und widersprechende Befunde
+
+`contradictions.js` enthält je Untersuchung eine Tabelle: Kategorie des Normalsatzes, Bedingung und gegebenenfalls der Rest des Satzes (`keep`). Generator und Hinweis lesen dieselbe Tabelle. Gibt die Bedingung einen Text zurück, nennt ein Hinweis den entfallenen oder gekürzten Satz und den Befund, z. B. „Knochenstruktur: Normaltext entfällt (Erosionen).“ Nicht mehr nachweisbare Befunde verdrängen nichts.
+
+Neue Befunde oder Auswahlmöglichkeiten brauchen einen Eintrag in `tests/engine/normal-sentences.cjs`. Der Test kombiniert jeden Normalsatz mit jedem auswählbaren Befund und schlägt fehl, bis entschieden ist, ob beide zusammenpassen.
 
 ## Vorschau, Favoriten und Übernahme
 
@@ -90,6 +101,8 @@ Persönliche Favoriten speichern strukturierte Merkmale, Region und Modus. Sie e
 ## Tests
 
 `tests/builders-engine.cjs` prüft 48 Regel- und Modellkonstellationen: Normalbefunde, Blutungen, Mikroangiopathie, Infarkte, Hydrozephalus, Raumforderungen, Shift, ASPECTS, alle regionalen Frakturmasken, Arthrosen, Klassifikationen, Implantate, Osteomyelitisverdacht, Wirbelsäule, Reflux, Achalasie, postoperative Modi, Divertikel, Extravasation, Vergleich, Stile, manuelle Vorschau, Favoriten und Konfigurationsvalidierung.
+
+`tests/engine/normal-sentences.cjs` prüft jeden Normalsatz gegen jeden auswählbaren Befund der anderen Kategorien (530 Angaben). `tests/engine/plausibility-notices.cjs` prüft die Hinweise aller fünf Baukästen, jeweils mit einem Beispiel mit und einem ohne Hinweis.
 
 `tests/builders-ui.cjs` prüft die tatsächliche Bedienung aller drei Module: Dropdown, Modi/Schnellzugriffe, ASPECTS, kontextabhängige Masken, manuelle Vorschau und Wiederherstellung, geschützte Übernahme/Abbruch, regionalen Zustand, Vergleich, Undo, neue Berichte, Entwürfe nach Neuladen, Favoritenübertragung in einen frischen Browser sowie mobile Dunkeldarstellung. `npm test` enthält zusätzlich sämtliche bisherigen Thorax-, MRA-, Konfigurations- und Editor-Regressionen.
 

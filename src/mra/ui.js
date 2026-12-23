@@ -661,7 +661,7 @@
       warning.textContent = latest.issues.join(' ');
       warning.hidden = !latest.issues.length;
       diameterNotice.textContent = latest.notices.length
-        ? latest.notices.join(' ') + ' Bitte Status prüfen. Geschlecht und Körpergröße sind nicht berücksichtigt; dieser Hinweis sperrt die Übernahme nicht.'
+        ? latest.notices.join(' ') + (latest.notices.some(n => /\((?:ESC|ESVS) 2024\)/.test(n)) ? ' Bitte Status prüfen. Geschlecht und Körpergröße sind nicht berücksichtigt.' : '') + ' Hinweise sperren die Übernahme nicht.'
         : '';
       diameterNotice.hidden = !latest.notices.length;
       pending.textContent = get().preview.pending

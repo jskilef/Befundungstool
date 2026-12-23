@@ -2,13 +2,13 @@
 
 Audited state: commit `2222771` (version 0.1.0, with the measurement comparison). Scope: everything that produces, changes or interprets medical text — the five report builders (vessels, chest, head CT, skeleton, esophagram), the classifications, the built-in macros and templates, the instructions to AI models, and the word lists of the copy check and the measurement comparison.
 
-**The audit itself changed no application code; M01 to M04 were fixed afterwards on 23 December 2026** (see "Fixed" there; the descriptions show the state before). M05 to M14 and the low-priority points are open. All examples are synthetic. It is a technical review of the content against literature, not a clinical validation, and it does not replace review by a radiologist.
+**The audit itself changed no application code; M01 to M14 were fixed afterwards on 23 December 2026** (see "Fixed" there; the descriptions show the state before). The low-priority points and the missing content are open. All examples are synthetic. It is a technical review of the content against literature, not a clinical validation, and it does not replace review by a radiologist.
 
 ## Summary
 
 - The classifications are mostly right: Garden, Weber, Meyerding I–IV, Stanford, TEM and stenosis grades accept matching findings and refuse conflicting ones.
 - The main weakness is a different one: **normal sentences that stay in the report next to a finding that contradicts them.** The usual path leads there: press "Normalbefund", then change one structure. The report can then be transferred without any notice.
-- Three findings have high priority (M01–M03, fixed), eleven medium (M04, fixed; M05–M14). Smaller points and gaps are listed at the end.
+- Three findings have high priority (M01–M03, fixed), eleven medium (M04–M14, fixed). Smaller points and gaps are listed at the end.
 - M04 concerns the measurement comparison built on the same day: it can pair measurements from different places.
 
 How it was checked: all clinical source files read; about 250 reports generated, among them the normal preset plus one finding for each of 57 skeletal findings; M01, M02, M03, M05, M06 and M11 (in part) also reproduced by clicking through the built app.
@@ -64,16 +64,16 @@ The same applies to suspected syndesmotic injury, high or low patella and a high
 | ID | Finding | Example |
 | --- | --- | --- |
 | M04, **fixed** | The measurement comparison pairs different places as if they were the same | femoral head / condyle, para-aortic / paracaval |
-| M05 | Severe esophageal stenosis with unobstructed passage | "Hochgradige Ösophagusstenose … ungehinderte Kontrastmittelpassage in den Magen" |
-| M06 | Joint replacement, erosions, loosening and arthrosis with contradicting normal sentences | "Hüft-TEP rechts. … Erhaltener Hüftgelenkspalt." |
-| M07 | Contradicting details of a vascular occlusion | occlusion and patent stent at the same place |
-| M08 | Tension pneumothorax with a normal or wrongly shifted mediastinum | "mit Spannungshinweisen. … Mediastinalkonturen unauffällig" |
-| M09 | Interstitial edema suggested from signs that have resolved | "nicht mehr nachweisbar: Kerley-B-Linien. Die Zeichen sind mit einem interstitiellen Lungenödem vereinbar." |
-| M10 | Tube position "regelrecht" at any distance above the carina | 0.5 cm and 15 cm |
-| M11 | Anatomically impossible locations and sides are accepted | subdural haematoma in the thalamus |
-| M12 | Spine: disc and facet findings cannot name a motion segment; directions are not checked | "Osteochondrose L4", "Retrolisthesis L4 (nach ventral)" |
-| M13 | Aneurysm and ectasia without regard to the diameter | "Aneurysma der Aorta abdominalis … 22 mm", "Ektasie … 58 mm" |
-| M14 | Further pairs of findings that contradict each other (head, chest) | "Hydrozephalus" and "Altersentsprechende Weite der inneren Liquorräume" |
+| M05, **fixed** | Severe esophageal stenosis with unobstructed passage | "Hochgradige Ösophagusstenose … ungehinderte Kontrastmittelpassage in den Magen" |
+| M06, **fixed** | Joint replacement, erosions, loosening and arthrosis with contradicting normal sentences | "Hüft-TEP rechts. … Erhaltener Hüftgelenkspalt." |
+| M07, **fixed** | Contradicting details of a vascular occlusion | occlusion and patent stent at the same place |
+| M08, **fixed** | Tension pneumothorax with a normal or wrongly shifted mediastinum | "mit Spannungshinweisen. … Mediastinalkonturen unauffällig" |
+| M09, **fixed** | Interstitial edema suggested from signs that have resolved | "nicht mehr nachweisbar: Kerley-B-Linien. Die Zeichen sind mit einem interstitiellen Lungenödem vereinbar." |
+| M10, **fixed** | Tube position "regelrecht" at any distance above the carina | 0.5 cm and 15 cm |
+| M11, **fixed** | Anatomically impossible locations and sides are accepted | subdural haematoma in the thalamus |
+| M12, **fixed** | Spine: disc and facet findings cannot name a motion segment; directions are not checked | "Osteochondrose L4", "Retrolisthesis L4 (nach ventral)" |
+| M13, **fixed** | Aneurysm and ectasia without regard to the diameter | "Aneurysma der Aorta abdominalis … 22 mm", "Ektasie … 58 mm" |
+| M14, **fixed** | Further pairs of findings that contradict each other (head, chest) | "Hydrozephalus" and "Altersentsprechende Weite der inneren Liquorräume" |
 
 ### M04 — Measurement comparison
 
@@ -102,6 +102,8 @@ Recommendation: an unknown word for a place in one of the two sentences lowers t
 
 The normal sentence about motility and passage disappears only when a disturbed passage is entered separately. Any stenosis should at least remove "ungehinderte Kontrastmittelpassage"; the same goes for "Distale spitz zulaufende Einengung" and "Dilatierter Ösophagus". Also unchecked: "Hochgradige Stenose" with a lumen of 25 mm, "kurzstreckig" with a length of 150 mm, severe retention with normal emptying.
 
+**Fixed:** a stenosis, a tapered narrowing, a dilatation and contrast retained in a diverticulum shorten the sentence to "Regelrechte Ösophagusmotilität."; a disturbed passage removes it completely, as before. After an operation, a narrowing at the operated junction or retained contrast also removes the sentence about the passage there. Notices: severe stenosis with a lumen above 13 mm; "kurzstreckig" above and "langstreckig" below 2 cm; retention and emptying of a diverticulum that contradict each other.
+
 ### M06 — Skeleton: remaining normal sentences
 
 | Finding | Contradicting sentence |
@@ -115,6 +117,10 @@ The normal sentence about motility and passage disappears only when a disturbed 
 | Neuropathic osteoarthropathy (Charcot) | "Regelrechte knöcherne Stellung …", "Erhaltene Gelenkspalten" |
 | Calcific tendinopathy | "Unauffällige Weichteile" |
 
+**Fixed:** all pairs in the table, and in addition documented shortening of a fracture, a misplaced prosthesis, amputation findings and statements about consolidation. A replacement and an arthrosis of the same joint and side get a notice.
+
+For M05, M06 and the head CT there is now one table per examination, `src/builders/contradictions.js`; the text and the notice both read it. The notice names the normal sentence and the finding that removed it. `tests/engine/normal-sentences.cjs` combines every normal sentence with every selectable finding (530 details, about 16,500 combinations) and compares the result with a reviewed list. A new finding fails there until somebody has decided about it. The list shows what the program does; whether each remaining combination is right was a decision while writing it, not a clinical validation.
+
 ### M07 — Vessels: contradicting details
 
 - "Vollständiger Verschluss der A. femoralis superficialis rechts. Regelrecht durchgängiger Stent im Bereich der A. femoralis superficialis rechts." Possible only at different heights; nothing asks for them.
@@ -122,11 +128,15 @@ The normal sentence about motility and passage disappears only when a disturbed 
 - Popliteal occlusion with "kein nachweisbarer distaler Abstrom" next to "Regelrechte Darstellung der Unterschenkelarterien".
 - Aplasia together with duplication and a diameter of the same segment; a bypass from the right groin to the left tibiofibular trunk.
 
+**Fixed** as notices, without blocking: occlusion and patent stent of the same segment unless both name different sections; distal refilling with no, a mild or a moderate stenosis, or together with an absent runoff; an absent runoff next to arteries further down the same limb that are marked normal; aplasia with another variant or a diameter; a bypass to the other side that ends beyond the groin or the shoulder region. A usual crossover bypass from groin to groin gets no notice. Collaterals without a stenosis are not questioned.
+
 ### M08 to M10 — Chest
 
 - **M08:** in a tension pneumothorax the mediastinum shifts away from the affected side. "Pneumothorax rechts mit Spannungshinweisen. Nach rechts verlagertes Mediastinum." is accepted, and so are normal contours of mediastinum and diaphragm. A notice is enough; the shift can be missing in fixed lungs.
 - **M09:** `src/chest/validation.js:23` ignores the course of the single signs. Signs marked "nicht mehr nachweisbar" must not lead to the suggestion.
 - **M10:** only a tip below the carina is refused. Literature gives about 5 ± 2 cm above the carina for a neutral neck, other sources 2–6 cm; below 2 cm counts as too low. Recommended: a notice below 2 cm and above 7 cm when "regelrecht" is chosen.
+
+**Fixed:** M08 and M10 as notices. M08 appears for a mediastinum shifted to the affected side or marked normal, and for a normal or raised diaphragm on that side; it says that the shift can be missing. If the mediastinum was not assessed, there is no notice. M09: signs that are no longer detectable no longer support the suggestion.
 
 ### M11 — Impossible locations and sides
 
@@ -138,20 +148,28 @@ The normal sentence about motility and passage disappears only when a disturbed 
 
 "Lappenatelektase im linken Mittellappen" is already blocked correctly.
 
+**Fixed:** the lists offer only places that fit the type of finding. A place stored earlier stays in the text, is marked "(Lokalisation prüfen)" in the list and gets a notice. For the first cervical vertebra "Atlas" can be chosen under "Sonstige Fraktur". A finding on the other side than the examined one, a midline shift towards the bleeding or mass, and a PICC with central venous access get a notice.
+
 ### M12 — Spine
 
 - Only single vertebrae and L5/S1 can be selected. Disc and facet findings belong to a motion segment (L4/5, C5/6).
 - Scoliosis can be "nach ventral" and measured "um 25 mm"; it is defined by lateral curvature with a Cobb angle of at least 10°. There is no field for the angle.
 - Retrolisthesis "nach ventral" and spondylolisthesis "nach dorsal" are accepted.
 
+**Fixed:** disc and facet findings offer motion segments (C2/3 to L5/S1, facets also C1/2), the other findings single vertebrae. Only fitting directions are offered; scoliosis and kyphosis have a field for the Cobb angle ("Skoliose L3 (linkskonvex) mit einem Cobb-Winkel von 24°."), with a notice below 10° for scoliosis. Earlier entries such as "Osteochondrose L4" stay as they are, with a notice; saved favourites stay valid.
+
 ### M13 — Aneurysm and ectasia
 
 The builder has guideline diameters but uses them only for vessels marked normal (decision of 22 December). For the abdominal aorta the ESC guideline 2024 (section 9.2.3.1) gives "generally ≥30 mm" for an aneurysm. A notice for "Aneurysma" below or "Ektasie" at or above that value would use the numbers that are already there. No blocking: saccular aneurysms can be smaller.
+
+**Fixed** as a notice for the abdominal aorta (30 mm, ESC 2024) and the common and internal iliac arteries (18 and 8 mm, ESVS 2024), one value per vessel without a difference by sex, as decided for the other diameters. An aneurysm treated with a stent graft is left out, because it may have shrunk.
 
 ### M14 — Further contradictions
 
 - Head: hydrocephalus with "Altersentsprechende Weite der inneren Liquorräume" or with "Komprimierte innere Liquorräume"; diffuse swelling with "Altersentsprechendes Hirnparenchym"; brain edema with "Basale Zisternen frei"; hypodensity in the right MCA territory with "ASPECTS rechts: 10/10".
 - Chest: Kerley B lines or interstitial markings with "Regelrechte pulmonale Gefäßzeichnung" and without a statement about congestion.
+
+**Fixed:** the combinations of the head CT get a notice; "generalised" edema (no side and place, both sides, or diffuse) and diffuse swelling remove the normal CSF sentence. Kerley B lines, interstitial markings and the other signs of congestion remove "Regelrechte pulmonale Gefäßzeichnung"; Kerley B lines without a statement about congestion get a notice.
 
 ## Low priority
 
@@ -186,7 +204,7 @@ Not errors, but common findings that need free text: spondyloptosis (Meyerding V
 
 - No real reports and no images were used. How often these combinations occur in practice is unknown.
 - The full text of the SVS/STS document and of several guidelines was not accessible from the audit environment. Those points rest on excerpts from search results and are marked above.
-- Tests: the code is unchanged since the last full run (61 of 61 engine and browser scripts, 5 of 5 desktop scripts). None of them covers the findings above.
+- Tests: the code is unchanged since the last full run (61 of 61 engine and browser scripts, 5 of 5 desktop scripts). None of them covered the findings above; the fixes added their own (see there).
 
 ## Recommended order
 
@@ -201,7 +219,8 @@ Not errors, but common findings that need free text: spondyloptosis (Meyerding V
 - SVS/STS reporting standards for type B aortic dissections 2020: [doi 10.1016/j.jvs.2019.11.013](https://doi.org/10.1016/j.jvs.2019.11.013) (excerpts)
 - Position of the endotracheal tube: [PMC8455772](https://pmc.ncbi.nlm.nih.gov/articles/PMC8455772), [PMC29036](https://pmc.ncbi.nlm.nih.gov/articles/PMC29036), [Radiopaedia](https://www.radiopaedia.org/articles/chest-x-ray-et-tube-position-summary) (excerpts)
 - Meyerding: [PMC7170696](https://pmc.ncbi.nlm.nih.gov/articles/PMC7170696/); Garden: [Radiopaedia](https://radiopaedia.org/articles/garden-classification) (excerpts)
-- Scoliosis: [SOSORT guideline, PMC1479370](https://pmc.ncbi.nlm.nih.gov/articles/PMC1479370) (excerpts)
+- Scoliosis: [SOSORT guideline, PMC1479370](https://pmc.ncbi.nlm.nih.gov/articles/PMC1479370), [American Family Physician 2014](https://www.aafp.org/pubs/afp/issues/2014/0201/p193.html) (excerpts)
 - Thoracoabdominal aneurysms, Crawford and Safi: [Radiopaedia](https://radiopaedia.org/articles/crawford-classification) (excerpts)
+- Esophageal strictures: dysphagia from a lumen of 13 mm downwards ([StatPearls NBK542209](https://www.ncbi.nlm.nih.gov/books/NBK542209/)), simple strictures shorter than 2 cm ([PMC8079876](https://pmc.ncbi.nlm.nih.gov/articles/PMC8079876)) (excerpts, added with the fixes)
 - Esophageal diverticula: [StatPearls NBK532858](https://www.ncbi.nlm.nih.gov/books/NBK532858/), [MSD Manual](https://www.msdmanuals.com/professional/gastrointestinal-disorders/esophageal-and-swallowing-disorders/esophageal-diverticula) (excerpts)
 - Limb runoff, target arterial path in GLASS: [PMC8365864](https://pmc.ncbi.nlm.nih.gov/articles/PMC8365864) (excerpts)

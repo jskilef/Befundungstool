@@ -291,15 +291,33 @@
   // sex (user decision 2026-12-22): where a guideline gives two, the higher one, so a notice holds for both.
   // ESC 2024 (doi 10.1093/eurheartj/ehae179): Figure 5 (upper normal values), 9.2.1.1, 9.2.3.
   // ESVS 2024 (doi 10.1016/j.ejvs.2023.11.002): chapter 9. Vessels without a value in mm there have no limit.
+  // aneurysm: diameter from which the guideline speaks of an aneurysm; only where it names one.
   const diameterLimits = {
     'aortic-root': { above: 40, basis: 'oberer Normwert 40 mm (ESC 2024)' },
     'aorta-ascending': { above: 40, basis: 'oberer Normwert 40 mm (ESC 2024)' },
     'aortic-arch': { above: 37, basis: 'oberer Normwert 37 mm (ESC 2024)' },
     'aorta-descending': { above: 29, basis: 'oberer Normwert 29 mm (ESC 2024)' },
-    'aorta-abdominal': { from: 25, basis: 'ab 25 mm Kontrolle, ab 30 mm Aneurysma (ESC 2024)' },
-    'iliac-common': { from: 18, basis: 'ab 18 mm Aneurysma (ESVS 2024)' },
-    'iliac-internal': { from: 8, basis: 'ab 8 mm Aneurysma (ESVS 2024)' }
+    'aorta-abdominal': { from: 25, aneurysm: 30, basis: 'ab 25 mm Kontrolle, ab 30 mm Aneurysma (ESC 2024)' },
+    'iliac-common': { from: 18, aneurysm: 18, basis: 'ab 18 mm Aneurysma (ESVS 2024)' },
+    'iliac-internal': { from: 8, aneurysm: 8, basis: 'ab 8 mm Aneurysma (ESVS 2024)' }
   };
+
+  // Limb segments whose only inflow is the named one. Calf and forearm arteries are left out: the foot and
+  // the hand are fed by more than one of them.
+  const fedBy = {
+    popliteal: ['tibioperoneal', 'tibial-anterior', 'tibial-posterior', 'fibular', 'dorsalis-pedis', 'plantar-medial', 'plantar-lateral', 'plantar-arch'],
+    tibioperoneal: ['tibial-posterior', 'fibular'],
+    brachial: ['radial', 'ulnar', 'palmar-arch']
+  };
+  fedBy['femoral-superficial'] = ['popliteal', ...fedBy.popliteal];
+  fedBy['femoral-common'] = ['femoral-superficial', 'profunda', ...fedBy['femoral-superficial']];
+  fedBy['iliac-external'] = ['femoral-common', ...fedBy['femoral-common']];
+  fedBy['iliac-common'] = ['iliac-external', 'iliac-internal', ...fedBy['iliac-external']];
+  fedBy['aorta-abdominal'] = ['iliac-common', ...fedBy['iliac-common']];
+  fedBy.axillary = ['brachial', ...fedBy.brachial];
+  fedBy.subclavian = ['axillary', ...fedBy.axillary];
+  // Crossover bypasses end at the groin or the shoulder; one that ends further down on the other side needs a look.
+  const beyondCrossover = ['popliteal', ...fedBy.popliteal, 'brachial', ...fedBy.brachial];
 
   const clone = x => JSON.parse(JSON.stringify(x));
 
@@ -1365,11 +1383,66 @@
   // Hints for the reader only: they neither block the transfer nor enter the report text.
   function notices(raw) {
     raw = sanitize(raw);
-    return A.selectedVessels(raw.regions).flatMap(v => {
-      const f = finding(raw, v.id), limit = diameterLimits[v.baseId], mm = Number(number(f.diameter));
-      if (f.status !== 'normal' || !limit || !(mm > limit.above || mm >= limit.from)) return [];
-      return [A.label(v) + ': als unauffällig markiert, aber ' + dec(mm) + ' mm; ' + limit.basis + '.'];
+    const selected = A.selectedVessels(raw.regions), treated = aorticRecordVessels(raw);
+    const found = selected.flatMap(v => {
+      const f = finding(raw, v.id);
+      return [...diameterNotices(v, f, treated.has(v.id)), ...flowNotices(v, f, raw, selected), ...variantNotices(v, f)];
     });
+    raw.bypasses.forEach((b, i) => {
+      const from = A.byId[b.from], to = A.byId[b.to];
+      if (!from || !to || !bypassVisible(b, selected)) return;
+      if ([from, to].some(v => v.side === 'mid') || from.side === to.side || ![from, to].some(v => beyondCrossover.includes(v.baseId))) return;
+      found.push('Bypass ' + (i + 1) + ': verläuft von ' + A.label(from) + ' nach ' + A.label(to) + '; bitte die Seiten prüfen.');
+    });
+    return found;
+  }
+
+  // Official guideline values only (user decision 2026-12-22). A treated aneurysm may have shrunk below the value.
+  function diameterNotices(v, f, treated) {
+    const limit = diameterLimits[v.baseId];
+    if (!limit) return [];
+    if (f.status === 'normal') {
+      const mm = Number(number(f.diameter));
+      return mm > limit.above || mm >= limit.from ? [A.label(v) + ': als unauffällig markiert, aber ' + dec(mm) + ' mm; ' + limit.basis + '.'] : [];
+    }
+    if (f.status !== 'abnormal' || !limit.aneurysm || treated) return [];
+    return f.lesions.flatMap(l => {
+      const mm = Number(number(l.diameter) || number(f.diameter));
+      if (!mm) return [];
+      if (l.pathologies.includes('aneurysm') && mm < limit.aneurysm) return [A.label(v) + ': Aneurysma mit ' + dec(mm) + ' mm dokumentiert; ' + limit.basis + '. Sackförmige Aneurysmen können kleiner sein.'];
+      if (l.pathologies.includes('ectasia') && mm >= limit.aneurysm) return [A.label(v) + ': Ektasie mit ' + dec(mm) + ' mm dokumentiert; ' + limit.basis + '.'];
+      return [];
+    });
+  }
+
+  // Statements about an occlusion and the flow beyond it that do not fit together (medical audit 2026-12-23, M07).
+  function flowNotices(v, f, s, selected) {
+    if (f.status !== 'abnormal') return [];
+    const out = [], name = A.label(v), occluded = f.lesions.filter(l => l.stenosis === 'occlusion');
+    for (const d of f.devices.filter(d => d.patency === 'patent')) {
+      if (!occluded.some(l => !l.position || !d.position || l.position === d.position)) continue;
+      out.push(name + ': Verschluss und regelrecht durchgängiger ' + (d.kind === 'stentgraft' ? 'Stentgraft' : 'Stent') + ' sind nur in verschiedenen Abschnitten möglich; bitte bei beiden den Abschnitt angeben.');
+    }
+    for (const l of f.lesions.filter(l => l.reconstitution)) {
+      if (['none', 'mild', 'moderate'].includes(l.stenosis) && !occludedVessel(f)) {
+        out.push(name + ': distale Rekonstitution bei „' + config.stenoses.find(x => x[0] === l.stenosis)[1] + '“; sie setzt einen Verschluss oder eine höchstgradige Stenose voraus. Bitte prüfen.');
+      }
+      if ((l.runoff || f.runoff) === 'absent') out.push(name + ': distale Rekonstitution und „kein nachweisbarer Abstrom“ bitte abgleichen.');
+    }
+    if (runoffObservation(f) === 'absent') {
+      const beyond = selected.filter(x => [x.side, 'mid'].includes(v.side) && (fedBy[v.baseId] || []).includes(x.baseId) && finding(s, x.id).status === 'normal');
+      const names = [...new Set(beyond.map(x => x.name))], listed = names.length > 4 ? names.slice(0, 3).join(', ') + ' und weitere' : join(names);
+      if (beyond.length) out.push(name + ': kein nachweisbarer distaler Abstrom, aber als unauffällig markiert: ' + listed + '. Bitte abgleichen.');
+    }
+    return out;
+  }
+
+  // A segment that was never formed has neither a width nor a second variant.
+  function variantNotices(v, f) {
+    if (f.status !== 'variant' || !f.variants.includes('aplasia')) return [];
+    const others = f.variants.filter(x => !['aplasia', 'other'].includes(x)).map(x => config.variants.find(y => y[0] === x)[1]);
+    if (number(f.diameter)) others.push('Durchmesser');
+    return others.length ? [A.label(v) + ': Aplasie zusammen mit ' + join(others) + ' dokumentiert; bitte prüfen.'] : [];
   }
 
   function validate(raw) {
