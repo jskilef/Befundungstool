@@ -20,6 +20,7 @@ First version, merging radnote 1.8.0 and Report Studio 1.6.0 into one standalone
 
 ### New in the merged tool
 - Prior report in the sidebar (*Vorbefund*): paste it, read it next to the current report, click a sentence to insert it into *Vergleich* or another section. It is never sent to the AI, copied or exported.
+- Measurements of the current and the prior report are compared in the *Vorbefund* tab, with the difference and both sentences. Only clear matches are compared; *(vormals 8 mm)* can be added with one click.
 - Check when copying or exporting: a notice lists open placeholders and sides that differ between the findings and the impression, technique or clinical details, with buttons that jump to the spot. It works without AI, never changes the text or holds the copy back, and can be switched off under *Funktionen*.
 - AI Revise works per report section; proposals are applied only by explicit Replace/Append and respect frozen text and undo.
 - One settings file (`befundungstool-settings` v1), always saved password-encrypted with everything including API keys, with optional AI style notes per template. Imports radnote settings v1/v2, legacy macro files and Report Studio settings (plain and encrypted); Report Studio templates become field templates.

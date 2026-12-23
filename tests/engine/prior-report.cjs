@@ -15,6 +15,7 @@ assert.deepEqual(Prior.read(' \n\n'), []);
 // Abbreviations, dates and decimal numbers do not end a sentence. Without a full stop one is added for running text.
 assert.deepEqual(inserts('Rundherd ca. 8 mm, vgl. CT vom 12.03.2025. Zyste re. 1.5 cm\nHerz o.B.'), ['Rundherd ca. 8 mm, vgl. CT vom 12.03.2025.', 'Zyste re. 1.5 cm.', 'Herz o.B.']);
 assert.deepEqual(inserts('Rundherd, 8 mm. Kleiner Erguss, 2 cm. Mm. psoas unauffällig.'), ['Rundherd, 8 mm.', 'Kleiner Erguss, 2 cm.', 'Mm. psoas unauffällig.']);
+assert.deepEqual(inserts('Zyste in Segment 8. Hämangiom in Segment 6. TI-RADS 3. Fraktur der 8. Rippe.'), ['Zyste in Segment 8.', 'Hämangiom in Segment 6.', 'TI-RADS 3.', 'Fraktur der 8. Rippe.']);
 assert.deepEqual(inserts('- Pleuraerguss rechts\n• Rundherd links\n1. Fraktur'), ['Pleuraerguss rechts.', 'Rundherd links.', 'Fraktur.']);
 
 // A sentence keeps the heading it stands under, or its side would be lost.
@@ -22,6 +23,9 @@ assert.deepEqual(inserts('Rechtes Knie: Gonarthrose Grad II. Kein Erguss.\nLinke
   ['Rechtes Knie: Gonarthrose Grad II.', 'Rechtes Knie: Kein Erguss.', 'Linkes Knie: Z.n. TEP.', 'Linkes Knie: Regelrechte Lage.']);
 assert.deepEqual(inserts('Rechts\nACC: frei.\nACI: 50 % Stenose.\nLinks\nACC frei.'), ['Rechts: ACC: frei.', 'Rechts: ACI: 50 % Stenose.', 'Links: ACC frei.']);
 assert.deepEqual(inserts('L4/5:\nVorfall links.\nL5/S1:\nKein Vorfall.'), ['L4/5: Vorfall links.', 'L5/S1: Kein Vorfall.']);
+// Two headings in one line: the second one replaces the first.
+assert.deepEqual(inserts('HWK 5/6: Protrusion 3 mm. HWK 6/7: Vorfall links. Kein Erguss.'), ['HWK 5/6: Protrusion 3 mm.', 'HWK 6/7: Vorfall links.', 'HWK 6/7: Kein Erguss.']);
+assert.deepEqual(inserts('Rechtes Knie: Erguss. Linkes Knie: Kein Erguss. VKB intakt.'), ['Rechtes Knie: Erguss.', 'Linkes Knie: Kein Erguss.', 'Linkes Knie: VKB intakt.']);
 // It ends with the next paragraph or section; a sentence with its own side does not get a second one.
 assert.deepEqual(inserts('Linkes Knie:\n\nKein Erguss.\n\nWeichteile unauffällig.'), ['Linkes Knie: Kein Erguss.', 'Weichteile unauffällig.']);
 assert.deepEqual(inserts('Linkes Knie:\nKein Erguss.\nBeurteilung:\nKeine Fraktur.'), ['Linkes Knie: Kein Erguss.', 'Keine Fraktur.']);

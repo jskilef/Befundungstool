@@ -17,10 +17,24 @@ Der Reiter „Vorbefund“ in der Seitenleiste zeigt einen eingefügten Vorbefun
 - Ein Satz unter einer Überschrift wie „Rechtes Knie:“ oder „L4/5:“ wird mit ihr übernommen, sonst ginge die Seite verloren. Die Meldung zeigt dann den ganzen eingefügten Text. Die Überschrift gilt bis zur nächsten, bis zum nächsten Absatz oder Abschnitt. Nennt ein späterer Satz selbst eine Seite, entfällt die Seite aus der Überschrift.
 - Fehlt am Satzende ein Punkt, wird er ergänzt.
 
+## Maße vergleichen
+
+Über dem Text steht, welche Maße beide Befunde haben (`src/core/measurements.js`), zum Beispiel „8 mm → 10 mm, +2 mm (+25 %)“, immer mit beiden Sätzen. Ein Klick auf einen Satz zeigt die Stelle. Die Liste folgt beim Tippen. Alles läuft mit festen Regeln auf dem Gerät, ohne KI.
+
+- **Nichts kommt von selbst in den Befund.** *Ergänzen: (vormals 8 mm)* fügt das frühere Maß genau hinter dem aktuellen ein. Fixierter Text bleibt geschützt, *Rückgängig* geht.
+- **Der Unterschied ist gerechnet, nicht bewertet.** Es gibt keine Grenzwerte und keine Wörter wie „progredient“. Messungenauigkeit, andere Schichtdicke oder andere Messebene muss der Befunder beurteilen. Bei zwei oder drei Maßen zählt das größte.
+- **Verglichen wird nur, was eindeutig ist:** gleiche Art von Befund, gleicher Ort, gleiche Seite, und in keinem der beiden Befunde kommt etwas anderes dafür infrage. Ist eine Beschreibung ungenauer als die andere („Läsion“ und „Metastase“, Segment nur einmal genannt), steht „Nicht ganz gleich beschrieben, bitte prüfen“ dabei.
+- **Nicht verglichen** werden unter anderem: zwei Herde im selben Lappen ohne weitere Angabe, neue Herde, „< 5 mm“, „8 und 5 mm“, Kurz- gegen Langachse, Abstände („4 cm oberhalb der Karina“), Zunahmen („um 2 mm größer“), Paarorgane ohne Seitenangabe. Diese Maße bleiben unter „Nicht verglichen“ sichtbar.
+- Steht im aktuellen Befund ein früheres Maß, das nicht zum Vorbefund passt („vormals 7 mm“ statt 8 mm), weist die Liste darauf hin. Es kann auch aus einer noch älteren Untersuchung stammen.
+- Berücksichtigt werden Befund und Beurteilung, nicht „Vergleich“, Technik und klinische Angaben. Einheiten: mm, cm, ml, cm³. Winkel, Prozente, HE, SUV und Geschwindigkeiten werden nicht verglichen.
+
+**Wie zuverlässig?** Geprüft nur mit erfundenen Befunden. In 38 Verlaufsbefunden, die beim Schreiben der Regeln nicht bekannt waren, fand der erste Durchlauf 42 von 63 zusammengehörigen Maßen (67 %) und ordnete keines falsch zu. Die Lücken daraus sind zum Teil geschlossen. Außerdem wurden in 889 Befunden alle Zahlen geändert: Jedes der 1.291 verglichenen Maße gehörte zu seinem Ursprung. Falsche Zuordnungen bleiben möglich, deshalb stehen immer beide Sätze dabei.
+
+Neue Wörter brauchen in `tests/engine/measurements.cjs` ein Beispiel, das zugeordnet wird, und eines, das nicht zugeordnet werden darf.
+
 ## Grenzen
 
 - Zeilenumbrüche aus PDF-Dateien werden zusammengefügt, wenn die Zeile klein weitergeht oder die Zeilen erkennbar auf eine feste Breite umbrochen sind. Tabellen bleiben einzelne Zeilen.
-- Satzenden nach Abkürzungen und einstelligen oder zweistelligen Zahlen („TI-RADS 3. Knoten links“) sind mehrdeutig; dann bleiben zwei Sätze zusammen.
+- Satzenden nach Abkürzungen und manchen Zahlen sind mehrdeutig; dann bleiben zwei Sätze zusammen.
 - Auf Bildschirmen unter 900 px Breite steht der Vorbefund unter dem Befund statt daneben.
-- Maße werden noch nicht verglichen.
 - Übernommene Sätze beschreiben die Voruntersuchung. Ob sie für die aktuelle Untersuchung gelten, muss geprüft werden.

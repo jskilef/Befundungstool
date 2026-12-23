@@ -2,12 +2,8 @@
 // Check when copying (user request 2026-12-23): open placeholders and conflicting sides. All reports are synthetic.
 const assert = require('node:assert/strict');
 const Check = require('../../src/core/report-check.js');
-const Anatomy = require('../../src/mra/anatomy.js');
-const Vascular = require('../../src/mra/engine.js');
-const Registry = require('../../src/builders/registry.js');
-const State = require('../../src/builders/state.js');
-const Generator = require('../../src/builders/generator.js');
 const FULL_REPORTS = require('../helpers/check-reports.cjs');
+const builderReports = require('../helpers/builder-reports.cjs');
 
 const LABELS = { indication: 'Klinische Angaben', technique: 'Technik', comparison: 'Vergleich', findings: 'Befund', impression: 'Beurteilung', combined: 'Befund und Beurteilung', freestyle: 'Freier Befund' };
 const sections = texts => Object.entries(texts).map(([id, text]) => ({ id, label: LABELS[id] || id, text }));
@@ -190,54 +186,14 @@ assert(noticed / words > 0.45, `swapped side words in full reports: ${noticed} o
 
 /* Reports of the builders are consistent by construction, so every notice would be a false alarm. With the sides
    of the impression swapped, most single vascular lesions must be found. */
-let seed = 20261223;
-const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-const pick = list => list[Math.floor(random() * list.length)];
 const swap = text => text.replace(/(?<!\p{L})(rechts|links)(?!\p{L})/gu, m => (m === 'rechts' ? 'links' : 'rechts'));
 let reports = 0, swapped = 0, found = 0;
-for (let i = 0; i < 700; i++) {
-  const regions = Anatomy.regions.map(r => r.id).filter(() => random() < 0.25);
-  if (!regions.length) continue;
-  let state = Vascular.setRegions(Vascular.emptyState(), regions);
-  if (random() < 0.5) state = Vascular.markNormal(state);
-  let vessels = Anatomy.selectedVessels(regions).filter(() => random() < 0.12);
-  if (random() < 0.5) vessels = vessels.slice(0, 1);
-  for (const { id } of vessels) {
-    state = Vascular.setStatus(state, id, 'abnormal');
-    Object.assign(state.findings[id].lesions[0], { stenosis: pick(['mild', 'moderate', 'severe', 'occlusion']), position: pick(['', 'proximal', 'distal']), length: pick(['', '12']) });
-  }
-  const { befund, beurteilung } = Vascular.generate(state);
-  if (!befund || !beurteilung) continue;
+for (const { befund, beurteilung, oneSided } of builderReports()) {
   reports++;
   assert.deepEqual(quotes(sides({ findings: befund, impression: beurteilung })), [], `false alarm: ${befund} / ${beurteilung}`);
-  if (vessels.length === 1 && vessels[0].side && swap(beurteilung) !== beurteilung) {
+  if (oneSided && swap(beurteilung) !== beurteilung) {
     swapped++;
     if (sides({ findings: befund, impression: swap(beurteilung) }).length) found++;
-  }
-}
-const value = (field, state) => {
-  const options = (typeof field.options === 'function' ? field.options(state) : field.options) || [];
-  if (field.type === 'select') return random() < 0.7 && options.length ? pick(options)[0] : '';
-  if (field.type === 'multi') return options.filter(() => random() < 0.25).map(o => o[0]);
-  if (field.type === 'number') return random() < 0.4 ? String(1 + Math.floor(random() * 20)) : '';
-  if (field.type === 'bool') return random() < 0.3;
-  if (field.type === 'list') return Array.from({ length: 1 + Math.floor(random() * 2) }, () => Object.fromEntries(field.fields.map(f => [f.key, value(f, state)])));
-  return '';
-};
-for (const id of ['head', 'esophagram']) {
-  for (let i = 0; i < 500; i++) {
-    let state = State.empty(id);
-    if (random() < 0.4) state = State.preset(id, state, 'normal');
-    for (const category of Registry.get(id).categories) {
-      if (random() > 0.25) continue;
-      state.findings[category.id].status = 'abnormal';
-      for (const field of category.fields) state.findings[category.id][field.key] = value(field, state);
-    }
-    state = State.sanitize(id, state);
-    const { befund, beurteilung } = Generator.generate(id, state);
-    if (!befund || !beurteilung) continue;
-    reports++;
-    assert.deepEqual(quotes(sides({ findings: befund, impression: beurteilung })), [], `false alarm: ${befund} / ${beurteilung}`);
   }
 }
 assert(reports > 1300, `enough reports: ${reports}`);
