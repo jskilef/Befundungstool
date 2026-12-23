@@ -279,7 +279,7 @@
 
   // Sentences as [start, end]. A full stop after an abbreviation, an initial or an ordinal number does not end one
   // ("Mm." are muscles, "8 mm." are millimetres; "Segment 8." is the end, "8. Rippe" is not).
-  const ABBREVIATION = /(?:^|[^\p{L}\p{N}])(?:\p{L}|(?<!(?:Segment|RADS|Grad|Stadium|Typ|[HBLS]WK|Bild|Serie|Kellgren|Station|Level|\/)\s?)\d{1,2}|re|li|bds|aa|vv|nn|(?<!\d\s?)mm|lig|ca|max|min|ggf|bzw|vgl|evtl|inkl|ant|post|sup|inf|int|ext|comm|superf|lat|med|prox|dist|dr|nr|sog|st|zn|zw|usw)$/iu;
+  const ABBREVIATION = /(?:^|[^\p{L}\p{N}])(?:\p{L}|(?<!(?:Segment|RADS|Grad|Stadium|Typ|[HBLS]WK|Bild|Serie|Kellgren|Station|Level|\/)\s?)\d{1,2}|re|li|bds|aa|vv|nn|(?<!\d\s?)mm|lig|ca|max|min|ggf|bzw|vgl|evtl|inkl|ant|post|sup|inf|int|ext|comm|superf|lat|med|prox|dist|dr|nr|dig|proc|sog|st|zn|zw|usw)$/iu;
   function sentences(text) {
     const list = [];
     let start = 0;

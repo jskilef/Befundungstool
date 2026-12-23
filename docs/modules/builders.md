@@ -51,7 +51,7 @@ Blutungen können unabhängig mit Typ, Seite, Lokalisation, frei eingebbarer Aus
 
 ASPECTS erfasst C, L, IC, I und M1–M6 getrennt rechts und links. Erst zehn als unauffällig oder frühischämisch bewertete Regionen einer Hemisphäre erlauben einen Zahlenwert. Nicht beurteilte oder eingeschränkt beurteilbare Regionen verhindern die numerische Ausgabe. Frühe Veränderungen und ihre Regionen werden benannt; der Wert ist `10 − betroffene Regionen`. Frühischämische Angaben verdrängen widersprechende Normalformulierungen. Ein natives CT wird nicht als sicherer Ausschluss einer Frühischämie formuliert.
 
-Weitere Regeln verhindern widersprechende Verlagerungsrichtungen, fehlende Richtungs-/Größenangaben und Kombinationen aus fehlendem Masseneffekt mit Shift, Kompression oder Herniation. Drei Größen einer Raumforderung werden nur gemeinsam ausgegeben; aus Dichte/Verkalkungen wird keine Ätiologie abgeleitet. Ein dokumentierter altersentsprechender Volumenverlust ist eine ausdrückliche Auswahl.
+Raumfordernde Blutungen (raumfordernde Wirkung, Ventrikelkompression, Herniation oder Mittellinienverlagerung) verdrängen den normalen Liquorbefund wie Tumoren; statt „Keine raumfordernde Läsion“ steht dann „Keine weitere raumfordernde Läsion“, und ein Hinweis bittet, Mittellinie und Zisternen bei Bedarf gesondert zu dokumentieren. Bei einem Befund in den basalen Zisternen entfällt nur „Basale Zisternen frei“. Weitere Regeln verhindern widersprechende Verlagerungsrichtungen, fehlende Richtungs-/Größenangaben und Kombinationen aus fehlendem Masseneffekt mit Shift, Kompression oder Herniation. Drei Größen einer Raumforderung werden nur gemeinsam ausgegeben; aus Dichte/Verkalkungen wird keine Ätiologie abgeleitet. Ein dokumentierter altersentsprechender Volumenverlust ist eine ausdrückliche Auswahl.
 
 ## Röntgen-Skelett
 
@@ -65,7 +65,7 @@ Anatomiespezifische Befunde umfassen die geforderten Arthrosen, Luxationen, Pate
 
 **Klassifikationen:** Garden wird nur bei sicher beurteilbarer Schenkelhalsfraktur und passender Vollständigkeit, Impaktion/Stellung bzw. Dislokation/Fragmentkontakt ausgegeben. Weber verlangt eine passende Fibulafrakturhöhe relativ zur Syndesmose und bestätigte Beurteilbarkeit. Meyerding verlangt sicher beurteiltes ventrales Gleiten und die passende dokumentierte prozentuale Gleitstrecke. Keine Klasse wird allein aus Region oder Frakturvorhandensein errechnet.
 
-Frakturausschluss und periprothetische Fraktur werden als Konflikt erkannt. Pathologische Stellung, Fraktur, Gelenkspaltverschmälerung oder Degeneration verdrängen die entsprechenden Normaltexte. Materiallage behauptet keine mechanische Stabilität; Konsolidierung wird nur im dokumentierten Umfang beschrieben. Osteomyelitisverdächtige Merkmale ergeben keine gesicherte infektiöse Diagnose.
+Frakturausschluss und periprothetische Fraktur werden als Konflikt erkannt. Pathologische Stellung, Fraktur, Gelenkspaltverschmälerung oder Degeneration verdrängen die entsprechenden Normaltexte. Zur pathologischen Stellung zählen auch Inkongruenz der Sprunggelenkgabel, Verdacht auf Syndesmosenverletzung, Hallux valgus, Patellahoch- und -tiefstand, Humeruskopfhochstand und eine kyphotische Fehlstellung bei Wirbelkörperfraktur; „Keine Luxation“ bleibt dabei stehen. Materiallage behauptet keine mechanische Stabilität; Konsolidierung wird nur im dokumentierten Umfang beschrieben. Osteomyelitisverdächtige Merkmale ergeben keine gesicherte infektiöse Diagnose.
 
 ## Breischluck / Ösophaguspassage
 
@@ -89,7 +89,7 @@ Persönliche Favoriten speichern strukturierte Merkmale, Region und Modus. Sie e
 
 ## Tests
 
-`tests/builders-engine.cjs` prüft 43 Regel- und Modellkonstellationen: Normalbefunde, Blutungen, Mikroangiopathie, Infarkte, Hydrozephalus, Raumforderungen, Shift, ASPECTS, alle regionalen Frakturmasken, Arthrosen, Klassifikationen, Implantate, Osteomyelitisverdacht, Wirbelsäule, Reflux, Achalasie, postoperative Modi, Divertikel, Extravasation, Vergleich, Stile, manuelle Vorschau, Favoriten und Konfigurationsvalidierung.
+`tests/builders-engine.cjs` prüft 48 Regel- und Modellkonstellationen: Normalbefunde, Blutungen, Mikroangiopathie, Infarkte, Hydrozephalus, Raumforderungen, Shift, ASPECTS, alle regionalen Frakturmasken, Arthrosen, Klassifikationen, Implantate, Osteomyelitisverdacht, Wirbelsäule, Reflux, Achalasie, postoperative Modi, Divertikel, Extravasation, Vergleich, Stile, manuelle Vorschau, Favoriten und Konfigurationsvalidierung.
 
 `tests/builders-ui.cjs` prüft die tatsächliche Bedienung aller drei Module: Dropdown, Modi/Schnellzugriffe, ASPECTS, kontextabhängige Masken, manuelle Vorschau und Wiederherstellung, geschützte Übernahme/Abbruch, regionalen Zustand, Vergleich, Undo, neue Berichte, Entwürfe nach Neuladen, Favoritenübertragung in einen frischen Browser sowie mobile Dunkeldarstellung. `npm test` enthält zusätzlich sämtliche bisherigen Thorax-, MRA-, Konfigurations- und Editor-Regressionen.
 

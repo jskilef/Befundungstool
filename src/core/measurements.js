@@ -60,12 +60,12 @@
   const LESIONS = [
     ['node', /lymphkn|lymphad|lymphom|^lymph$|^LK$/i],
     ['fluid', /lymphoz|lymphoc|serom|hygrom|biliom|urinom/i],
-    ['cyst', /zyst(?!it|ekt|osk)|cyst(?!it|ect)|^IPMN$/i],
+    ['cyst', /zyst(?!it|ekt|osk)|cyst(?!it|ect)|^IPMN$/i], ['ganglion', /^ganglion(?!eur)/i],
     ['effusion', /erg[uü]ss|effusion|aszites|ascites|^SPA?E?RR?GUSS$/i],
     ['stone', /konkrement|stein(?:e[ns]?)?$|lithiasis|calcul|stones?$/i],
     ['aneurysm', /aneurysm/i],
     ['blood', /hämatom|blutung|hematoma|haemorrh|hemorrh|^(?:SDH|EDH|ICB)$/i],
-    ['shift', /mittellinien|^midline$/i], ['residual', /restharn/i],
+    ['shift', /mittellinien|^midline$/i], ['residual', /restharn/i], ['intima', /^IMT$|intima-?media/i],
     ['air', /pneumothora|^pneu$/i],
     ['abscess', /abs[zc]e[sß]|empyem|verhalt/i],
     ['hernia', /hernie|bruchpforte|bruchlücke|hernia$/i],
@@ -78,11 +78,13 @@
     ['device', /stent|schraube|coil|^clip|prothes|implantat|marknagel|tubus|katheter|^ZVK$|drainage|sonde$|catheter/i],
     ['metastasis', /metasta|filia/i], ['carcinoma', /karzinom|carcinom|malignom|^(?:HCC|CCC|RCC|NSCLC|SCLC)$/i], ['adenoma', /adenom/i],
     ['hemangioma', /hämangiom|hemangiom/i], ['myoma', /myom(?!etri)|fibroid/i], ['lipoma', /lipom/i], ['meningioma', /meningi?eom|meningiom/i],
-    ['fnh', /^FNH$|hyperplas/i], ['schwannoma', /schwannom|neurinom/i],
+    ['fnh', /^FNH$/i], ['hyperplasia', /hyperplas/i], ['schwannoma', /schwannom|neurinom/i],
     ['opacity', /konsolid|consolid|infiltrat|verschatt|verdicht|milchglas|atelekt|atelect|opacit/i],
     ['mass', /rundherd|nodul|knoten|herd(?:e[ns]?|befund\p{L}*)?$|raumford|läsion|lesion|tumor|formation|^mass(?:es)?$/iu]
   ];
-  const SOLID = ['metastasis', 'carcinoma', 'adenoma', 'hemangioma', 'myoma', 'lipoma', 'meningioma', 'fnh', 'schwannoma', 'polyp', 'node', 'opacity'];
+  const SOLID = ['metastasis', 'carcinoma', 'adenoma', 'hemangioma', 'myoma', 'lipoma', 'meningioma', 'fnh', 'hyperplasia', 'schwannoma', 'polyp', 'node', 'opacity'];
+  // The only hyperplasia at home in the liver; that of the thymus or prostate is another finding.
+  const FOCAL_NODULAR = /fo[kc]al\p{L}*[\s-]+nodul\p{L}*\s+$/iu;
   const NO_PLACE = ['shift', 'residual']; // there is only one
   const HOME = { myoma: 'uterus', fnh: 'liver' };
   const PLURAL = /(?:rundherde|herde|knoten(?=\s+bis)|noduli|zysten|läsionen|metastasen|filiae|konkremente|steine|tumoren|raumforderungen|hämangiome|adenome|myome|polypen|nodules|cysts|lesions|metastases|stones)[nrs]?(?!\p{L})/iu;
@@ -130,13 +132,17 @@
     ['mediastinum', 'mediastin\\p{L}*'],
     ['supraclavicular', 'supra[ck]lavi[ck]ul\\p{L}*'],
     ['neck', '[zc]ervi[ck]al\\p{L}*'], ['nape', 'nu[ck]hal\\p{L}*'], ['submandibular', 'submandibul\\p{L}*'],
-    ['paraaortic', 'para-?aort\\p{L}*|interaorto\\p{L}*|para[ck]aval\\p{L}*'],
+    ['interaortocaval', 'inter-?aorto-?[ck]aval\\p{L}*'], ['paracaval', 'para-?[ck]aval\\p{L}*'], ['paraaortic', 'para-?aort\\p{L}*'],
     ['retroperitoneum', 'retroperitone\\p{L}*'],
     ['mesentery', 'mesenteri\\p{L}*'],
+    // The nodes are named after the vessel they lie at.
+    ['externalIliac', '(?:para|)iliakal\\p{L}*[\\s-]+extern\\p{L}*|extern\\p{L}*[\\s-]+(?:para|)iliakal\\p{L}*'],
+    ['internalIliac', '(?:para|)iliakal\\p{L}*[\\s-]+intern\\p{L}*|intern\\p{L}*[\\s-]+(?:para|)iliakal\\p{L}*'],
+    ['commonIliac', '(?:para|)iliakal\\p{L}*[\\s-]+[ck]ommun\\p{L}*|[ck]ommun\\p{L}*[\\s-]+(?:para|)iliakal\\p{L}*'],
     ['iliacNodes', '(?:para|)iliakal\\p{L}*|iliac'],
     ['peritoneum', 'peritone\\p{L}*'],
     ['pituitary', 'Hypophys\\p{L}*|Sella|pituitary'],
-    ['pons', 'Pons|Hirnstamm\\p{L}*|brainstem'],
+    ['pons', 'Pons|pontin\\p{L}*'], ['midbrain', 'Mesen[cz]ephal\\p{L}*|Mittelhirn\\p{L}*|midbrain'], ['medulla', 'Medulla\\s+oblongata'], ['brainstem', 'Hirnstamm\\p{L}*|brainstem'],
     ['cerebellopontine', 'Kleinhirnbrückenwinkel\\p{L}*|KHBW'],
     ['ventricle', 'dritte\\p{L}*\\s+Ventrikel\\p{L}*|(?:III\\.|3\\.)\\s+Ventrikel\\p{L}*'],
     ['isthmus', 'Isthmus'],
@@ -150,7 +156,7 @@
     ['joint', 'Gelenk\\p{L}*'],
     ['umbilicus', 'Nabel\\p{L}*|umbili[ck]\\p{L}*'],
     ['hiatus', 'Hiatus\\p{L}*|hiatal'],
-    ['knee', 'Baker'],
+    ['knee', 'Baker\\p{L}*'],
     ['subcutis', 'sub[ck]utan\\p{L}*|Subkutis']
   ].map(([id, words]) => [id, all(words)]);
   // A part also means the whole. The whole alone may be any of its parts: no pair, but it could be the same lesion.
@@ -160,7 +166,9 @@
     pancreas: ['pancreasHead', 'pancreasBody', 'pancreasTail', 'pancreaticDuct'],
     liver: ['liverLobe', 'gallbladder', 'bileDuct'],
     mediastinum: ['paratracheal', 'subcarinal', 'prevascular', 'hilum'],
-    retroperitoneum: ['paraaortic'],
+    retroperitoneum: ['paraaortic', 'interaortocaval', 'paracaval'],
+    iliacNodes: ['commonIliac', 'externalIliac', 'internalIliac'],
+    brainstem: ['pons', 'midbrain', 'medulla'],
     thyroid: ['isthmus'],
     smallBowel: ['duodenum', 'jejunum', 'ileum'],
     colon: ['cecum', 'colonAscending', 'colonTransverse', 'colonDescending', 'sigmoid', 'rectum'],
@@ -181,8 +189,23 @@
     ['ray', /(?<!\p{L})(?:MFK|MHK|Metatarsal\p{L}*|Metakarpal\p{L}*|Os\s+meta\p{L}+|Dig(?:itus|\.)|Strahl|PIP|DIP|MCP|MTP)\s?(\d|[IVX]+)(?!\p{L}|\d)/gu],
     ['station', /(?<!\p{L})(?:Station|Level)\s?(\d{1,2}[RL]?|[IVX]+[ab]?)(?!\p{L})/gu]
   ];
-  // Parts that the word for the organ would hide ("Nierenbecken" is also a kidney).
-  const ORGAN_PARTS = [['pelvis', 'Nierenbecken\\p{L}*|pyelo\\p{L}*|renal pelvis'], ['calyx', '\\p{L}*kelch\\p{L}*|caly[xc]\\p{L}*'], ['inner', 'Innenknöchel\\p{L}*'], ['outer', 'Außenknöchel\\p{L}*']].map(([id, words]) => [id, all(words)]);
+  // Parts that the word for the organ or bone would hide ("Nierenbecken" is also a kidney, "Femurkopf" also a femur).
+  const BONE = '(?:Femur|Oberschenkel|Schenkel|Hüft|Humerus|Oberarm|Radius|Speichen|Ulna|Ellen|Tibia|Schienbein|Fibula|Wadenbein|Talus|Mittelfuß|Mittelhand|Metatarsal\\p{Ll}*|Metakarpal\\p{Ll}*|MFK|MHK)-?';
+  const ORGAN_PARTS = [
+    ['pelvis', 'Nierenbecken\\p{L}*|pyelo\\p{L}*|renal pelvis'], ['calyx', '\\p{L}*kelch\\p{L}*|caly[xc]\\p{L}*'],
+    ['inner', 'Innenknöchel\\p{L}*|Malleolus\\s+(?:medialis|tibialis)|medial malleolus'], ['outer', 'Außenknöchel\\p{L}*|Malleolus\\s+(?:lateralis|fibularis)|lateral malleolus'],
+    ['head', `${BONE}(?:kopf|köpfchen)\\p{L}*|Caput\\s+(?:femoris|humeri|radii|fibulae|tali|ulnae)|(?:femoral|humeral|radial|fibular) head`],
+    ['neck', `(?:${BONE}|Gallenblasen|Blasen)hals\\p{L}*|Collum\\s+(?:femoris|humeri|radii|tali)|(?:femoral|humeral|radial) neck`],
+    ['shaft', `${BONE}(?:schaft|diaphyse)\\p{L}*|Schaft\\p{L}*|Diaphys\\p{L}*|(?:femoral |humeral |tibial )?shaft`],
+    ['metaphysis', '\\p{L}*metaphys\\p{L}*'], ['epiphysis', '\\p{L}*epiphys\\p{L}*'],
+    ['epicondyle', '\\p{L}*epi[kc]ond[yi]l\\p{L}*'], ['condyle', '(?!\\p{L}*epi[kc])\\p{L}*[kc]ond[yi]l\\p{L}*'],
+    ['trochanter', '\\p{L}*trochanter\\p{L}*'], ['tubercle', 'Tubercul\\p{L}*|Tuberkul\\p{L}*|greater tuberosity|lesser tuberosity'], ['pilon', 'Pilon(?:\\s+tibiale)?'], ['olecranon', 'Ole[kc]ranon\\p{L}*'],
+    ['fundus', '\\p{L}*fundus\\p{L}*'], ['cervix', '(?:Uterus)?[zc]ervix\\p{L}*|Portio'], ['corpus', '(?:Uterus|Magen|Gallenblasen)?[kc]orpus(?!\\s+(?:callosum|luteum|pan[ck]reatis|vertebrae))'], ['antrum', '\\p{L}*antrum\\p{L}*'], ['cardia', '(?:Magen)?[kc]ardia'],
+    ['anteriorWall', '\\p{L}*vorderwand\\p{L}*|anterior wall'], ['posteriorWall', '\\p{L}*hinterwand\\p{L}*|posterior wall'], ['sideWall', '\\p{L}*seitenwand\\p{L}*|lateral wall'], ['roof', '\\p{L}*blasendach\\p{L}*'], ['floor', '\\p{L}*blasenboden\\p{L}*'],
+    ['peripheralZone', 'periphere\\p{L}*\\s+Zone|PZ|peripheral zone'], ['transitionZone', '(?:Transitions|Übergangs)zone\\p{L}*|TZ|transition(?:al)? zone'], ['centralZone', 'zentrale\\p{L}*\\s+Zone|central zone'],
+    ['caudate', '(?:Nucleus\\s+)?caudatus|Caudatum|Kaudatum|Kaudatuskopf|caudate'], ['putamen', 'Putamen'], ['pallidum', '(?:Globus\\s+)?Pallidu[ms]'],
+    ['baker', 'Baker\\p{L}*'], ['meniscus', '\\p{L}*menis[ck]\\p{L}*']
+  ].map(([id, words]) => [id, all(words)]);
   const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10 };
   const seriesValues = text => (text.match(/\d+[RLab]?|[IVX]+[ab]?|(?:HWK|BWK|LWK|SWK|Th|L|C)\s?\d+/gu) || []).map(v => {
     const [, roman, letter] = /^([IVX]+)([ab]?)$/.exec(v) || [];
@@ -191,7 +214,7 @@
   const OPPOSITES = [
     ['api[kc]al\\p{L}*|apex|spit?ze\\p{L}*', 'basal\\p{L}*'], ['ventral\\p{L}*|anterior\\p{L}*|vordere\\p{L}*', 'dorsal\\p{L}*|posterior\\p{L}*|hintere\\p{L}*'],
     ['medial\\p{L}*', 'lateral\\p{L}*'], ['zentral\\p{L}*|perihil\\p{L}*|central', 'peripher\\p{L}*|subpleural\\p{L}*'], ['[kc]rani?al\\p{L}*', '[kc]audal\\p{L}*'],
-    ['proximal\\p{L}*', 'distal\\p{L}*'], ['\\p{L}*oberpol\\p{L}*|obere\\p{L}*|oben|upper', '\\p{L}*unterpol\\p{L}*|untere\\p{L}*|unten|lower|interpolar\\p{L}*'], ['äußere\\p{L}*|außen|outer', 'innere\\p{L}*|innen|inner'],
+    [`proximal\\p{L}*|(?:${BONE}(?:kopf|köpfchen|hals)|Pertrochanter|Ole[kc]ranon)\\p{L}*`, `distal\\p{L}*|(?:Femur|Humerus|Oberschenkel)-?[kc]ond[yi]l\\p{L}*|Epi[kc]ond[yi]l\\p{L}*|Pilon`], ['\\p{L}*oberpol\\p{L}*|obere\\p{L}*|oben|upper', '\\p{L}*unterpol\\p{L}*|untere\\p{L}*|unten|lower|interpolar\\p{L}*'], ['äußere\\p{L}*|außen|outer', 'innere\\p{L}*|innen|inner'], ['tiefe\\p{L}*|profund\\p{L}*|deep', 'oberflächlich\\p{L}*|superfi[zc]ial\\p{L}*'], ['major|majus|greater', 'minor|minus|lesser'], ['mittlere\\p{L}*|mid(?:dle)?', '(?:ober|unter)e\\p{L}*|\\p{L}*(?:ober|unter)pol\\p{L}*|upper|lower'],
     ['infraren\\p{L}*', 'supraren\\p{L}*|juxtaren\\p{L}*|pararen\\p{L}*']
   ].map(pair => pair.map(word));
 
@@ -226,13 +249,34 @@
   const DENIED = /(?:(?<=[,;])[^,;\d]*)?(?<!\p{L})(?:kein\p{L}*|ohne|no|without)\s(?:(?!\s(?:und|sowie|aber|and|but)\s)[^,;.])*|(?<=[,;])[^,;\d]*(?<!\p{L})(?:unauffällig|regelrecht|frei|normal|unremarkable)(?!\p{L})[^,;\d]*$/giu;
 
   // Nouns the lists do not know ("Bulla", "Divertikel") must be the same in both reports.
-  const COMMON = word('(?:(?:Ober|Unter)pol|Kelch|Zone|Zentimeter|Millimeter|Durchmesser|Größe|Ausdehnung|Ausmaß|Maß|Maße|Kaliber|Weite|Volumen|Anteil|Bereich|Projektion|Höhe|Seite|Ebene|Lage|Nähe|Bild|Serie|Ima|Schicht|Verlauf|Kontrolle|Vergleich|Verdacht|Zustand|Uhr|Messung|Achse|Pol|Drittel|Abschnitt|Lappen|Quadrant|Segment|Station|Level|Monat|Jahr|Woche|Tag|Dichte|Rand|Kontur|Kontakt|Zeichen|Ausläufer|Aufnahme|Anreicherung|DD|HE|HU|CT|MRT|KM|Tumor|Diameter|Size)\\p{L}*|\\p{L}*[Ww]and(?:dicke|stärke|verdickung|ung)?|[HBLS]WK|IMA|MCL|SAD|KAD|LAD|FKDS|PET|ADC|DWI|ECS');
+  const COMMON = word('(?:(?:Ober|Unter)pol|Kelch|Zone|Zentimeter|Millimeter|Durchmesser|Größe|Ausdehnung|Ausmaß|Maß|Maße|Kaliber|Weite|Volumen|Anteil|Bereich|Projektion|Höhe|Seite|Ebene|Lage|Nähe|Bild|Serie|Ima|Schicht|Verlauf|Kontrolle|Vergleich|Verdacht|Zustand|Uhr|Messung|Achse|Pol|Drittel|Abschnitt|Lappen|Quadrant|Segment|Station|Level|Monat|Jahr|Woche|Tag|Dichte|Rand|Kontur|Kontakt|Zeichen|Ausläufer|Aufnahme|Anreicherung|MRT|Tumor|Diameter|Size)\\p{L}*|DD|HE|HU|CT|KM|\\p{L}*[Ww]and(?:dicke|stärke|verdickung|ung)?|[HBLS]WK|IMA|MCL|SAD|KAD|LAD|FKDS|PET|ADC|DWI|ECS');
   // The first word of a sentence is only taken for a noun if it does not look like an adjective or adverb.
   const NOUN = /(?:sehne|zele|cele|itis|ose|ung|keit|tion|ismus|spalte?|drüse|muskel|kapsel|scheibe|platte)$/i;
   const OPENING = /(?:e|er|es|en|em|et|ert|ant|ig|ich|ell|al|hin|dem|zu|ch|zt|rt|it)$/;
   function nouns(text) {
-    const first = text.search(/\p{L}/u);
+    const first = text.search(/[\p{L}·]/u); // ·: a word that was recognised
     return [...new Set(find(text, /(?<!\p{L})(?:\p{Lu}\p{Ll}{3,}|\p{Lu}{3,6}(?!\p{L}))/gu).filter(m => !COMMON.test(m[0]) && !(m.index === first && OPENING.test(m[0]) && !NOUN.test(m[0]))).map(m => m[0].toLowerCase().replace(/(?:en|e|s|n)$/, '')))].sort();
+  }
+
+  /* Places the lists do not know ("im Os lunatum", "der Subscapularissehne", "subserös"). They are not understood, only
+     compared: one report without them is less exact, two different ones are no pair (medical audit 2026-12-23, M04). */
+  const LATIN = /(?<!\p{L})(?:Os|Ossa|Mm?\.|Musculus|Nn?\.|Nervus|Aa?\.|Arteria|Vv?\.|Vena|Lig\.|Ligamentum|Gyrus|Sulcus|Nucleus|Pro[zc]essus|Proc\.|Tuber(?:ositas)?|Corpus|Crus|Fossa|Foramen|Canalis|Sinus|Plexus|Ductus|Fissura|Fascia|Bursa|Recessus|Septum|Truncus|Pars|Facies|Fornix|Lobulus)\s+(?:\p{L}{3,})(?:\s+(?:maximus|medius|minimus|longus|brevis|lateralis|medialis|superior|inferior|intermedium|laterale|mediale))?/gu;
+  const TOPOGRAPHIC = /(?<!\p{L})(?:para|peri|retro|sub|supra|infra|inter|intra|prä|epi|endo|extra|juxta|trans)-?\p{Ll}{3,}(?:al|är|ar|ös|isch)(?:e[rsnm]?)?(?!\p{L})|(?<!\p{L})(?:glute|femor|tibi|perone|radi|lumb|sakr|thorak|stern|kost|trache|bronchi|nas|or|ankt|buk|lingu|kortik|sept|atri|ventrikul|trochle|patell|plant|palm|vol|uln|fibul|medull|mandibul|maxill|alveol|valvul)(?:al|är|ar)(?:e[rsnm]?)?(?!\p{L})/giu;
+  // "of the right talus": English nouns are not capitalised.
+  const ENGLISH = /(?<!\p{L})(?:of|in|at|along|within)\s+the\s+((?:(?!(?:of|in|on|at|and|with|to|is|has|measuring|which)\s)[\p{Ll}·-]+(?:\s+|(?=[.,;]|$))){1,4})/gu;
+  const NO_ENGLISH = word('right|left|both|region|aspects?|level|portion|area|side|part|lateral|medial|current|previous|prior|interval|study|examination|comparison|same|known|size|bilateral|third|largest|lesions?|mass|measured|tendon');
+  const NO_TOPOGRAPHY = /^(?:perifo[kc]al|periläsion|perinodul|intraläsion|subsolid|subakut|subtotal|subtil|inter(?:mitt|medi|vall|stiti)|intra(?:ven|vasal|vital|zellul)|trans(?:versal|ient)|para(?:llel|klin)|epithel|endothel|endoskop|prä(?:operativ|therap|exist|liminar))/iu;
+  const NO_SPOT = word('zwei|drei|vier|fünf|Retraktion|\\p{L}*RADS|\\p{L}*therapie|Radiatio|Beurteilung|Befund|Sehne|Muskel|Knochen|Weichteile|Parenchym|Gewebe|Enlarged|Unchanged|Stable|There');
+  // "mit Spikulae", "ohne Ödem", "nach Radiatio", "DD Hämangiom": a remark, no place.
+  const REMARK = /(?<!\p{L})(?:mit|ohne|durch|nach|DD|Verdacht\s+auf|V\.\s?a\.|Zeichen|with|without)\s+(?:(?!(?:i[mn]|a[mn]|auf|de[sr]|vo[mn]|bei|zu[mr]|of|at)\s)\p{Ll}[\p{L}-]*\s+){0,3}(?:·+|\p{Lu}[\p{L}-]+)(?:(?:,|\s+und|\s+sowie|\s+and)\s+(?:\p{Ll}[\p{L}-]*\s+){0,2}\p{Lu}[\p{L}-]+)*/gu;
+  function spots(text) {
+    let left = text.replace(REMARK, m => ' '.repeat(m.length));
+    const list = [];
+    left = left.replace(LATIN, m => { list.push(m.toLowerCase().replace(/[^\p{L}]+/gu, ' ')); return ' '.repeat(m.length); });
+    for (const [word] of find(left, TOPOGRAPHIC)) if (!NO_TOPOGRAPHY.test(word) && !OPPOSITES.some(pair => pair.some(p => p.test(word)))) list.push(word.toLowerCase().replace(/e[rsnm]?$/, ''));
+    left = left.replace(/[\p{L}-]+/gu, w => (NO_SPOT.test(w) || AXES.some(([, p]) => p.test(w)) ? ' '.repeat(w.length) : w));
+    for (const [, words] of find(left, ENGLISH)) for (const [w] of find(words, /\p{L}{4,}/gu)) if (!NO_ENGLISH.test(w) && !OPPOSITES.some(pair => pair.some(p => p.test(w)))) list.push(w);
+    return [...new Set([...list, ...nouns(left)])];
   }
 
   /* ---- One piece of text: which finding, where ---- */
@@ -249,7 +293,7 @@
     const own = tokens.filter(t => t.places && t.places.some(id => PLACES.some(([x]) => x === id)));
     const kept = tokens.filter(t => own.includes(t) || !t.places || !own.some(o => o.start <= t.start && o.end >= t.end));
     for (const m of find(text, /[\p{L}\p{N}-]+/gu)) {
-      const kinds = LESIONS.filter(([, pattern]) => pattern.test(m[0])).map(([id]) => id);
+      const kinds = LESIONS.filter(([, pattern]) => pattern.test(m[0])).map(([id]) => (id === 'hyperplasia' && FOCAL_NODULAR.test(text.slice(0, m.index)) ? 'fnh' : id));
       if (kinds.length) kept.push({ lesion: kinds.includes('node') ? ['node'] : kinds, start: m.index, end: m.index + m[0].length });
     }
     for (const [value, pattern] of ORGAN_PARTS) for (const m of find(text, pattern)) kept.push({ series: 'part', values: [value], start: m.index, end: m.index + m[0].length });
@@ -275,7 +319,7 @@
     const series = {};
     for (const t of inside) if (t.series) series[t.series] = union([series[t.series] || [], t.values]);
     const words = OPPOSITES.map(([a, b]) => (a.test(plain) ? 1 : 0) + (b.test(plain) ? 2 : 0));
-    return { lesion, places, sides: sides.length > 1 ? sides.filter(s => s !== 'both' && s !== 'any') : sides, series, words, nouns: nouns(other.slice(start, end)), plain };
+    return { lesion, places, sides: sides.length > 1 ? sides.filter(s => s !== 'both' && s !== 'any') : sides, series, words, nouns: nouns(other.slice(start, end)), spots: spots(other.slice(start, end)), plain };
   }
   /* Several findings in one stretch: "Pleuraerguss 4 cm mit Atelektase" measures the one before, "Zyste mit 5 mm großem
      Konkrement" the one right after. */
@@ -292,15 +336,17 @@
     return before.places.length && stop >= 0 ? { ...info, places: summary(about, from, size.end + stop).places } : info;
   }
   const placed = info => info.places.length || info.sides.length;
+  const parts = info => [...(info.series.part || []), ...info.spots];
   const merge = (a, b) => ({
     lesion: a.lesion.length ? a.lesion : b.lesion, places: union([a.places, b.places]), sides: a.sides.length ? a.sides : b.sides,
-    series: { ...b.series, ...a.series }, words: a.words.map((w, i) => w || b.words[i]), nouns: a.lesion.length || b.lesion.length ? [] : union([a.nouns, b.nouns]), plain: a.plain
+    series: { ...b.series, ...a.series, part: (parts(a).length ? a : b).series.part }, words: a.words.map((w, i) => w || b.words[i]), nouns: a.lesion.length || b.lesion.length ? [] : union([a.nouns, b.nouns]), spots: (parts(a).length ? a : b).spots, plain: a.plain
   });
 
   // "Leber: Zyste 9 mm. Milz 12 cm.": the heading adds its place unless the text names another one; "L4/5:" always counts.
   function under(info, heading) {
     const fits = id => id.startsWith('level ') || info.places.includes(id) || info.places.some(x => (PARTS[id] || []).includes(x));
-    return merge(info, info.places.length ? { ...heading, places: heading.places.filter(fits) } : heading);
+    const both = merge(info, info.places.length ? { ...heading, places: heading.places.filter(fits) } : heading);
+    return { ...both, series: { ...both.series, part: info.series.part || heading.series.part }, spots: union([info.spots, heading.spots]) };
   }
 
   /* Which words between two measurements belong to which: "8 mm Rundherd rechts und 5 mm Rundherd links",
@@ -397,7 +443,7 @@
 
   // The same thing? 3: named alike, 2: one report is less exact, 1: cannot be excluded, 0: something else.
   function alike(a, b) {
-    return Math.min(a.unsure || b.unsure ? 1 : a.assumed || b.assumed ? 2 : 3, sameFinding(a, b), samePlace(a.info, b.info, a), sameSide(a, b), sameDetail(a.info, b.info, organ(a)), a.direction === b.direction ? 3 : a.direction && b.direction ? 0 : 1);
+    return Math.min(a.unsure || b.unsure ? 1 : a.assumed || b.assumed ? 2 : 3, sameFinding(a, b), samePlace(a.info, b.info, a), sameSide(a, b), sameDetail(a.info, b.info, organ(a)), samePart(a.info, b.info, organ(a)), a.direction === b.direction ? 3 : a.direction && b.direction ? 0 : 1);
   }
   const organ = item => !item.info.lesion.length && !item.info.nouns.length && item.info.places.some(id => ORGANS.has(id));
   function sameFinding(a, b) {
@@ -415,6 +461,7 @@
     if (organ(a) && m.length || organ(b) && n.length) return 0;
     return n.length && String(n) === String(m) ? 3 : 1;
   }
+  const shared = (a, b) => Object.keys(a.series).some(id => a.series[id] && b.series[id]);
   const exact = ids => ids.filter(id => !(PARTS[id] || []).some(part => ids.includes(part)));
   function samePlace(a, b, item) {
     if (a.lesion.some(id => NO_PLACE.includes(id))) return 3;
@@ -423,12 +470,12 @@
       // "Lymphknoten Level II links", "Knoten rechts kaudal": described alike, just without the organ.
       // "Rundherd rechts" and "Läsion rechts basal" may be in two organs.
       const sides = a.sides.length && b.sides.length && String(a.words) === String(b.words) && String(Object.keys(a.series)) === String(Object.keys(b.series));
-      if (Object.keys(a.series).some(id => b.series[id]) || sides && a.words.some(Boolean)) return 3;
+      if (shared(a, b) || sides && a.words.some(Boolean)) return 3;
       return sides || a.nouns.length && String(a.nouns) === String(b.nouns) ? 2 : 1;
     }
     // "Hämangiom in Segment 7" and "Leber: Hämangiom Segment VII"; "Zyste in Segment 7" is not in the pancreas.
     if (!x.length || !y.length) {
-      if (Object.keys(a.series).some(id => b.series[id])) return 2;
+      if (shared(a, b)) return 2;
       return (a.series.segment || b.series.segment) && ![...x, ...y].some(id => SEGMENTED.has(id)) ? 0 : 1;
     }
     const within = (p, q) => p.every(id => q.includes(id));
@@ -452,7 +499,7 @@
     let level = 3;
     for (const id of new Set([...Object.keys(a.series), ...Object.keys(b.series)])) {
       const [x, y] = [a.series[id], b.series[id]];
-      // "Niere 11 cm" and "Nierenbecken 9 mm" are two measurements, "Zyste der Niere" and "Zyste am Kelch" may be one.
+      if (id === 'part') continue;
       if (!x || !y) level = Math.min(level, organ ? 1 : 2);
       else if (!x.some(v => y.some(w => v === w || parseInt(v) === parseInt(w) && (v.length !== w.length)))) return 0;
       else if (String([...x].sort()) !== String([...y].sort())) level = Math.min(level, 2);
@@ -464,6 +511,17 @@
       level = Math.min(level, 2);
     }
     return level;
+  }
+
+  // Named parts ("Femurkopf", "Femurschaft") and places the lists do not know ("Os lunatum").
+  function samePart(a, b, organ) {
+    const [x, y] = [a.series.part || [], b.series.part || []], overlap = (p, q) => p.some(id => q.includes(id));
+    // "Niere 11 cm" and "Nierenbecken 9 mm" are two measurements, "Zyste der Niere" and "Zyste am Kelch" may be one.
+    if (organ) return String([...x].sort()) === String([...y].sort()) ? 3 : x.length && y.length ? 0 : 1;
+    if (x.length && y.length && !overlap(x, y)) return 0;
+    // What only one of them names: "Vorderhorn" and "Hinterhorn" of the same meniscus are two places.
+    const [p, q] = [[...parts(a), ...exact(a.places)], [...parts(b), ...exact(b.places)]], only = (list, other) => list.some(id => !other.includes(id));
+    return only(p, q) && only(q, p) ? 1 : only(p, q) || only(q, p) ? 2 : 3;
   }
 
   const comparable = (a, b) => a.quantity === b.quantity && a.axis === b.axis;

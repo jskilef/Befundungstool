@@ -1539,7 +1539,11 @@
     }
   }
 
+  const occludedVessel = f => f.lesions.some(l => l.stenosis === 'occlusion') || f.devices.some(d => d.patency === 'occluded');
+
   // A runoff count requires explicit distal-runoff observations on all three named calf arteries.
+  // Only arteries without an occlusion count: runoff is flow that continues through the calf. One that
+  // refills beyond its occlusion is named, not counted (user decision 2026-12-23, medical audit M02).
   function calfRunoff(s, selected) {
     const texts = [], covered = new Set(), summary = [];
     for (const side of ['r', 'l']) {
@@ -1548,19 +1552,22 @@
       const known = ids.map(id => finding(s, id))
         .every(f => ['normal', 'abnormal'].includes(f.status) && ['patent', 'absent'].includes(runoffObservation(f)));
       if (!known) continue;
-      const patentIds = ids.filter(id => runoffObservation(finding(s, id)) === 'patent');
+      const perfused = ids.filter(id => runoffObservation(finding(s, id)) === 'patent');
+      const patentIds = perfused.filter(id => !occludedVessel(finding(s, id)));
+      const refilled = perfused.filter(id => !patentIds.includes(id));
       const patent = patentIds.length;
+      const beyond = refilled.length ? '; ' + join(refilled.map(id => A.byId[id].name)) + ' distal ' + (refilled.length > 1 ? 'der Verschlüsse' : 'des Verschlusses') + ' durchgängig' : '';
       const text = (side === 'r' ? 'Rechts' : 'Links') + ' ' + [
-        'kein Unterschenkelabstrom nachweisbar',
+        refilled.length ? 'kein durchgehender Unterschenkelabstrom' : 'kein Unterschenkelabstrom nachweisbar',
         'eingefäßiger Unterschenkelabstrom',
         'zweigefäßiger Unterschenkelabstrom',
         'dreigefäßiger Unterschenkelabstrom'
       ][patent];
       const patentNames = patentIds.map(id => A.byId[id].name);
-      const via = (patentNames.length ? ' über ' + join(patentNames) : '') + '.';
+      const via = (patentNames.length ? ' über ' + join(patentNames) : '') + beyond + '.';
       texts.push({ side, text: text + via, bare: cap(text.replace(/^(Rechts|Links) /, '')) + via });
       ids.forEach(id => covered.add(id));
-      summary.push({ text: text + '.', priority: patent < 3 ? 82 : 5 });
+      summary.push({ text: text + beyond + '.', priority: patent < 3 ? 82 : 5 });
     }
     return { texts, covered, summary };
   }
