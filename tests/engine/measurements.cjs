@@ -67,7 +67,23 @@ const NEVER = [
   ['Knoten links 11 mm.', 'Rundherd links Segment 6, 4 mm.', ''],
   ['Tumor am linken Hilus, 45 mm, mit Ummauerung des Oberlappenbronchus.', 'Rundherd im linken Oberlappen, 12 mm.', ''],
   ['Neue Metastase im rechten Oberlappen, 5 mm, sowie im linken Unterlappen, 7 mm.', 'Metastase im linken Unterlappen 6 mm.', ''],
-  ['Leber: Homogen. Zyste der rechten Niere 3 cm.', 'Leberzyste 2 cm.', '']
+  ['Leber: Homogen. Zyste der rechten Niere 3 cm.', 'Leberzyste 2 cm.', ''],
+  // Medical audit 2026-12-23, M04: parts of one bone or organ, and neighbours with a shared name
+  ['Läsion im Femurkopf rechts 15 mm.', 'Läsion im Femurkondylus rechts 14 mm.', ''], ['Läsion im Humeruskopf links 15 mm.', 'Läsion im Humerusschaft links 14 mm.', ''],
+  ['Läsion im Femurkopf rechts 15 mm.', 'Läsion im distalen Femur rechts 14 mm.', ''], ['Läsion im Trochanter major rechts 15 mm.', 'Läsion im Trochanter minor rechts 14 mm.', ''],
+  ['Läsion im Innenknöchel links 15 mm.', 'Läsion im Malleolus lateralis links 14 mm.', ''], ['Femurkopf rechts: Läsion 15 mm.', 'Femurschaft rechts: Läsion 14 mm.', ''],
+  ['Läsion im Os ilium rechts 15 mm.', 'Läsion im Os ischii rechts 14 mm.', ''], ['Läsion im Os naviculare rechts 15 mm.', 'Läsion im Os cuboideum rechts 14 mm.', ''],
+  ['Läsion Grundphalanx Dig. 3 links 15 mm.', 'Läsion Mittelphalanx Dig. 4 links 14 mm.', ''], ['Metastase im Wirbelkörper LWK 3, 15 mm.', 'Metastase im Processus spinosus LWK 3, 14 mm.', ''],
+  ['Myom im Fundus 15 mm.', 'Myom an der Zervix 14 mm.', ''], ['Myom an der Vorderwand 15 mm.', 'Myom an der Hinterwand 14 mm.', ''], ['Myom intramural im Uterus 15 mm.', 'Myom subserös im Uterus 14 mm.', ''],
+  ['Herd in der Prostata, periphere Zone rechts 15 mm.', 'Herd in der Prostata, Transitionszone rechts 14 mm.', ''], ['Raumforderung im Magenfundus 15 mm.', 'Raumforderung im Antrum des Magens 14 mm.', ''],
+  ['Tumor im mittleren Ösophagusdrittel 15 mm.', 'Tumor im unteren Ösophagusdrittel 14 mm.', ''], ['Konkrement im Gallenblasenhals 15 mm.', 'Konkrement im Gallenblasenfundus 14 mm.', ''],
+  ['Paraaortaler Lymphknoten 14 mm.', 'Parakavaler Lymphknoten 12 mm.', ''], ['Lymphknoten iliakal extern rechts 14 mm.', 'Lymphknoten iliakal intern rechts 12 mm.', ''],
+  ['Lymphknoten mediastinal paraösophageal 14 mm.', 'Lymphknoten mediastinal epikardial 12 mm.', ''], ['Läsion im Hirnstamm 9 mm.', 'Läsion im Pons 7 mm.', ''], ['Läsion im Nucleus caudatus links 9 mm.', 'Läsion im Putamen links 7 mm.', ''],
+  ['FNH 22 mm.', 'Thymushyperplasie 20 mm.', ''], ['Fokal noduläre Hyperplasie 22 mm.', 'Hyperplasie 20 mm.', ''],
+  ['Baker-Zyste rechts 40 mm.', 'Meniskuszyste rechtes Knie 14 mm.', ''], ['Ganglionzyste am rechten Knie 14 mm.', 'Baker-Zyste rechts 40 mm.', ''], ['Riss im Vorderhorn des Innenmeniskus links 9 mm.', 'Riss im Hinterhorn des Innenmeniskus links 8 mm.', ''],
+  ['Riss der Supraspinatussehne rechts 15 mm.', 'Riss der Subscapularissehne rechts 14 mm.', ''], ['Hämatom im M. iliopsoas links 5 cm.', 'Hämatom im M. quadriceps links 4 cm.', ''], ['Hämatom subfaszial am rechten Oberschenkel 5 cm.', 'Hämatom subkutan am rechten Oberschenkel 4 cm.', ''],
+  ['Thrombus im Vorhofohr links 15 mm.', 'Thrombus an der Herzspitze links 14 mm.', ''], ['Raumforderung im tiefen Parotisblatt rechts 15 mm.', 'Raumforderung im oberflächlichen Parotisblatt rechts 14 mm.', ''],
+  ['Lesion of the right talus 15 mm.', 'Lesion of the right navicular 14 mm.', ''], ['Lesion in the right femoral head 15 mm.', 'Lesion in the right femoral shaft 14 mm.', '']
 ];
 for (const [current, prior] of NEVER) assert.equal(shown(compare(current, prior)), '', `must not be compared: ${current} / ${prior}`);
 
@@ -103,7 +119,16 @@ const FOUND = [
   ['Rechte Niere:\nZyste 2,5 cm.\nLinke Niere:\nKonkrement 4 mm.', 'Kortikale Zyste der rechten Niere, 2 cm. Konkrement der linken Niere 3 mm.', '2 cm>2,5 cm;3 mm>4 mm'],
   ['Rundherd im rechten Oberlappen. Dieser misst aktuell 10 x 8 mm.', 'Rundherd rechter Oberlappen 8 x 6 mm.', '8 x 6 mm>10 x 8 mm'],
   ['Milz 12 cm.\nLäsion in Segment 7, 18 mm.', 'Leber: Metastase in Segment 7, 24 mm. Milz 11 cm.', '11 cm>12 cm;24 mm>18 mm'],
-  ['Bulla im rechten Oberlappen, 3 cm.', 'Im rechten Oberlappen eine Bulla von 2,5 cm.', '2,5 cm>3 cm']
+  ['Bulla im rechten Oberlappen, 3 cm.', 'Im rechten Oberlappen eine Bulla von 2,5 cm.', '2,5 cm>3 cm'],
+  // the same part, named differently
+  ['Läsion im Femurkopf rechts 15 mm.', 'Läsion des rechten Femurkopfes 14 mm.', '14 mm>15 mm'], ['Läsion im Schenkelhals rechts 15 mm.', 'Läsion im rechten Femurhals 14 mm.', '14 mm>15 mm'],
+  ['Läsion im Femurschaft rechts 15 mm.', 'Läsion der rechten Femurdiaphyse 14 mm.', '14 mm>15 mm'], ['Läsion im Os ilium rechts 15 mm.', 'Läsion des rechten Os ilium 14 mm.', '14 mm>15 mm'],
+  ['Myom im Fundus 15 mm.', 'Myom im Fundus uteri 14 mm.', '14 mm>15 mm'], ['Raumforderung im Magenfundus 20 mm.', 'Raumforderung im Fundus des Magens 18 mm.', '18 mm>20 mm'],
+  ['Läsion der Prostata in der peripheren Zone rechts basal, 9 mm.', 'Läsion der Prostata rechts, periphere Zone basal, 8 mm.', '8 mm>9 mm'], ['Zyste im Processus uncinatus 15 mm.', 'Zyste im Pankreaskopf 14 mm.', '14 mm>15 mm'],
+  ['Paraaortaler Lymphknoten 14 mm.', 'Lymphknoten paraaortal 12 mm.', '12 mm>14 mm'], ['Lymphknoten iliakal extern rechts 14 mm.', 'Lymphknoten iliaca externa rechts 12 mm.', '12 mm>14 mm'],
+  ['FNH 22 mm.', 'Fokale noduläre Hyperplasie der Leber 20 mm.', '20 mm>22 mm'], ['Baker-Zyste rechts 40 mm.', 'Bakerzyste rechts 38 mm.', '38 mm>40 mm'], ['Läsion im Pons 9 mm.', 'Pontine Läsion 8 mm.', '8 mm>9 mm'],
+  ['Riss der Supraspinatussehne rechts 15 mm.', 'Ruptur der rechten Supraspinatussehne 14 mm.', '14 mm>15 mm'], ['Metastase im Wirbelkörper LWK 3, 14 mm.', 'Metastase LWK 3, 12 mm.', '12 mm>14 mm'],
+  ['Rundherd im rechten Oberlappen mit Kontakt zur Pleura 10 mm.', 'Rundherd im rechten Oberlappen mit Randspikulae 8 mm.', '8 mm>10 mm'], ['Lesion of the right talus 15 mm.', 'Lesion in the right talus 14 mm.', '14 mm>15 mm']
 ];
 for (const [current, prior, expected] of FOUND) assert.equal(shown(compare(current, prior)), expected, `${current} / ${prior}`);
 
@@ -119,6 +144,11 @@ assert.equal(only('Rundherd rechter Oberlappen 10 mm.', 'Rundherd rechter Oberla
 assert.equal(only('Rundherd rechter Oberlappen Segment 3, 10 mm.', 'Rundherd rechter Oberlappen 8 mm.').exact, false);
 assert.equal(only('Rundherd rechter Oberlappen 10 mm, vormals 7 mm.', 'Rundherd rechter Oberlappen 8 mm.').stated, '7 mm');
 assert.equal(only('Rundherd rechter Oberlappen 10 mm, vormals 0,8 cm.', 'Rundherd rechter Oberlappen 8 mm.').stated, null);
+
+// So is a part or a place that only one report names, known to the lists or not; "mit …" is a remark, no place.
+for (const [current, prior, exact] of [['Läsion im Femurkopf rechts 15 mm.', 'Läsion im rechten Femur 14 mm.', false], ['Myom im Uterusfundus 15 mm.', 'Myom 14 mm.', false], ['Zyste der linken Niere 15 mm.', 'Subkapsuläre Zyste der linken Niere 14 mm.', false],
+  ['Knoten im rechten Schilddrüsenlappen kranial 15 mm.', 'Knoten im rechten Schilddrüsenlappen 14 mm.', false], ['Metastase im Wirbelkörper LWK 3, 14 mm.', 'Metastase LWK 3, 12 mm.', false],
+  ['Läsion im Femurkopf rechts 15 mm.', 'Läsion des rechten Femurkopfes 14 mm.', true], ['Rundherd rechter Oberlappen mit Spikulae 10 mm.', 'Rundherd rechter Oberlappen 8 mm.', true]]) assert.equal(only(current, prior).exact, exact, current + ' / ' + prior);
 
 // Only findings and impression count; "Vergleich" holds what was taken over from the prior report.
 assert.equal(shown(compare([{ id: 'comparison', label: 'Vergleich', text: 'Rundherd rechter Oberlappen 8 mm.' }, ...sections('Rundherd rechter Oberlappen 10 mm.')], 'Vergleich: Rundherd rechter Oberlappen 6 mm.\nBefund: Rundherd rechter Oberlappen 8 mm.')), '8 mm>10 mm');

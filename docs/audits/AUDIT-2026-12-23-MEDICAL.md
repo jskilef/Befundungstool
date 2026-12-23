@@ -2,13 +2,13 @@
 
 Audited state: commit `2222771` (version 0.1.0, with the measurement comparison). Scope: everything that produces, changes or interprets medical text — the five report builders (vessels, chest, head CT, skeleton, esophagram), the classifications, the built-in macros and templates, the instructions to AI models, and the word lists of the copy check and the measurement comparison.
 
-**This audit changed no application code.** All examples are synthetic. It is a technical review of the content against literature, not a clinical validation, and it does not replace review by a radiologist.
+**The audit itself changed no application code; M01 to M04 were fixed afterwards on 23 December 2026** (see "Fixed" there; the descriptions show the state before). M05 to M14 and the low-priority points are open. All examples are synthetic. It is a technical review of the content against literature, not a clinical validation, and it does not replace review by a radiologist.
 
 ## Summary
 
 - The classifications are mostly right: Garden, Weber, Meyerding I–IV, Stanford, TEM and stenosis grades accept matching findings and refuse conflicting ones.
 - The main weakness is a different one: **normal sentences that stay in the report next to a finding that contradicts them.** The usual path leads there: press "Normalbefund", then change one structure. The report can then be transferred without any notice.
-- Three findings have high priority (M01–M03), eleven medium (M04–M14). Smaller points and gaps are listed at the end.
+- Three findings have high priority (M01–M03, fixed), eleven medium (M04, fixed; M05–M14). Smaller points and gaps are listed at the end.
 - M04 concerns the measurement comparison built on the same day: it can pair measurements from different places.
 
 How it was checked: all clinical source files read; about 250 reports generated, among them the normal preset plus one finding for each of 57 skeletal findings; M01, M02, M03, M05, M06 and M11 (in part) also reproduced by clicking through the built app.
@@ -17,9 +17,9 @@ How it was checked: all clinical source files read; about 250 reports generated,
 
 | ID | Finding | Location |
 | --- | --- | --- |
-| M01 | Intracranial haemorrhage next to "Basale Zisternen frei" and "Keine raumfordernde Läsion" | `src/builders/head-generator.js` `csfConflict` and the filter below it |
-| M02 | An occluded calf artery counts as a patent runoff vessel | `src/mra/engine.js` `calfRunoff` |
-| M03 | Malalignment next to "Regelrechte … Stellung und Gelenkkongruenz" | `src/builders/skeleton-generator.js` `displaced`, `dislocation` |
+| M01, **fixed** | Intracranial haemorrhage next to "Basale Zisternen frei" and "Keine raumfordernde Läsion" | `src/builders/head-generator.js` `csfConflict` and the filter below it |
+| M02, **fixed** | An occluded calf artery counts as a patent runoff vessel | `src/mra/engine.js` `calfRunoff` |
+| M03, **fixed** | Malalignment next to "Regelrechte … Stellung und Gelenkkongruenz" | `src/builders/skeleton-generator.js` `displaced`, `dislocation` |
 
 ### M01 — Haemorrhage with contradicting normal sentences (head CT)
 
@@ -33,6 +33,8 @@ Cause: for tumours a documented mass effect removes the normal CSF sentence, for
 
 Recommendation: treat mass effect of haemorrhages and extra-axial collections like that of tumours; drop "Basale Zisternen frei" for blood in the cisterns.
 
+**Fixed:** a haemorrhage with a mass effect, ventricular compression, herniation or midline shift removes the normal CSF sentences, and "Keine raumfordernde Läsion" becomes "Keine weitere raumfordernde Läsion". For a finding in the basal cisterns only "Basale Zisternen frei" is left out. A notice says that the normal CSF text was suppressed. Extra-axial collections have no entry for mass effect, so there only the location counts.
+
 ### M02 — Occluded artery counted as runoff (vessels)
 
 Anterior and posterior tibial artery normal with patent runoff, fibular artery occluded with patent distal runoff:
@@ -42,6 +44,8 @@ Anterior and posterior tibial artery normal with patent runoff, fibular artery o
 If all three are occluded and one has patent distal runoff, the impression reads "eingefäßiger Unterschenkelabstrom". A runoff vessel is usually understood as continuous flow to the ankle; the anatomic staging system for the limb (GLASS) builds on uninterrupted in-line flow. The count matters for planning a revascularisation.
 
 Recommendation: no count over an artery with a documented occlusion (or subtotal occlusion); state "distal wieder kontrastiert" for that artery instead, if documented. Whether an occluded, refilled artery should count at all is a decision for the user.
+
+**Fixed** (user decision: never counted): "Rechts zweigefäßiger Unterschenkelabstrom über A. tibialis anterior und A. tibialis posterior; A. fibularis distal des Verschlusses durchgängig." If all three are occluded and one refills: "Rechts kein durchgehender Unterschenkelabstrom; …". An occluded stent counts as an occlusion. A subtotal stenosis with patent distal runoff is still counted, because flow through it continues.
 
 ### M03 — Malalignment with normal alignment (skeleton)
 
@@ -53,11 +57,13 @@ Recommendation: no count over an artery with a documented occlusion (or subtotal
 
 The same applies to suspected syndesmotic injury, high or low patella and a high humeral head. For a dislocation the conflict is recognised and the transfer blocked; for these findings it is not.
 
+**Fixed:** these findings and a kyphotic vertebral fracture remove the normal alignment sentence. "Keine Luxation" stays, because it is still documented and does not contradict them. A notice says so, except for the fracture: displaced fractures have always removed the sentence without one.
+
 ## Medium priority
 
 | ID | Finding | Example |
 | --- | --- | --- |
-| M04 | The measurement comparison pairs different places as if they were the same | femoral head / condyle, para-aortic / paracaval |
+| M04, **fixed** | The measurement comparison pairs different places as if they were the same | femoral head / condyle, para-aortic / paracaval |
 | M05 | Severe esophageal stenosis with unobstructed passage | "Hochgradige Ösophagusstenose … ungehinderte Kontrastmittelpassage in den Magen" |
 | M06 | Joint replacement, erosions, loosening and arthrosis with contradicting normal sentences | "Hüft-TEP rechts. … Erhaltener Hüftgelenkspalt." |
 | M07 | Contradicting details of a vascular occlusion | occlusion and patent stent at the same place |
@@ -89,6 +95,8 @@ Shown as a **less exact** pair (marked as such): ischium/ilium, cuboid/navicular
 Mitigating: both sentences are always shown, and nothing enters the report without a click. It still breaks the rule "a wrong pair is worse than a missing one". The tests had covered other sides, lobes, segments and organs, but not parts of one bone or organ. Of 54 combinations of different places tried here, 41 were correctly left unpaired.
 
 Recommendation: an unknown word for a place in one of the two sentences lowers the pair to "less exact" or prevents it; separate entries for the named parts; add these examples to `tests/engine/measurements.cjs`.
+
+**Fixed:** named parts of bones, uterus, stomach, gallbladder, bladder, prostate and basal ganglia are separate places, as are the lymph node stations; only "fokal noduläre Hyperplasie" is an FNH. A word for a place that the lists do not know makes a pair less exact if one report has it, and prevents the pair if both have different ones. All 13 wrong pairs above are gone. Checked with two further sets of invented examples: of 66 pairs of different places 39 were paired before and none now; of 50 more, unknown while the rule was written, the first run paired 10 (all marked as less exact) and none after two further corrections. The follow-up reports are matched as before (140 of 146 measurements, none wrong). These are invented examples; other wrong pairs remain possible.
 
 ### M05 — Esophageal stenosis
 

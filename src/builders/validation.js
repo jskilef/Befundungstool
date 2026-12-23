@@ -2,6 +2,10 @@
  const active=f=>f&&['abnormal','limited'].includes(f.status);
  const has=(array,value)=>Array.isArray(array)&&array.includes(value);
  const amount=value=>value!==''&&Number.isFinite(Number(String(value).replace(',','.')))?Number(String(value).replace(',','.')):null;
+ // Mass effect of a haemorrhage or tumour, stated as such or by its consequences.
+ const spaceOccupying=item=>!!item.massEffect&&item.massEffect!=='none'||item.ventricularCompression===true||item.herniation===true||amount(item.shiftMm)>0;
+ // Findings that contradict a normal alignment without being a dislocation.
+ const malaligned=(item,course='')=>['mortise','syndesmosis','halluxValgus','patellaHigh','patellaLow','headHigh'].includes(item.type)&&(item.course||course)!=='resolved';
  function aspects(state,side){const values=R.get('head').aspectRegions.map(key=>state.findings.aspects[side]?.[key]);const complete=values.every(v=>v==='normal'||v==='early');return {complete,score:complete?10-values.filter(v=>v==='early').length:null,assessed:values.filter(v=>v==='normal'||v==='early').length,affected:values.filter(v=>v==='early').length}}
  function validate(id,state){const d=R.get(id),s=S.sanitize(id,state),f=s.findings,errors=[],warnings=[];
   const error=message=>{if(!errors.includes(message))errors.push(message)},warn=message=>{if(!warnings.includes(message))warnings.push(message)};
@@ -17,6 +21,7 @@
    const shifts=[...(active(f.csf)&&f.csf.course!=='resolved'?[f.csf]:[]),...(active(f.hemorrhage)?f.hemorrhage.items.filter(item=>(item.course||f.hemorrhage.course)!=='resolved'):[])].filter(v=>v.shiftDirection&&amount(v.shiftMm)>0);if(new Set(shifts.map(v=>v.shiftDirection)).size>1)error('Widersprüchliche Richtungen der Mittellinienverlagerung.');if(new Set(shifts.map(v=>amount(v.shiftMm))).size>1)warn('Abweichende Messwerte der Mittellinienverlagerung bitte abgleichen.');if(f.csf.shiftMm!==''&&amount(f.csf.shiftMm)>0&&!f.csf.shiftDirection)error('Richtung der Mittellinienverlagerung fehlt.');if(f.csf.shiftDirection&&f.csf.shiftMm==='')error('Ausmaß der Mittellinienverlagerung fehlt.');if(has(f.csf.features,'cisternNarrow')&&has(f.csf.features,'cisternAbsent'))error('Basale Zisternen können nicht gleichzeitig eingeengt und aufgehoben sein.');
    if(f.aspects.status!=='pending')for(const side of ['right','left']){const score=aspects(s,side);if(!score.complete)warn('ASPECTS '+(side==='right'?'rechts':'links')+': unvollständige Beurteilung; kein numerischer Wert.');if(score.affected&&f.ischemia.status==='normal')error('Frühe Ischämiezeichen im ASPECTS widersprechen dem Ischämie-Normalstatus.')}
    if(active(f.sinuses))for(const item of f.sinuses.items)if(item.site==='mastoid'&&['mucosa','cyst'].includes(item.type))error('Mastoidzellen: bitte passende Verschattungs- oder Sklerosierungsoption wählen.');
+   if(f.csf.status==='normal'&&['hemorrhage','mass'].some(cat=>active(f[cat])&&f[cat].items.some(item=>(item.course||f[cat].course)!=='resolved'&&spaceOccupying(item))))warn('Die Normalformulierung der Liquorräume wird wegen dokumentierter raumfordernder Wirkung unterdrückt. Mittellinie und Zisternen bei Bedarf gesondert dokumentieren.');
    if(f.csf.course==='resolved'&&(f.csf.shiftDirection||f.csf.features.includes('hydrocephalus')))warn('Bei nicht mehr nachweisbarem Befund werden die hinterlegten Merkmale nur als Vorbefund formuliert.');
   }
   if(id==='skeleton'){
@@ -27,6 +32,7 @@
    if(active(f.specific))for(const item of f.specific.items){if(!item.type)error('Anatomiespezifischer Befund fehlt.');if(item.type==='amputation'&&(!item.location||!item.amputationLevel))error('Amputation: betroffener Strahl und Amputationshöhe fehlen.');if(item.type==='periprosthetic'&&f.fractures.status==='normal')error('Periprothetische Fraktur widerspricht dem Frakturausschluss.');if(['hipDislocation','shoulderDislocation'].includes(item.type)&&f.alignment.status==='normal')error('Luxation widerspricht der normalen Gelenkstellung.');if(item.type==='loosening'&&active(f.implants)&&f.implants.items.some(x=>x.position==='normal'))warn('Regelrechte Implantatlage beschreibt keinen Ausschluss von Lockerungszeichen.');}
    if(active(f.spine))for(const item of f.spine.items){if(!item.type||!item.segment)error('Wirbelsäulenbefund: Typ und Segment erfassen.');if(item.meyerding){const p=amount(item.slipPercent),ranges={I:[0,25],II:[25,50],III:[50,75],IV:[75,100]},range=ranges[item.meyerding];if(item.type!=='listhesis'||item.direction!=='anterior'||!item.reliable||p===null||p<=range[0]||p>range[1])error('Meyerding-Grad erfordert verlässlich dokumentiertes ventrales Gleiten und passende prozentuale Gleitstrecke.')}}
    if(active(f.implants))for(const item of f.implants.items){if(!item.material.length)error('Implantat: Materialtyp fehlt.');if(has(item.features,'fracture')&&f.fractures.status==='normal')error('Periprothetische Fraktur widerspricht dem Frakturausschluss.');if(has(item.followup,'unchanged')&&has(item.followup,'newLoosening'))error('Material kann nicht zugleich unverändert sein und neue Lockerungszeichen zeigen.');}
+   if(f.alignment.status==='normal'&&active(f.specific)&&f.specific.items.some(item=>malaligned(item,f.specific.course)))warn('Die normale Stellungsformulierung wird wegen dokumentierter Fehlstellung unterdrückt.');
    if(f.space.status==='normal'&&(active(f.degeneration)&&has(f.degeneration.signs,'narrow')||active(f.specific)&&f.specific.items.some(x=>has(x.signs,'narrow'))))warn('Die normale Gelenkspaltformulierung wird wegen dokumentierter Verschmälerung unterdrückt.');
    if(active(f.specific)){const types=f.specific.items.map(x=>x.type);if(types.includes('patellaHigh')&&types.includes('patellaLow'))error('Patella kann nicht gleichzeitig hoch- und tiefstehen.')}
   }
@@ -51,5 +57,5 @@
   }
   return {errors,warnings}
  }
- return {validate,aspects,amount,active,has};
+ return {validate,aspects,amount,active,has,spaceOccupying,malaligned};
 });
