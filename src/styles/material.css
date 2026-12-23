@@ -194,6 +194,19 @@ html{--side-w:320px}html[data-sidebar-width=narrow]{--side-w:272px}html[data-sid
 :root[data-palette][data-theme] .draft-notice:not([hidden]){display:flex;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:8px 16px;border-radius:var(--md-sys-shape-corner-medium);background:var(--md-ext-color-warning-container);color:var(--md-ext-color-on-warning-container)}
 :root[data-palette][data-theme] .draft-notice p{margin:0;font-size:14px;line-height:20px;flex:1 1 280px}
 :root[data-palette][data-theme] .draft-notice button{min-height:32px;padding:0 12px;font-size:12px;border-radius:var(--md-sys-shape-corner-small);border-color:currentColor;color:inherit;background:transparent}
+/* After copying or exporting: open placeholders and conflicting sides, with buttons to the spot (src/core/check-panel.js). */
+:root[data-palette][data-theme] .check-notice:not([hidden]){display:flex;flex:1 0 100%;align-items:flex-start;gap:8px;padding:8px 8px 8px 16px;border-radius:var(--md-sys-shape-corner-medium);background:var(--md-ext-color-warning-container);color:var(--md-ext-color-on-warning-container);font-size:14px;line-height:20px}
+:root[data-palette][data-theme] .check-notice.check-done{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
+.check-text{flex:1;min-width:0;max-height:32vh;overflow:auto;padding:6px 0}
+:root[data-palette][data-theme] .check-text p{margin:0;color:inherit}
+.check-title{font-weight:500}
+.check-text ul{list-style:none;margin:8px 0;padding:0;display:grid;gap:8px}
+.check-text li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.check-kind{margin-right:4px}
+:root[data-palette][data-theme] .check-text .check-hint{font-size:12px;line-height:16px}
+:root[data-palette][data-theme] .check-notice button{min-height:32px;max-width:100%;padding:4px 12px;font-size:13px;line-height:18px;text-align:left;white-space:normal;overflow-wrap:anywhere;border-radius:var(--md-sys-shape-corner-small);border-color:currentColor;color:inherit;background:transparent}
+:root[data-palette][data-theme] .check-notice .check-section{font-weight:500}
+:root[data-palette][data-theme] .check-notice .check-close{flex:none;width:32px;padding:0;border-color:transparent;font-size:20px;text-align:center}
 :root[data-palette][data-theme] .ai-banner .ai-destination{margin:0;padding:0;background:transparent;font-size:12px;color:var(--md-sys-color-on-surface-variant)}
 :root[data-palette][data-theme] .ai-banner #aiStatus{margin:0;font-size:14px}
 :root[data-palette][data-theme] .ai-banner.ai-busy #aiStatus::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;border:2px solid var(--md-sys-color-primary);border-right-color:transparent;animation:md-spin .8s linear infinite;vertical-align:-1px}

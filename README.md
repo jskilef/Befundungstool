@@ -44,6 +44,7 @@ Use the hosted site in the phone's browser (Chrome on Android, Safari on iPhone/
 - Templates: structured, "Befund und Beurteilung", freestyle, and custom templates with named, reorderable fields and default text.
 - Macros: `.code` + Tab inserts text; word expansion (`re` + Space → `rechts `); optional *Großschreibung übernehmen* per macro (`Re` + Space → `Rechts `); categories, favorites, search; `[[placeholders]]` with F2.
 - Frozen text survives new reports; undo/redo (Ctrl/Cmd+Z, 200 steps); copy per field, copy report, export .txt (Ctrl/Cmd+S), print/PDF. Under gear → *Allgemein* → *Kopieren und Export*: section headings in capitals, as the fields are named, or none, and 0–3 blank lines between sections. Empty sections are left out.
+- Check when copying: after *Befund kopieren*, *Feld kopieren* or the export, a notice lists open `[[placeholders]]` and sides that differ between sections ("linker Oberlappen" in the impression, only "rechter Oberlappen" in the findings), with buttons to the spot. Fixed rules, no AI; the text is always copied unchanged. No notice does not mean the report is correct. Details: [docs/modules/report-check.md](docs/modules/report-check.md).
 - Optional draft saving on this device; with several open tabs, one saves the draft and the others say that they do not. Macros, templates and favorites are shared between open tabs. Fluency Direct dictation compatibility mode ([details](docs/radnote/FLUENCY_DIRECT.md)).
 - **Offline dictation** ("Diktieren" in the report toolbar): Whisper runs in the browser. Choose a model under the gear icon → *Allgemein* → *Offline-Diktat*: Whisper small (CPU, ≈ 250 MB) or Whisper large-v3-turbo (WebGPU ≈ 560 MB, otherwise CPU ≈ 1.1 GB; much better medical terms), the experimental German fine-tune Whisper large-v3-turbo German by primeLine (same sizes), or a local model folder. Recordings last at most 30 s; the transcript appears as editable text under the section and is inserted only with *Einfügen*. "Neuer Absatz" / "neue Zeile" become paragraph and line breaks (switchable). Silence inserts nothing.
 
@@ -70,7 +71,7 @@ Use the hosted site in the phone's browser (Chrome on Android, Safari on iPhone/
 - After a revision, applied or discarded suggestions disappear; *KI-Ergebnisse schließen* in the AI status line removes all remaining notes and suggestions without starting a new report.
 
 **Only what you need**
-- Gear → *Allgemein* → *Funktionen*: switch off report builders, dictation, the study/patient/date fields, AI review or the sidebar. The sidebar can sit left or right, in three widths, with any of its sections (Textbausteine, Tastenkürzel, KI-Hinweise).
+- Gear → *Allgemein* → *Funktionen*: switch off report builders, dictation, the study/patient/date fields, AI review, the check when copying or the sidebar. The sidebar can sit left or right, in three widths, with any of its sections (Textbausteine, Tastenkürzel, KI-Hinweise).
 - New macros default to word expansion (*Kürzel + Leertaste*). Hidden tools keep their data. Without study/patient/date, *Befund kopieren* and *Exportieren* contain only the report sections, ready to paste.
 
 **Settings and appearance**
