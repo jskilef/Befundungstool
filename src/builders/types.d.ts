@@ -40,7 +40,7 @@ export type SkeletonState = ExaminationState<'xray_skeleton', 'routine' | 'traum
   quality: '' | 'normal' | 'limited'; limitation: string; includeTechnique: boolean;
 }, Record<string, BaseFinding & object>>;
 export type EsophagramState = ExaminationState<'esophagram',
-  'routine' | 'achalasia' | 'poem' | 'z_poem' | 'fundoplication' | 'esophagectomy' | 'postop', {
+  'routine' | 'swallow' | 'achalasia' | 'poem' | 'z_poem' | 'fundoplication' | 'esophagectomy' | 'postop', {
   contrast: '' | 'iodine' | 'barium'; position: string[]; acquisition: string[];
   quality: '' | 'normal' | 'limited'; limitation: string; includeTechnique: boolean;
 }, Record<string, BaseFinding & object>>;

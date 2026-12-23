@@ -6,7 +6,7 @@ const sides=[['right','Rechts'],['left','Links'],['bilateral','Beidseits']];
 const courses=[['new','Neu'],['unchanged','Unverändert'],['regressed','Regredient'],['progressed','Progredient'],['resolved','Nicht mehr nachweisbar']];
 const severities=[['mild','Gering'],['moderate','Mäßig'],['severe','Ausgeprägt']];
 const locations=[['upper','Oberfeld'],['middle','Mittelfeld'],['lower','Unterfeld'],['apical','Apikal'],['perihilar','Perihilär'],['basal','Basal'],['dorsobasal','Dorsobasal'],['retrocardiac','Retrokardial'],['diffuse','Diffus']];
-const atelectasisLocations=[['apical','Apikal'],['perihilar','Perihilär'],['basal','Basal'],['dorsobasal','Dorsobasal'],['upperLobe','Oberlappen'],['middleLobe','Mittellappen'],['lowerLobe','Unterlappen']];
+const atelectasisLocations=[['apical','Apikal'],['perihilar','Perihilär'],['basal','Basal'],['dorsobasal','Dorsobasal'],['upperLobe','Oberlappen'],['middleLobe','Mittellappen'],['lingula','Lingula'],['lowerLobe','Unterlappen']];
 const types={lung:[['linear','Streifige Verdichtung'],['patchy','Fleckige Verdichtung'],['confluent','Flächige Verdichtung'],['reticular','Retikuläre Zeichnungsvermehrung'],['nodular','Noduläre Verdichtung'],['reticulonodular','Retikulonoduläre Zeichnungsvermehrung'],['consolidation','Konsolidierung'],['nodule','Rundherd'],['opacity','Transparenzminderung'],['lucency','Transparenzvermehrung']],atelectasis:[['dystelectasis','Subsegmentale Atelektase'],['plate','Lineare Atelektase'],['segment','Segmentatelektase'],['lobe','Lappenatelektase']]};
 const select=(key,label,options)=>({key,label,type:'select',options});
 const multi=(key,label,options)=>({key,label,type:'multi',options});

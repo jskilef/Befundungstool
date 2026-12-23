@@ -31,13 +31,14 @@
   const facts = {
     head(s) {
       const f = s.findings, brain = features(f.parenchyma);
-      const bleeding = items(f.hemorrhage), masses = items(f.mass), ischemia = items(f.ischemia);
+      const bleeding = items(f.hemorrhage), masses = items(f.mass), ischemia = items(f.ischemia), enhancement = items(f.enhancement);
       const aspects = f.aspects.status !== 'pending' && ['right', 'left'].some(side => Object.values(f.aspects[side] || {}).includes('early'));
       return {
-        brain, bleeding, masses, ischemia, aspects,
+        brain, bleeding, masses, ischemia, enhancement, aspects,
+        native: s.context.examination === 'native',
         bleedingMass: bleeding.some(spaceOccupying),
         spaceOccupying: [...bleeding, ...masses].some(spaceOccupying),
-        cisternsFilled: [...bleeding, ...masses, ...items(f.extraaxial)].some(item => item.location === 'cisterns'),
+        cisternsFilled: [...bleeding, ...masses, ...enhancement.filter(item => item.type !== 'ependymal'), ...items(f.extraaxial)].some(item => item.location === 'cisterns'),
         // An oedema without a side or place is described as "Hirnödem": the whole brain.
         generalEdema: has(brain, 'edema') && (!f.parenchyma.side && !f.parenchyma.detail || f.parenchyma.side === 'bilateral' || has(f.parenchyma.location, 'diffuse'))
       };
@@ -61,15 +62,19 @@
     },
     esophagram(s) {
       const f = s.findings, stenoses = items(f.stenosis), diverticula = items(f.diverticula);
-      const achalasia = features(f.achalasia), shape = features(f.morphology), motility = current(f.motility) ? f.motility : { passage: '', features: [] };
+      const achalasia = features(f.achalasia), shape = features(f.morphology), pharynx = features(f.pharynx), motility = current(f.motility) ? f.motility : { passage: '', features: [] };
       const postop = current(f.postop) ? f.postop : {}, hernia = current(f.hernia) ? f.hernia : {};
       const junction = { poem: ['gej'], fundoplication: ['gej'], z_poem: ['pharynx'], esophagectomy: ['anastomosis'] }[s.mode] || ['gej', 'pharynx', 'anastomosis'];
       return {
         mode: s.mode, stenoses, diverticula, achalasia, shape, motility, postop,
+        inhaled: items(f.aspiration).length > 0,
+        heldUp: stenoses.some(item => item.location === 'pharynx' && disturbed(item.passage)) || disturbed(postop.passage) && (postop.transition || s.mode === 'z_poem' && 'pharynx') === 'pharynx',
+        sphincter: any(pharynx, ['opening', 'bar']),
         delayed: stenoses.some(item => disturbed(item.passage)) || disturbed(postop.passage) || postop.retention === true ||
           any(achalasia, ['delayed', 'column', 'retention']) || hernia.delayed === true || hernia.retention === true,
         pooling: diverticula.some(item => item.retention && item.retention !== 'none' || ['delayed', 'incomplete'].includes(item.emptying)),
-        junctionNarrow: stenoses.some(item => junction.includes(item.location)) || has(achalasia, 'taper') && junction.includes('gej')
+        junctionNarrow: stenoses.some(item => junction.includes(item.location || (item.kind === 'schatzki' ? 'gej' : ''))) || has(achalasia, 'taper') && junction.includes('gej') ||
+          any(pharynx, ['opening', 'bar']) && junction.includes('pharynx')
       };
     }
   };
@@ -89,7 +94,11 @@
       { category: 'csf', when: x => x.generalEdema && 'Hirnödem' },
       { category: 'csf', when: x => x.cisternsFilled, keep: 'Nicht erweiterte innere und äußere Liquorräume. Keine Mittellinienverlagerung.' },
       { category: 'mass', when: x => has(x.brain, 'mass') },
-      { category: 'mass', when: x => x.bleedingMass, keep: 'Keine weitere raumfordernde Läsion.' }
+      { category: 'mass', when: x => x.bleedingMass, keep: 'Keine weitere raumfordernde Läsion.' },
+      // A ring or nodule is a focal lesion; whether it takes up space is documented under the masses.
+      { category: 'mass', when: x => x.enhancement.some(item => item.type === 'parenchymal' && ['ring', 'nodular'].includes(item.pattern)) && 'herdförmige Kontrastmittelaufnahme' },
+      { category: 'enhancement', when: x => x.native && 'natives CT' },
+      { category: 'enhancement', when: x => x.masses.some(item => item.enhancement && item.enhancement !== 'none'), keep: 'Im Übrigen keine pathologische Kontrastmittelaufnahme.' }
     ],
     skeleton: [
       { category: 'bone', when: x => x.fractures.length > 0 || x.is(['osteolysis', 'osteomyelitis', 'charcot', 'amputation', 'periprosthetic']) },
@@ -120,12 +129,15 @@
       { category: 'soft', when: x => x.specific.some(item => item.type === 'amputation' && any(item.amputationSigns, ['postop', 'exposed'])) && 'Amputationsbefund' }
     ],
     esophagram: [
+      { category: 'pharynx', when: x => x.inhaled && 'laryngeale Penetration oder Aspiration' },
+      { category: 'pharynx', when: x => x.heldUp && 'Passagestörung am pharyngoösophagealen Übergang' },
       { category: 'morphology', when: x => x.mode === 'esophagectomy' || x.stenoses.length > 0 || x.diverticula.length > 0 || any(x.achalasia, ['dilated', 'taper']) || x.postop.residualNarrow === true },
       { category: 'motility', when: x => x.mode === 'esophagectomy' },
       { category: 'motility', when: x => x.delayed && 'Passagestörung' },
       { category: 'motility', when: x => x.postop.dysmotility === true && 'Motilitätsstörung' },
       { category: 'motility', keep: 'Regelrechte Ösophagusmotilität.', when: x => (x.stenoses.length > 0 || has(x.shape, 'narrow') || has(x.achalasia, 'taper') || x.postop.residualNarrow === true) && 'Einengung' },
       { category: 'motility', keep: 'Regelrechte Ösophagusmotilität.', when: x => (has(x.shape, 'dilated') || has(x.achalasia, 'dilated')) && 'Dilatation' },
+      { category: 'motility', keep: 'Regelrechte Ösophagusmotilität.', when: x => x.sphincter && 'Einengung am oberen Ösophagussphinkter' },
       { category: 'motility', keep: 'Regelrechte Ösophagusmotilität.', when: x => x.pooling && 'Kontrastmittelretention im Divertikel' },
       { category: 'stenosis', when: x => has(x.shape, 'narrow') || x.postop.residualNarrow === true || has(x.achalasia, 'taper') },
       { category: 'diverticula', when: x => has(x.shape, 'pouch') },

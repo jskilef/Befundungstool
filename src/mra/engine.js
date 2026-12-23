@@ -122,13 +122,15 @@
       ['present', 'dSINE am distalen Stentende']
     ],
     fetLandingZones: ['3', '4', '5', '6'],
-    // Crawford extent of a thoracoabdominal repair: [id, label, covered aortic segments].
+    // Extent of a thoracoabdominal repair (Crawford I to IV, Safi V): [id, label, covered aortic segments].
     crawford: [
       ['', 'Nicht angegeben', []],
       ['I', 'Crawford I (A. subclavia links bis suprarenal)', ['aorta-descending-mid', 'aorta-abdominal-mid']],
       ['II', 'Crawford II (A. subclavia links bis Bifurkation)', ['aorta-descending-mid', 'aorta-abdominal-mid']],
       ['III', 'Crawford III (ab Th6 bis Bifurkation)', ['aorta-descending-mid', 'aorta-abdominal-mid']],
-      ['IV', 'Crawford IV (ab Zwerchfell, abdominell)', ['aorta-abdominal-mid']]
+      ['IV', 'Crawford IV (ab Zwerchfell, abdominell)', ['aorta-abdominal-mid']],
+      // Added to Crawford's four types by Safi.
+      ['V', 'Typ V nach Safi (ab Th6 bis oberhalb der Nierenarterien)', ['aorta-descending-mid', 'aorta-abdominal-mid']]
     ],
     visceralRepairs: [
       ['', 'Nicht angegeben'],
@@ -1009,7 +1011,7 @@
     const parts = openRepairParts(e);
     let text = 'Z. n. ' + endograftInfo(e.type).name;
     if (e.type === 'taaa') {
-      if (e.crawford) text += ' (Crawford ' + e.crawford + ')';
+      if (e.crawford) text += e.crawford === 'V' ? ' (Typ V nach Safi)' : ' (Crawford ' + e.crawford + ')';
       if (e.visceral === 'patch') text += ' mit Viszeralpatch';
       if (e.visceral === 'branched') text += ' mit Seitenarmprothese';
       if (e.visceral === 'patch' && e.patchAneurysm) {

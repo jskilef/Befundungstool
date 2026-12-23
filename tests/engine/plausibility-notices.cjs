@@ -451,4 +451,196 @@ test('Gefäße: A. poplitea steht im Sammelsatz, nur mit der unauffälligen Seit
   assert.equal(thigh('popliteal-r', 'pending'), 'Oberschenkelarterien: Regelrechte Darstellung der Oberschenkelarterien links einschließlich der A. poplitea sowie der A. femoralis communis rechts, der A. profunda femoris rechts und der A. femoralis superficialis rechts.');
 });
 
+// Missing content of the medical audit: common findings that needed free text before.
+test('LWS: Spondyloptose nur über 100 %, Übergangswirbel mit Castellvi, sechster Lendenwirbel', () => {
+  const lumbar = (items, normal) => report('skeleton', { spine: items }, { region: 'lumbar', normal });
+  const slip = values => {
+    const category = Registry.get('skeleton').categories.find(c => c.id === 'spine');
+    const state = State.switchRegion(State.empty('skeleton'), 'lumbar');
+    state.findings.spine = { ...State.finding(category), status: 'abnormal', items: [{ ...State.defaults(category.fields[0].fields), type: 'listhesis', segment: 'L5/S1', direction: 'anterior', reliable: true, ...values }] };
+    return Generator.generate('skeleton', state);
+  };
+  // The percentage of a vertebra that slipped off completely is often not measured; the other grades need it.
+  assert.match(slip({ meyerding: 'V' }).befund, /Spondylolisthesis L5\/S1 \(nach ventral\) entsprechend Meyerding V \(Spondyloptose\)\./);
+  assert.deepEqual(slip({ meyerding: 'V', slipPercent: '110' }).errors, []);
+  for (const wrong of [{ meyerding: 'V', slipPercent: '100' }, { meyerding: 'IV', slipPercent: '110' }, { meyerding: 'IV' }, { meyerding: 'V', reliable: false }]) {
+    assert.equal(slip(wrong).errors.length, 1, JSON.stringify(wrong));
+    assert(!/Meyerding/.test(slip(wrong).befund), JSON.stringify(wrong));
+  }
+  listed(slip({ slipPercent: '110' }).warnings, /über 100 % entspricht einer Spondyloptose/, '110 % ohne Grad');
+  silent(slip({ slipPercent: '100' }).warnings, /Spondyloptose/, '100 %');
+
+  const transitional = values => lumbar([{ type: 'transitional', ...values }], true).text;
+  assert.match(transitional({ variant: 'sacralization', castellvi: 'II', side: 'left' }), /Lumbosakraler Übergangswirbel \(Sakralisation von L5\) mit gelenkiger Verbindung von Querfortsatz und Os sacrum links \(Castellvi IIa\)\./);
+  assert.match(transitional({ variant: 'lumbarization', castellvi: 'III', side: 'bilateral' }), /\(Lumbalisation von S1\) mit knöcherner Verschmelzung von Querfortsatz und Os sacrum beidseits \(Castellvi IIIb\)\./);
+  assert.match(transitional({ variant: 'lumbosacral', castellvi: 'I' }), /Lumbosakraler Übergangswirbel mit Verbreiterung des Querfortsatzes \(Castellvi I\)\./);
+  assert.match(transitional({ variant: 'lumbosacral', castellvi: 'IV', side: 'left' }), /auf der anderen Seite \(Castellvi IV\)\./);
+  // Neither the class nor values of another finding type appear where they do not belong.
+  assert.match(transitional({ variant: 'thoracolumbar', castellvi: 'II', side: 'left', segment: 'L4/5', severity: 'severe' }), /: LWS\. Thorakolumbaler Übergangswirbel\. /);
+  assert.match(transitional({ variant: 'sacralization' }), /Regelrechte Wirbelkörperstellung\./);
+  assert(offered('skeleton', 'spine', 'type', {}, { context: { region: 'lumbar' } }).includes('transitional'));
+  assert(!offered('skeleton', 'spine', 'type', {}, { context: { region: 'cervical' } }).includes('transitional'));
+  assert.deepEqual(offered('skeleton', 'spine', 'variant', {}, { context: { region: 'thoracic' } }), ['thoracolumbar']);
+
+  const counted = /nur bei einem lumbosakralen Übergangswirbel/;
+  listed(lumbar([{ type: 'disc', segment: 'L6/S1' }]).notices, counted, 'L6/S1');
+  assert.deepEqual(lumbar([{ type: 'disc', segment: 'L6/S1' }, { type: 'transitional', variant: 'lumbarization' }]).notices, []);
+  assert.deepEqual(lumbar([{ type: 'disc', segment: 'L5/S1' }]).notices, []);
+  const vertebra = segment => report('skeleton', { fractures: [{ type: 'fresh', kind: 'vertebra', segment }] }, { region: 'lumbar' });
+  assert.match(vertebra('S1').text, /Frische Wirbelkörperfraktur S1\./);
+  assert.deepEqual(vertebra('S1').notices, []);
+  listed(vertebra('L6').notices, counted, 'L6');
+});
+
+test('Skelett: Acetabulum und Os coccygis im Becken, Hand- und Fußwurzel, Sternum ohne Seite', () => {
+  const fracture = (region, bone, side = '') => report('skeleton', { fractures: [{ type: 'fresh', kind: 'other', bone, side }] }, { region });
+  assert.match(fracture('pelvis', 'Acetabulum', 'left').text, /Frische Fraktur des Acetabulums links\./);
+  assert.deepEqual(fracture('pelvis', 'Acetabulum', 'left').notices, []);
+  listed(fracture('pelvis', 'Acetabulum').notices, /Fraktur \(Acetabulum\): Seite nicht angegeben/, 'Acetabulum');
+  for (const bone of ['Os coccygis', 'Os sacrum']) assert.deepEqual(fracture('pelvis', bone).notices, [], bone);
+  assert.match(fracture('foot', 'Os cuneiforme mediale').text, /Fraktur des Os cuneiforme mediale rechts\./);
+  for (const region of ['wrist', 'hand']) assert.match(fracture(region, 'Os triquetrum').text, /Fraktur des Os triquetrum rechts\./);
+  const sternum = fracture('sternum', 'Corpus sterni');
+  assert.equal(sternum.text, 'Untersuchungsregion: Sternum. Frische Fraktur des Corpus sterni.');
+  const region = Registry.get('skeleton').context.find(f => f.key === 'side');
+  assert.equal(region.when({}, { context: { region: 'sternum' } }), false);
+  assert.equal(region.when({}, { context: { region: 'ribs' } }), true);
+});
+
+test('Ösophagus: pharyngeale Phase und Aspiration nur ausdrücklich, auch im Normalbefund', () => {
+  const normal = mode => report('esophagram', {}, { normal: true, mode });
+  const clear = /Keine laryngeale Penetration oder Aspiration während der Untersuchung beobachtet\./, regular = /Regelrechte pharyngeale Phase/;
+  assert.match(normal('swallow').text, clear);
+  assert.match(normal('swallow').text, regular);
+  for (const mode of ['routine', 'achalasia', 'poem', 'z_poem', 'fundoplication', 'postop']) {
+    assert(!/pharyngeale Phase|Aspiration/.test(normal(mode).text), mode);
+  }
+  assert.equal(Generator.generate('esophagram', normal('swallow').state).beurteilung, 'Unauffällige pharyngeale Phase und unauffällige Ösophaguspassage.');
+  assert.equal(Generator.generate('esophagram', normal('routine').state).beurteilung, 'Unauffällige Ösophaguspassage.');
+
+  const event = values => report('esophagram', { aspiration: [values] }, { normal: true, mode: 'swallow' });
+  const silentAspiration = event({ type: 'aspiration', phase: ['before', 'after'], consistency: ['liquid'], cough: 'none' });
+  assert.match(silentAspiration.text, /^Prä- und postdeglutitive Aspiration bei flüssiger Konsistenz ohne Hustenreaktion \(stille Aspiration\)\./);
+  assert(!regular.test(silentAspiration.text) && !clear.test(silentAspiration.text));
+  listed(silentAspiration.notices, /^Pharyngeale Phase: Normaltext entfällt \(laryngeale Penetration oder Aspiration\)\.$/, 'Aspiration');
+  assert.match(event({ type: 'penetration', phase: ['during'], cough: 'none' }).text, /^Intradeglutitive laryngeale Penetration ohne Hustenreaktion\. /);
+
+  const pharynx = (values, mode = 'swallow') => report('esophagram', { pharynx: values }, { normal: true, mode });
+  const residue = pharynx({ residue: ['valleculae', 'piriform'], amount: 'moderate' });
+  assert.match(residue.text, /^Mäßige Kontrastmittelresiduen in den Valleculae und Sinus piriformes\. /);
+  assert.match(residue.text, clear);
+  assert.match(residue.text, /ungehinderte Kontrastmittelpassage/);
+  const sphincter = pharynx({ features: ['opening'] });
+  assert(!/ungehinderte Kontrastmittelpassage/.test(sphincter.text));
+  assert.match(sphincter.text, /Regelrechte Ösophagusmotilität\./);
+  // The junction operated on in a Z-POEM is the upper sphincter, in a POEM the lower one.
+  const passage = /Regelrechte Kontrastmittelpassage am/;
+  assert(!passage.test(pharynx({ features: ['opening'] }, 'z_poem').text));
+  assert.match(pharynx({ features: ['opening'] }, 'poem').text, passage);
+  const stop = location => report('esophagram', { stenosis: [{ degree: 'severe', location, passage: 'stop' }] }, { normal: true, mode: 'swallow' });
+  assert(!regular.test(stop('pharynx').text));
+  assert.match(stop('lower').text, regular);
+});
+
+test('Ösophagus: Schatzki-Ring und Membran als eigene Formen der Einengung', () => {
+  const ring = (values, normal) => report('esophagram', { stenosis: [values] }, { normal });
+  const schatzki = ring({ kind: 'schatzki', diameter: '12' }, true);
+  assert.match(schatzki.text, /^Schatzki-Ring am gastroösophagealen Übergang bei einem minimalen Lumendurchmesser von 12 mm\./);
+  assert(!/Keine umschriebene Ösophagusstenose|ungehinderte Kontrastmittelpassage/.test(schatzki.text));
+  assert.match(ring({ kind: 'web', degree: 'mild', location: 'cervical' }).text, /^Geringgradige membranartige Ösophagusstenose \(Web\) im zervikalen Ösophagus\.$/);
+  assert.deepEqual(ring({ kind: 'web', location: 'cervical', length: '2' }).notices, []);
+  assert.deepEqual(ring({ kind: 'schatzki', location: 'lower', length: '3' }).notices, []);
+  listed(ring({ kind: 'schatzki', location: 'upper' }).notices, /Schatzki-Ring: Lokalisation „Oberes Drittel“/, 'Ort');
+  listed(ring({ kind: 'web', location: 'upper', length: '12' }).notices, /mehr als 5 mm/, 'Länge');
+  assert.deepEqual(offered('esophagram', 'stenosis', 'location', { kind: 'schatzki' }), ['lower', 'gej']);
+  assert.equal(offered('esophagram', 'stenosis', 'location', {}).length, 7);
+  // A ring at the junction that was operated on contradicts its passage sentence, also without a stated place.
+  const poem = report('esophagram', { stenosis: [{ kind: 'schatzki' }] }, { normal: true, mode: 'poem' });
+  assert(!/Regelrechte Kontrastmittelpassage am/.test(poem.text));
+});
+
+test('Kopf-CT: Kontrastmittelaufnahme nur bei Untersuchung mit Kontrastmittel', () => {
+  const head = (findings, examination, normal = true) => {
+    const { state } = report('head', findings, {});
+    state.context.examination = examination;
+    if (normal) {
+      const base = State.preset('head', state, 'normal');
+      for (const key of Object.keys(findings)) base.findings[key] = state.findings[key];
+      return Generator.generate('head', base);
+    }
+    return Generator.generate('head', state);
+  };
+  const none = /Keine pathologische Kontrastmittelaufnahme\./, native = /in einem nativen CT nicht beurteilbar/;
+  assert.match(head({}, 'contrast').befund, none);
+  assert.match(head({}, 'contrast').beurteilung, /^Kein Nachweis einer akuten intrakraniellen Pathologie im kontrastmittelgestützten CT\.$/);
+  for (const examination of ['native', 'followup']) assert(!/Kontrastmittelaufnahme/.test(head({}, examination).befund), examination);
+  // Changing the examination afterwards: the sentence goes, a finding stays with a notice.
+  const switched = State.preset('head', { ...State.empty('head'), context: { ...State.empty('head').context, examination: 'contrast' } }, 'normal');
+  switched.context.examination = 'native';
+  assert(!none.test(Generator.generate('head', switched).befund));
+  listed(Generator.generate('head', switched).warnings, /^Kontrastmittelaufnahme: Normaltext entfällt \(natives CT\)\.$/, 'nativ');
+  // Not assessed is not normal: without the enhancement no statement about the whole contrast CT.
+  const open = State.preset('head', { ...State.empty('head'), context: { ...State.empty('head').context, examination: 'contrast' } }, 'normal');
+  open.findings.enhancement.status = 'pending';
+  assert.equal(Generator.generate('head', open).beurteilung, 'Kein pathologischer Befund in den beurteilten Strukturen.');
+
+  const ring = { enhancement: [{ type: 'parenchymal', pattern: 'ring', side: 'left', location: 'frontal', size: '14' }] };
+  assert.match(head(ring, 'contrast').befund, /^Ringförmige parenchymale Kontrastmittelaufnahme links frontal mit einer maximalen Ausdehnung von 14 mm\./);
+  assert(!/Keine raumfordernde Läsion/.test(head(ring, 'contrast').befund));
+  silent(head(ring, 'contrast').warnings, native, 'mit KM');
+  listed(head(ring, 'native').warnings, native, 'nativ');
+  assert.match(head(ring, 'native').befund, /Ringförmige parenchymale Kontrastmittelaufnahme/);
+  const basal = head({ enhancement: [{ type: 'leptomeningeal', location: 'cisterns' }] }, 'contrast');
+  assert.match(basal.befund, /^Leptomeningeale Kontrastmittelaufnahme in den basalen Zisternen\./);
+  assert(!/Basale Zisternen frei/.test(basal.befund));
+
+  const mass = enhancement => head({ mass: [{ type: 'extra', side: 'right', location: 'frontal', enhancement }] }, 'contrast').befund;
+  assert.match(mass('homogeneous'), /^Extraaxiale Raumforderung frontal rechts mit homogener Kontrastmittelaufnahme\..*Im Übrigen keine pathologische Kontrastmittelaufnahme\./);
+  assert.match(mass('none'), /^Extraaxiale Raumforderung frontal rechts, ohne Kontrastmittelaufnahme\..*Keine pathologische Kontrastmittelaufnahme\./);
+  listed(head({ enhancement: [{ type: 'parenchymal', side: 'left', location: 'cisterns' }] }, 'contrast').warnings, /Hirnparenchym \(Kontrastmittelaufnahme\): Lokalisation „Basale Zisternen“/, 'Ort');
+  assert(!offered('head', 'enhancement', 'location', { type: 'parenchymal' }).includes('cisterns'));
+  assert(offered('head', 'enhancement', 'location', { type: 'leptomeningeal' }).includes('cisterns'));
+});
+
+test('Thorax: Lingula nur links, kein eigener Lappen', () => {
+  const atelectasis = lesion => {
+    const state = ChestState.empty();
+    state.findings.atelectasis.status = 'abnormal';
+    state.findings.atelectasis.lesions = [{ ...ChestState.lesion('atelectasis'), type: 'segment', side: 'left', locations: ['lingula'], ...lesion }];
+    return { ...ChestValidation.validate(state), text: ChestGenerator.generate(state).text };
+  };
+  assert.equal(atelectasis({}).text, 'Segmentatelektase in der Lingula.');
+  assert.deepEqual([atelectasis({}).errors, atelectasis({}).warnings], [[], []]);
+  assert.match(atelectasis({ type: 'plate', locations: ['basal', 'lingula'] }).text, /links basal und in der Lingula\./);
+  for (const side of ['right', 'bilateral']) assert.deepEqual(atelectasis({ side }).errors, ['Die Lingula ist ausschließlich links vorhanden.'], side);
+  listed(atelectasis({ type: 'lobe' }).warnings, /Teil des linken Oberlappens/, 'Lappenatelektase');
+  silent(atelectasis({ type: 'lobe', locations: ['upperLobe'] }).warnings, /Lingula/, 'Oberlappen');
+});
+
+test('Gefäße: thorakoabdomineller Ersatz Typ V nach Safi umfasst Aorta descendens und abdominalis', () => {
+  const repair = crawford => {
+    const state = Vessels.setRegions(Vessels.emptyState(), ['thorax', 'abdomen']);
+    state.endografts = [{ type: 'taaa', patency: 'patent', crawford }];
+    return Vessels.generate(state);
+  };
+  assert.equal(repair('V').befund, repair('I').befund.replace('Crawford I', 'Typ V nach Safi'));
+  assert.match(repair('V').befund, /Aortenersatz \(Typ V nach Safi\)/);
+  assert.deepEqual(repair('V').issues, []);
+});
+
+test('Favoriten aus der Zeit vor den neuen Kategorien bleiben gültig, veränderte nicht', () => {
+  const added = { head: ['enhancement'], esophagram: ['pharynx', 'aspiration'] };
+  for (const [id, categories] of Object.entries(added)) {
+    const saved = State.clone(State.snapshot(id, State.preset(id, State.empty(id), 'normal')));
+    for (const key of categories) delete saved.findings[key];
+    const library = snapshot => ({ ...Persistence.empty(), [id]: [{ id: 'a', name: 'Synthetisch', snapshot }] });
+    assert(Persistence.valid(library(saved)), id);
+    assert.equal(State.applyFavorite(id, State.empty(id), saved).findings[categories[0]].status, 'pending');
+    assert(!Persistence.valid(library({ ...saved, findings: { ...saved.findings, unbekannt: {} } })), id + ' fremd');
+    const broken = State.clone(saved);
+    broken.findings[id === 'head' ? 'hemorrhage' : 'stenosis'].status = 'unbekannt';
+    assert(!Persistence.valid(library(broken)), id + ' verändert');
+  }
+});
+
 console.log(passed + ' Prüfungen der Hinweise bestanden.');

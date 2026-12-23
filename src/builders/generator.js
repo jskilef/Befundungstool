@@ -8,7 +8,7 @@
   // Acute findings precede incidental findings; selected mode orders equal priorities.
   const order=d.orders?.[s.mode]||[];records.sort((a,b)=>a.context?-1:b.context?1:a.priority-b.priority||(order.indexOf(a.category)<0?99:order.indexOf(a.category))-(order.indexOf(b.category)<0?99:order.indexOf(b.category)));
   const pathological=records.filter(r=>!r.normal&&!r.limited&&!r.context),hasPathology=pathological.length>0;
-  const necessary={head:['hemorrhage','skull','ischemia'],skeleton:['fractures','alignment'],esophagram:['extravasation']}[id];
+  const necessary={head:['hemorrhage','skull','ischemia'],skeleton:['fractures','alignment'],esophagram:['extravasation','aspiration']}[id];
   if(s.style==='short'&&hasPathology)records=records.filter(r=>!r.normal||necessary.includes(r.category));
   const parts=[];
   if(s.comparison.enabled){parts.push(s.comparison.date?'Vergleich mit der Voruntersuchung vom '+s.comparison.date.split('-').reverse().join('.')+'.':'Vergleich mit der Voruntersuchung.')}
@@ -20,8 +20,8 @@
   let impression=[...new Set(records.filter(r=>!r.context&&(!r.normal||id==='esophagram'&&['poem','z_poem','fundoplication','esophagectomy','postop'].includes(s.mode)&&r.category==='extravasation')).map(r=>r.impression||(r.limited||r.normal?r.text:'')).filter(Boolean))];
   const allNormal=keys=>keys.every(key=>s.findings[key].status==='normal');
   if(!impression.length&&records.length){
-   const complete=id==='head'?allNormal(['parenchyma','hemorrhage','ischemia','csf','mass','skull']):id==='esophagram'?allNormal(['morphology','motility','stenosis','diverticula','reflux']):false;
-   if(!hasPathology&&complete&&!check.errors.length&&(!s.context.quality||s.context.quality==='normal'))impression=[id==='head'?'Kein Nachweis einer akuten intrakraniellen Pathologie'+(s.context.examination==='contrast'?' im kontrastmittelgestützten CT.':s.context.examination==='native'?' im nativen CT.':' im CT.'):'Unauffällige Ösophaguspassage.'];
+   const complete=id==='head'?allNormal(['parenchyma','hemorrhage','ischemia','csf','mass','skull',...(s.context.examination==='contrast'?['enhancement']:[])]):id==='esophagram'?allNormal(['morphology','motility','stenosis','diverticula','reflux']):false;
+   if(!hasPathology&&complete&&!check.errors.length&&(!s.context.quality||s.context.quality==='normal'))impression=[id==='head'?'Kein Nachweis einer akuten intrakraniellen Pathologie'+(s.context.examination==='contrast'?' im kontrastmittelgestützten CT.':s.context.examination==='native'?' im nativen CT.':' im CT.'):allNormal(['pharynx','aspiration'])?'Unauffällige pharyngeale Phase und unauffällige Ösophaguspassage.':'Unauffällige Ösophaguspassage.'];
    else if(!hasPathology&&records.some(r=>r.normal))impression=['Kein pathologischer Befund in den beurteilten Strukturen.'];
    else impression=pathological.slice(0,4).map(r=>r.text);
   }
