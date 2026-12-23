@@ -24,7 +24,9 @@ Erfasst werden Herz, Mediastinum/Aorta, pulmonale Gefäße/Stauung, Lungenparenc
 
 Technik, Projektion und Beurteilbarkeit wirken auf die Formulierungen. Insbesondere wird eine verbreiterte Herzsilhouette in a.p.-Projektion nicht zur sicheren Kardiomegaliediagnose. Technik wird nur auf Wunsch oder bei relevanten Einschränkungen genannt. Für Device-Lagen werden ausschließlich dokumentierte sichtbare Anteile und Angaben beschrieben.
 
-Voraufnahmen erlauben Verlaufsangaben je Eintrag bzw. je ausgewähltem Merkmal. Ohne Voraufnahme werden keine Verläufe generiert. Das Abschalten des Vergleichs entfernt zuvor gesetzte Verlaufsangaben. Ein nicht mehr nachweisbarer Befund wird als solcher beschrieben, nicht zusätzlich als aktuell vorhanden.
+Voraufnahmen erlauben Verlaufsangaben je Eintrag bzw. je ausgewähltem Merkmal. Ohne Voraufnahme werden keine Verläufe generiert. Das Abschalten des Vergleichs entfernt zuvor gesetzte Verlaufsangaben. Ein nicht mehr nachweisbarer Befund wird als solcher beschrieben, nicht zusätzlich als aktuell vorhanden. Nicht mehr nachweisbare Zeichen stützen auch keine vorgeschlagene Interpretation.
+
+Hinweise ohne Sperre (Audit vom 23.12.2026): Pneumothorax mit Spannungshinweisen bei unauffälligem oder zur betroffenen Seite verlagertem Mediastinum bzw. regelrecht stehendem oder hochstehendem Zwerchfell dieser Seite; „regelrechte“ Tubuslage unter 2 cm oder über 7 cm oberhalb der Carina; PICC mit jugulärem oder subklavikulärem Zugang; Kerley-B-Linien ohne Angabe einer Stauung. Jedes aktuelle Stauungszeichen verdrängt „Regelrechte pulmonale Gefäßzeichnung“.
 
 Die drei Stile verwenden dieselben Daten. Nicht beurteilte Strukturen werden auch im ausführlichen Stil nicht als unauffällig ergänzt. Gleichartige beidseitige Befunde werden zusammengefasst, unterschiedliche Grade oder Verläufe bleiben getrennt. Relevante Pathologien stehen vor Normalbefunden; dringliche Merkmale werden priorisiert. Klinische Interpretationen erscheinen nur nach Bestätigung eines aktuell gestützten Vorschlags. Fällt dessen Grundlage weg, verfällt die Bestätigung.
 
