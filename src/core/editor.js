@@ -520,18 +520,19 @@ function insertDictation(id,text){
   return{ok:true};
 }
 checkPanel=CheckPanel.mount($('checkNotice'),{translate,field:$,sections:()=>visibleSections()});
-/* A sentence of the prior report goes to the cursor if that section was used last, otherwise to its end. Marked text
+/* A sentence of the prior report goes to the cursor if that section was used last, otherwise to its end; an earlier
+   size ("(vormals 8 mm)") exactly behind the current one. Marked text
    is not replaced, and the focus stays in the side panel (on phones the keyboard would cover the report). */
-function insertPrior(id,text){
-  const field=$(id),at=field===active?field.selectionEnd:field.value.length;
+function insertPrior(id,text,exact=null){
+  const field=$(id),at=exact??(field===active?field.selectionEnd:field.value.length);
   if(frozen[id].some(r=>at>r.start&&at<r.end))return{ok:false,message:'Frozen text is protected. Unfreeze it to edit.'};
   rememberSelection();
-  const before=field.value.slice(0,at),after=field.value.slice(at);
-  field.setRangeText((before&&!/\s$/.test(before)?' ':'')+text+(after&&!/^\s/.test(after)?' ':''),at,at,'end');update();
+  const before=field.value.slice(0,at),after=field.value.slice(at),space=exact===null;
+  field.setRangeText((space&&before&&!/\s$/.test(before)?' ':'')+text+(space&&after&&!/^\s/.test(after)?' ':''),at,at,'end');update();
   return{ok:true};
 }
 const visibleSections=()=>visibleIds().map(id=>({id,label:fieldLabel(id),text:$(id).value}));
-priorPanel=PriorReport.mount($('priorHost'),{translate,notify,getText:()=>priorText,setText:text=>{priorText=text;update()},sections:visibleSections,insert:insertPrior});
+priorPanel=PriorReport.mount($('priorHost'),{translate,notify,getText:()=>priorText,setText:text=>{priorText=text;update()},sections:visibleSections,insert:insertPrior,show:({sectionId,start,end})=>CheckPanel.reveal($(sectionId),start,end)});
 speechPanel=SpeechPanel.mount({toolbar:$('speechHost'),settings:$('speechSettingsHost')},{
   translate,notify,confirm:text=>confirm(text),uiLanguage:()=>language,
   targetField:()=>visibleIds().includes(active?.id)?active:$(visibleIds()[0]),

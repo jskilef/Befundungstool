@@ -275,6 +275,26 @@ html[data-side-single=true] .prior-bar{top:0!important}
 .prior-sentence:focus-visible{outline:3px solid var(--md-sys-color-secondary);outline-offset:1px}
 .prior-sentence.prior-used{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
 .prior-sentence.prior-used::after{content:" ✓" / "";font-weight:500}
+.prior-sentence{scroll-margin:120px 0 24px}
+.prior-sentence.prior-found{outline:2px solid var(--md-sys-color-primary);outline-offset:1px}
+/* Measurements of both reports (src/core/measurements.js) */
+:root[data-palette][data-theme] .prior-sizes{margin:0 0 12px;padding:12px 16px}
+.prior-sizes summary{cursor:pointer;font-size:14px;line-height:20px;font-weight:500;color:var(--md-sys-color-on-surface);border-radius:var(--md-sys-shape-corner-extra-small)}
+.prior-sizes summary:focus-visible{outline:3px solid var(--md-sys-color-secondary);outline-offset:2px}
+.prior-sizes ul{list-style:none;margin:0;padding:0}
+.prior-sizes li{padding:12px 0;border-bottom:1px solid var(--md-sys-color-outline-variant)}
+.prior-sizes .size-rest{margin-top:12px}
+.prior-sizes .size-rest li{padding:4px 0;border:0}
+:root[data-palette][data-theme] .prior-sizes .size-change{margin:0 0 4px;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface)}
+.prior-sizes .size-change strong{font-weight:500}
+.prior-sizes .size-change span{color:var(--md-sys-color-on-surface-variant)}
+:root[data-palette][data-theme] .prior-sizes .size-quote{display:block;width:100%;min-height:0;margin:0;padding:4px 8px;border:0;border-radius:var(--md-sys-shape-corner-extra-small);background:transparent;color:var(--md-sys-color-on-surface-variant);font-size:12px;line-height:16px;letter-spacing:.4px;font-weight:400;text-align:left;white-space:normal;overflow-wrap:anywhere}
+:root[data-palette][data-theme] .prior-sizes .size-quote:hover{background:color-mix(in srgb,var(--md-sys-color-primary) 8%,transparent)}
+.prior-sizes .size-quote b{white-space:nowrap;font-weight:500;color:var(--md-sys-color-on-surface)}
+.prior-sizes .size-from{color:var(--md-sys-color-primary);font-weight:500}
+:root[data-palette][data-theme] .prior-sizes .size-note{margin:4px 0 0;padding:0 8px;font-size:12px;line-height:16px;color:var(--md-ext-color-warning)}
+:root[data-palette][data-theme] .prior-sizes .size-add{min-height:32px;margin:8px 0 0;padding:0 12px;font-size:12px;line-height:16px;letter-spacing:.5px}
+:root[data-palette][data-theme] .prior-sizes .hint{margin:12px 0 0}
 /* Settings: modal side sheet (M3), opens from the right. */
 :root[data-palette][data-theme] dialog.side-sheet{margin:0 0 0 auto;width:min(440px,100vw);max-width:none;height:100%;max-height:100%;padding:0;border-radius:var(--md-sys-shape-corner-large) 0 0 var(--md-sys-shape-corner-large);background:var(--md-sys-color-surface-container-low);overflow:auto}
 :root[data-palette][data-theme] .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 0 24px}

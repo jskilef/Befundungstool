@@ -278,15 +278,15 @@
   }
 
   // Sentences as [start, end]. A full stop after an abbreviation, an initial or an ordinal number does not end one
-  // ("Mm." are muscles, "8 mm." are millimetres).
-  const ABBREVIATION = /(?:^|[^\p{L}\p{N}])(?:\p{L}|\d{1,2}|re|li|bds|aa|vv|nn|(?<!\d\s?)mm|lig|ca|max|min|ggf|bzw|vgl|evtl|inkl|ant|post|sup|inf|int|ext|comm|superf|lat|med|prox|dist|dr|nr|sog|st|zn|zw|usw)$/iu;
+  // ("Mm." are muscles, "8 mm." are millimetres; "Segment 8." is the end, "8. Rippe" is not).
+  const ABBREVIATION = /(?:^|[^\p{L}\p{N}])(?:\p{L}|(?<!(?:Segment|RADS|Grad|Stadium|Typ|[HBLS]WK|Bild|Serie|Kellgren|Station|Level|\/)\s?)\d{1,2}|re|li|bds|aa|vv|nn|(?<!\d\s?)mm|lig|ca|max|min|ggf|bzw|vgl|evtl|inkl|ant|post|sup|inf|int|ext|comm|superf|lat|med|prox|dist|dr|nr|sog|st|zn|zw|usw)$/iu;
   function sentences(text) {
     const list = [];
     let start = 0;
     const push = end => { if (text.slice(start, end).trim()) list.push([start, end]); start = end; };
     for (let i = 0; i < text.length; i++) {
       if (text[i] === '\n') push(i + 1);
-      else if ('.!?'.includes(text[i]) && /\s/.test(text[i + 1] || ' ') && !(text[i] === '.' && ABBREVIATION.test(text.slice(Math.max(start, i - 12), i)) && !/^\s+(?:Kein|Links|Rechts|Die|Der|Das|Im|In)/.test(text.slice(i + 1, i + 9)))) push(i + 1);
+      else if ('.!?'.includes(text[i]) && /\s/.test(text[i + 1] || ' ') && !(text[i] === '.' && ABBREVIATION.test(text.slice(Math.max(start, i - 16), i)) && !/^\s+(?:Kein|Links|Rechts|Die|Der|Das|Im|In)/.test(text.slice(i + 1, i + 9)))) push(i + 1);
     }
     push(text.length);
     return list;
@@ -444,7 +444,7 @@
 
   // Free-text sections may contain "Befund:" and "Beurteilung:" themselves; each part gets its own role.
   function parts({ id, label, text }) {
-    const own = BUILTIN_ROLES[id] || roleOf(label || '') || 'findings', list = [{ role: own, start: 0 }];
+    const own = role({ id, label }), list = [{ role: own, start: 0 }];
     for (const m of text.matchAll(/^[^\S\n]*(\p{L}+(?:[^\S\n]\p{L}+)?)[^\S\n]*(?::|$)/gmu)) {
       const role = roleOf(m[1]);
       // Only the plain heading, not "Befund rechts:" or a sentence that starts with the word.
@@ -527,5 +527,7 @@
     return [...placeholders(sections), ...conflicts(sections)];
   }
 
-  return { run, read, sentences };
+  // Role of a section ("Beurteilung" -> impression); without a known name it holds findings.
+  const role = ({ id, label = '' }) => BUILTIN_ROLES[id] || roleOf(label) || 'findings';
+  return { run, read, sentences, marks, role, PARTS, sided: id => id in AREA };
 });

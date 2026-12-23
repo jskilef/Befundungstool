@@ -115,5 +115,5 @@
     return { show, refresh, close };
   }
 
-  return { mount, DE };
+  return { mount, reveal, DE };
 });
