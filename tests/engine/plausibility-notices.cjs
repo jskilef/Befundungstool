@@ -344,4 +344,111 @@ test('Gefäße: Aplasie, Bypass-Seiten sowie Aneurysma und Ektasie gegen den Dur
   assert(Anatomy.byId['aorta-abdominal-mid']);
 });
 
+// Low-priority points of the same audit.
+test('Kopf: Schädelbasisfraktur für sich, alter Infarkt mit „Im Übrigen“, A. basilaris ohne Seite', () => {
+  const base = values => report('head', { skull: [{ type: 'baseFracture', side: 'right', ...values }] }, { normal: true });
+  assert.match(base({ baseSite: 'petrous', displacement: 'none' }).text, /Schädelbasisfraktur im Bereich des Felsenbeins rechts, nicht disloziert\./);
+  assert(!/Kalottenfraktur/.test(base({ baseSite: 'middle' }).text));
+  // Values from before the type was changed do not reach the sentence.
+  assert.match(base({ location: 'thalamus', base: true }).text, /Schädelbasisfraktur rechts\./);
+  assert.match(report('head', { skull: [{ type: 'fracture', side: 'left', location: 'temporal', base: true }] }).text, /Kalottenfraktur temporal links mit Beteiligung der Schädelbasis\./);
+
+  const infarct = type => report('head', { ischemia: [{ type, side: 'right', territory: 'mca' }] }, { normal: true }).text;
+  assert.match(infarct('old'), /Chronischer postischämischer Defekt.*Im Übrigen regelrechte Mark-Rinden-Differenzierung\./);
+  assert(!/Mark-Rinden-Differenzierung/.test(infarct('infarct')));
+  assert.match(report('head', {}, { normal: true }).text, /(^|\. )Regelrechte Mark-Rinden-Differenzierung\./);
+
+  const calcified = (vessels, side) => report('head', { calcifications: { vessels, side } });
+  assert.equal(calcified(['basilar'], 'bilateral').text, 'Verkalkungen der A. basilaris.');
+  listed(calcified(['basilar'], 'bilateral').notices, /A\. basilaris ist unpaarig/, 'nur A. basilaris');
+  assert.deepEqual(calcified(['basilar'], '').notices, []);
+  assert.equal(calcified(['ica', 'basilar'], 'bilateral').text, 'Verkalkungen der intrakraniellen A. carotis interna beidseits sowie der A. basilaris.');
+  silent(calcified(['ica', 'basilar'], 'bilateral').notices, /unpaarig/, 'mit ICA');
+  assert.equal(calcified(['vertebral'], 'left').text, 'Verkalkungen der A. vertebralis links.');
+  assert.equal(calcified(['ica', 'vertebral', 'basilar'], '').text, 'Verkalkungen der intrakraniellen A. carotis interna, der Aa. vertebrales und der A. basilaris.');
+});
+
+test('Skelett: palmar an Unterarm und Hand, plantar am Fuß; alte Angaben bleiben im Text', () => {
+  const surface = { ankle: 'plantar', foot: 'plantar', toes: 'plantar', forearm: 'palmar', wrist: 'palmar', hand: 'palmar', fingers: 'palmar' };
+  for (const { id: region } of Registry.get('skeleton').regions) {
+    for (const key of ['direction', 'tilt']) {
+      const options = offered('skeleton', 'fractures', key, {}, { context: { region } });
+      assert.deepEqual(options.filter(o => ['palmar', 'plantar'].includes(o)), surface[region] ? [surface[region]] : [], region + ' ' + key);
+      assert(options.includes('dorsal') && options.includes('ventral'), region + ' ' + key);
+    }
+  }
+  const fracture = (region, values) => report('skeleton', { fractures: [{ type: 'fresh', kind: 'other', ...values }] }, { region });
+  const foot = fracture('foot', { bone: 'Calcaneus', direction: 'plantar', displacementMm: '3' });
+  assert.match(foot.text, /Fraktur des Calcaneus rechts; Dislokation um 3 mm nach plantar\./);
+  assert.deepEqual(foot.notices, []);
+  const old = fracture('ankle', { bone: 'Tibia', direction: 'palmar' });
+  assert.match(old.text, /nach palmar disloziert/);
+  listed(old.notices, /Dislokationsrichtung „Palmar“ passt nicht/, 'Sprunggelenk');
+  assert.deepEqual(fracture('wrist', { bone: 'Radius', direction: 'palmar' }).notices, []);
+});
+
+test('Skelett: jeder angebotene Knochen steht im Genitiv; Garden II nicht mit Varusstellung', () => {
+  for (const region of Registry.get('skeleton').regions) {
+    const field = fieldOf('skeleton', 'fractures', 'bone'), context = { context: { region: region.id } };
+    for (const [bone] of State.options(field, context)) {
+      const { text } = report('skeleton', { fractures: [{ type: 'fresh', kind: 'other', bone }] }, { region: region.id });
+      assert.match(text, /Fraktur (des|der|eines|einer) /, region.id + ' ' + bone);
+    }
+  }
+  const garden = (grade, tilt) => {
+    const state = State.switchRegion(State.empty('skeleton'), 'hip');
+    const category = Registry.get('skeleton').categories.find(c => c.id === 'fractures');
+    state.context.side = 'left';
+    state.findings.fractures = { ...State.finding(category), status: 'abnormal', items: [{ ...State.defaults(category.fields.find(f => f.type === 'list').fields), type: 'fresh', kind: 'neck', classificationReliable: true, completion: 'complete', displacement: 'none', garden: grade, tilt }] };
+    return Generator.generate('skeleton', state).errors;
+  };
+  assert.equal(garden('II', 'varus').length, 1);
+  assert.deepEqual(garden('II', ''), []);
+  assert.deepEqual(garden('', 'varus'), []);
+});
+
+test('Skelett: Hallux valgus nennt die Art des Winkels, ein früherer Winkel bleibt mit Hinweis', () => {
+  const hallux = values => report('skeleton', { specific: [{ type: 'halluxValgus', ...values }] }, { region: 'foot' });
+  assert.match(hallux({ hvAngle: '32', imAngle: '14,5' }).text, /Hallux valgus rechts mit einem Hallux-valgus-Winkel von 32° und einem Intermetatarsalwinkel I\/II von 14,5°\./);
+  assert.deepEqual(hallux({ hvAngle: '32' }).notices, []);
+  const old = hallux({ angle: '30' });
+  assert.match(old.text, /mit einem Winkel von 30°/);
+  listed(old.notices, /Art des Winkels \(30°\) nicht angegeben/, 'früherer Winkel');
+  const field = fieldOf('skeleton', 'specific', 'angle');
+  assert.deepEqual([field.when({ type: 'halluxValgus', angle: '30' }), field.when({ type: 'halluxValgus', angle: '' })], [true, false]);
+});
+
+test('Gefäße: Messmethode der Karotisstenose im Text, Grenzen für ECST, Hinweis ohne Methode', () => {
+  const carotid = (lesion, id = 'ica-extra-r') => vessels(['neck'], s => segment(s, id, [lesion]));
+  assert.match(carotid({ stenosis: 'severe', percent: '80', percentMethod: 'nascet' }).befund, /\(geschätzte Lumeneinengung 80 % nach NASCET\)/);
+  assert.deepEqual(carotid({ stenosis: 'severe', percent: '80', percentMethod: 'nascet' }).notices, []);
+  const open = carotid({ stenosis: 'severe', percent: '80' });
+  assert.match(open.befund, /\(geschätzte Lumeneinengung 80 %\)/);
+  listed(open.notices, /Messmethode ergänzen \(vorzugsweise NASCET\)/, 'ohne Methode');
+  listed(carotid({ stenosis: 'severe', percent: '80' }, 'bifurcation-l').notices, /Messmethode ergänzen/, 'Bifurkation');
+  for (const lesion of [{ stenosis: 'severe' }, { stenosis: 'occlusion', percent: '100' }]) assert.deepEqual(carotid(lesion).notices, []);
+  assert.deepEqual(carotid({ stenosis: 'severe', percent: '80' }, 'va-v1-l').notices, []);
+  listed(carotid({ stenosis: 'severe', percentMethod: 'ecst' }).notices, /ohne Prozentangabe/, 'ohne Prozent');
+  // NASCET 50 % is about ECST 70 %, NASCET 70 % about ECST 80 %.
+  for (const [stenosis, percent, method, conflict] of [
+    ['mild', '60', 'nascet', true], ['mild', '60', '', true], ['mild', '60', 'ecst', false], ['mild', '80', 'ecst', true],
+    ['moderate', '75', 'nascet', true], ['moderate', '75', 'ecst', false], ['moderate', '90', 'ecst', true], ['moderate', '40', 'ecst', true]
+  ]) {
+    const { issues } = carotid({ stenosis, percent, percentMethod: method });
+    assert.equal(issues.some(x => /widersprechen/.test(x)), conflict, [stenosis, percent, method].join(' '));
+  }
+});
+
+test('Gefäße: A. poplitea steht im Sammelsatz, nur mit der unauffälligen Seite', () => {
+  const thigh = (id, status) => vessels(['thigh'], s => status === 'abnormal' ? segment(s, id, [{ stenosis: 'severe' }]) : status ? Vessels.setStatus(s, id, status) : s, true).befund;
+  assert.equal(thigh(), 'Oberschenkelarterien: Regelrechte Darstellung der Oberschenkelarterien einschließlich der A. poplitea.');
+  assert.match(thigh('popliteal-r', 'abnormal'), /Im Übrigen regelrechte Darstellung der Oberschenkelarterien einschließlich der A\. poplitea links\.$/);
+  assert.match(thigh('popliteal-l', 'unassessable'), /einschließlich der A\. poplitea rechts\.$/);
+  assert.match(thigh('profunda-l', 'abnormal'), /einschließlich der A\. poplitea\.$/);
+  const both = vessels(['thigh'], s => segment(segment(s, 'popliteal-r', [{ stenosis: 'severe' }]), 'popliteal-l', [{ stenosis: 'mild' }]), true).befund;
+  assert.match(both, /Im Übrigen regelrechte Darstellung der Oberschenkelarterien\.$/);
+  // Not assessed is never named as normal.
+  assert.equal(thigh('popliteal-r', 'pending'), 'Oberschenkelarterien: Regelrechte Darstellung der Oberschenkelarterien links einschließlich der A. poplitea sowie der A. femoralis communis rechts, der A. profunda femoris rechts und der A. femoralis superficialis rechts.');
+});
+
 console.log(passed + ' Prüfungen der Hinweise bestanden.');

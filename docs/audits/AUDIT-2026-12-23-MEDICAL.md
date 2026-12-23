@@ -2,7 +2,7 @@
 
 Audited state: commit `2222771` (version 0.1.0, with the measurement comparison). Scope: everything that produces, changes or interprets medical text — the five report builders (vessels, chest, head CT, skeleton, esophagram), the classifications, the built-in macros and templates, the instructions to AI models, and the word lists of the copy check and the measurement comparison.
 
-**The audit itself changed no application code; M01 to M14 were fixed afterwards on 23 December 2026** (see "Fixed" there; the descriptions show the state before). The low-priority points and the missing content are open. All examples are synthetic. It is a technical review of the content against literature, not a clinical validation, and it does not replace review by a radiologist.
+**The audit itself changed no application code; M01 to M14 and the low-priority points were fixed afterwards on 23 December 2026** (see "Fixed" there; the descriptions show the state before). The missing content is open. All examples are synthetic. It is a technical review of the content against literature, not a clinical validation, and it does not replace review by a radiologist.
 
 ## Summary
 
@@ -183,6 +183,19 @@ The builder has guideline diameters but uses them only for vessels marked normal
 - **Popliteal artery** is only covered by "Regelrechte Darstellung der Oberschenkelarterien", not named.
 - **Hallux valgus:** the angle is not named (hallux valgus or intermetatarsal angle).
 - **Macro `.ct`:** "CT der [[Region]] mit [[Kontrastmittelangaben]]" does not fit an unenhanced CT.
+
+**Fixed**, in the same order:
+
+- Type A and the indeterminate type carry the distal zone ("SVS/STS A10", "I5"). Later excerpts of the document confirm the format for both.
+- "Plantar" for ankle, foot and toes, "palmar" for forearm, wrist, hand and fingers, "ventral" and "dorsal" everywhere, for the direction of displacement and the tilt. A stored "palmar" at the ankle stays in the text and gets a notice.
+- Every bone that a region offers has an inflected form; a test goes through all of them. The basilar artery stands without a side ("… A. carotis interna beidseits sowie der A. basilaris").
+- "Schädelbasisfraktur" is a type of its own with the part of the skull base (fossae, petrous bone, sphenoid bone, clivus).
+- With an old infarct the sentence reads "Im Übrigen regelrechte Mark-Rinden-Differenzierung".
+- Garden II is refused with a varus position, like the other grades that do not match the documented morphology.
+- NASCET or ECST can be chosen for the extracranial internal carotid artery and the bifurcation. It is never assumed; a percentage without it gets a notice. With ECST the check of grade against percentage uses higher limits.
+- "… der Oberschenkelarterien einschließlich der A. poplitea", only when it was marked as normal and only for the normal side.
+- Separate fields for the hallux valgus angle and the intermetatarsal angle I/II. An angle stored before stays in the text and gets a notice.
+- The macro reads "CT der [[Region]] [[nativ / nach Kontrastmittelgabe]]". Macros that were edited are not changed.
 
 ## Missing content
 

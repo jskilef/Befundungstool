@@ -231,7 +231,7 @@
       }
       card.append(pathologies);
 
-      const hasExtras = !!(lesion.position || lesion.length || lesion.diameter || lesion.percent || lesion.extent ||
+      const hasExtras = !!(lesion.position || lesion.length || lesion.diameter || lesion.percent || lesion.percentMethod || lesion.extent ||
         lesion.multifocal || lesion.collaterals || lesion.reconstitution || lesion.runoff || lesion.note);
       const extras = el('details', null, { class: 'mra-extras', open: hasExtras });
       extras.append(el('summary', 'Zusatzangaben (optional)'));
@@ -242,6 +242,9 @@
       );
       for (const [key, title, max] of [['length', 'Länge (mm)', E.limits.length], ['diameter', 'Maximaler Durchmesser (mm)', E.limits.diameter], ['percent', 'Geschätzte Stenose (%)', E.limits.percent]]) {
         grid.append(textField(title, lesion[key], value => change(key, value), { type: 'number', min: '0.1', max: String(max), step: 'any', 'data-field': key }));
+      }
+      if (E.percentMethodVessel(v)) {
+        grid.append(select('Messmethode (Stenose)', E.config.percentMethods, lesion.percentMethod, value => change('percentMethod', value), { 'data-field': 'percentMethod' }));
       }
       grid.append(select('Distaler Abstrom', E.config.runoffs, lesion.runoff, value => change('runoff', value), { 'data-field': 'runoff' }));
       extras.append(grid);

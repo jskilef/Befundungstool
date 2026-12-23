@@ -27,7 +27,7 @@ const translations={
 'No pleural effusion':'Kein Pleuraerguss','No pleural effusion or pneumothorax.':'Kein Pleuraerguss oder Pneumothorax.',
 'Normal heart size':'Normale Herzgröße','The cardiomediastinal silhouette is within normal limits.':'Die kardiomediastinale Silhouette ist regelrecht.',
 'Measurement':'Messung','A [[size]] mm [[finding]] is present in the [[location]].':'Ein [[Größe]] mm messender [[Befund]] zeigt sich im Bereich [[Lokalisation]].',
-'CT technique':'CT-Technik','CT of the [[region]] was performed [[contrast details]]. Multiplanar reformatted images were reviewed.':'CT der [[Region]] mit [[Kontrastmittelangaben]]. Multiplanare Rekonstruktionen wurden beurteilt.'
+'CT technique':'CT-Technik','CT of the [[region]] was performed [[contrast details]]. Multiplanar reformatted images were reviewed.':'CT der [[Region]] [[nativ / nach Kontrastmittelgabe]]. Multiplanare Rekonstruktionen wurden beurteilt.'
 };
 function translate(text){return language==='de'?(translations[text]||text):text}
 

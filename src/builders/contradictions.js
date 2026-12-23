@@ -80,6 +80,8 @@
   const rules = {
     head: [
       { category: 'parenchyma', when: x => x.aspects || x.ischemia.some(item => ['graywhite', 'hypodensity', 'sulci', 'infarct', 'hemorrhagic'].includes(item.type)) || [...x.masses, ...x.bleeding].some(item => item.edema) },
+      // Normal elsewhere: the old defect itself has no intact differentiation.
+      { category: 'parenchyma', when: x => x.ischemia.some(item => item.type === 'old'), keep: 'Im Übrigen regelrechte Mark-Rinden-Differenzierung.' },
       { category: 'hemorrhage', when: x => x.ischemia.some(item => item.type === 'hemorrhagic') },
       { category: 'ischemia', when: x => x.aspects || any(x.brain, ['graywhite', 'sulci']) },
       { category: 'csf', when: x => x.spaceOccupying && 'raumfordernde Wirkung; Mittellinie und Zisternen bei Bedarf gesondert dokumentieren' },
