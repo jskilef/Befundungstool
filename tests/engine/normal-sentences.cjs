@@ -18,6 +18,7 @@ const complete = {
     hemorrhage: { type: 'subdural', side: 'right', location: 'frontal' },
     ischemia: { type: 'hyperdense', side: 'right', territory: 'mca' },
     mass: { type: 'extra', side: 'right', location: 'frontal' },
+    enhancement: { type: 'parenchymal', side: 'right', location: 'frontal' },
     skull: { type: 'fracture', side: 'right', location: 'frontal' },
     sinuses: { site: 'maxillary', side: 'right', type: 'mucosa' },
     extraaxial: { type: 'collection', side: 'right', location: 'frontal' }
@@ -29,6 +30,7 @@ const complete = {
     implants: { material: ['screws'] }
   },
   esophagram: {
+    aspiration: { type: 'penetration' },
     stenosis: { degree: 'mild', location: 'middle' },
     diverticula: { type: 'other', location: 'middle' }
   }
@@ -47,7 +49,8 @@ function choices(field, state) {
 function normalState(id, setting) {
   let state = State.empty(id);
   if (id === 'skeleton') { state = State.switchRegion(state, setting); state.context.side = 'right'; }
-  else if (setting) state.mode = setting;
+  else if (id === 'head') state.context.examination = setting;
+  else state.mode = setting;
   return State.preset(id, state, 'normal');
 }
 const normalTexts = (id, state) => new Map(Generator.generate(id, state).records.filter(r => r.normal).map(r => [r.category, r.text]));
@@ -157,9 +160,17 @@ mass.sizeB → none
 mass.sizeC → none
 mass.density: hypodense, isodense, hyperdense, mixed → none
 mass.calcification → none
+mass.enhancement: none → none
+mass.enhancement: homogeneous, inhomogeneous, ring → enhancement*
 mass.edema → parenchyma
 mass.massEffect: none → none
 mass.massEffect: mild, moderate, severe → csf
+enhancement.type: parenchymal, leptomeningeal, pachymeningeal, ependymal → none
+enhancement.pattern: ring, nodular → mass
+enhancement.pattern: gyral, patchy → none
+enhancement.location: frontal, parietal, temporal, occipital, frontoparietal, temporoparietal, basalganglia, thalamus, brainstem, cerebellum, interhemispheric, tentorial, sulci → none
+enhancement.location: cisterns → csf*
+enhancement.size → none
 skull.type: fracture, baseFracture, lytic, sclerotic, postop, craniotomy, craniectomy → none
 skull.location: frontal, parietal, temporal, occipital, frontoparietal, temporoparietal, basalganglia, thalamus, brainstem, cerebellum, interhemispheric, tentorial, cisterns, sulci → none
 skull.baseSite: anterior, middle, posterior, petrous, sphenoid, clivus → none
@@ -177,7 +188,7 @@ calcifications.severity: mild, moderate, severe → none`,
 bone.features: osteopenia, osteoporosis, sclerosis, lysis, periosteal, cortical, cyst, suspicious → none
 fractures.type: suspected, fresh, old, healing → bone
 fractures.kind: other, vertebra, neck, pertrochanteric, subtrochanteric, distalFemur, patella, tibialPlateau, medialMalleolus, lateralMalleolus, posteriorMalleolus, metatarsal, phalanx, proximalHumerus, clavicle, distalHumerus, radius, ulna, scaphoid, metacarpal → bone
-fractures.bone: Kalotte, Wirbelkörper, Atlas, Os ilium, Os pubis, Os ischii, Os sacrum, Femur, Acetabulum, Tibia, Patella, Fibula, Talus, Metatarsale, Phalanx, Calcaneus, Os naviculare, Os cuboideum, Humerus, Klavikula, Skapula, Radius, Ulna, Os scaphoideum, Metakarpale, Rippe → bone
+fractures.bone: Kalotte, Wirbelkörper, Atlas, Os ilium, Os pubis, Os ischii, Os sacrum, Femur, Acetabulum, Tibia, Patella, Fibula, Talus, Metatarsale, Phalanx, Calcaneus, Os naviculare, Os cuboideum, Humerus, Klavikula, Skapula, Radius, Ulna, Os scaphoideum, Metakarpale, Rippe, Os coccygis, Os cuneiforme mediale, Os cuneiforme intermedium, Os cuneiforme laterale, Os lunatum, Os triquetrum, Os pisiforme, Os trapezium, Os trapezoideum, Os capitatum, Os hamatum, Sternum, Manubrium sterni, Corpus sterni, Processus xiphoideus → bone
 fractures.pattern: transverse, oblique, spiral, multi, avulsion, impression, compression → bone
 fractures.displacement: none → bone
 fractures.displacement: mild, marked → alignment bone
@@ -213,11 +224,14 @@ spine.type: spondylosis, facet → degeneration
 spine.type: disc → degeneration space
 spine.type: listhesis, retro, scoliosis, kyphosis → alignment
 spine.type: height, wedge → alignment bone
+spine.type: transitional → none
+spine.variant: sacralization, lumbarization, lumbosacral, thoracolumbar → none
+spine.castellvi: I, II, III, IV → none
 spine.severity: mild, moderate, severe → degeneration
 spine.direction: anterior, posterior, right, left → alignment
 spine.extent → degeneration
 spine.cobb → alignment
-spine.meyerding: I, II, III, IV → alignment
+spine.meyerding: I, II, III, IV, V → alignment
 spine.slipPercent → alignment
 spine.reliable → alignment
 fractures.kind: periprosthetic → bone degeneration space
@@ -252,6 +266,15 @@ specific.amputationSigns: lytic → bone
 fractures.humerusParts: major, minor, surgical, anatomic, head → bone
 fractures.ulnaAssociated → bone`,
   esophagram: `
+pharynx.features: delayed, leaking, elevation, contraction, nasal → none
+pharynx.features: opening, bar → motility* postop
+pharynx.residue: valleculae, piriform, wall → none
+pharynx.amount: mild, moderate, severe → none
+aspiration.type: penetration, aspiration → pharynx
+aspiration.severity: mild, moderate, severe → pharynx
+aspiration.phase: before, during, after → pharynx
+aspiration.consistency: liquid, puree, solid → pharynx
+aspiration.cough: yes, none → pharynx
 morphology.features: dilated → motility*
 morphology.features: tortuous, short, irregular → none
 morphology.features: narrow → motility* stenosis
@@ -262,6 +285,7 @@ motility.passage: mild, severe, stop, residual → postop
 motility.features: ineffective, tertiary, dysmotility, absent → none
 motility.features: retention → postop
 motility.severity: mild, moderate, severe → none
+stenosis.kind: schatzki, web → morphology motility*
 stenosis.degree: mild, moderate, severe → morphology motility*
 stenosis.location: cervical, upper, middle, lower → morphology motility*
 stenosis.location: gej, pharynx, anastomosis → morphology motility* postop
@@ -309,7 +333,7 @@ extravasation.extent: small, moderate, large → none
 extravasation.distribution: free, contained → none`
 };
 const settings = {
-  head: [''],
+  head: ['native', 'contrast'],
   skeleton: Registry.get('skeleton').regions.map(r => r.id),
   esophagram: Registry.get('esophagram').modes.map(m => m[0])
 };
@@ -325,7 +349,7 @@ for (const id of Registry.ids) {
 
 test('Gekürzte Sätze sind Teil des Normalsatzes', () => {
   // Worded for the finding: another lesion is documented as the haemorrhage, or the old infarct is the exception.
-  const worded = ['Keine weitere raumfordernde Läsion.', 'Im Übrigen regelrechte Mark-Rinden-Differenzierung.'];
+  const worded = ['Keine weitere raumfordernde Läsion.', 'Im Übrigen regelrechte Mark-Rinden-Differenzierung.', 'Im Übrigen keine pathologische Kontrastmittelaufnahme.'];
   for (const id of Registry.ids) {
     const full = {};
     for (const setting of settings[id]) for (const [category, text] of normalTexts(id, normalState(id, setting))) (full[category] || (full[category] = [])).push(text);

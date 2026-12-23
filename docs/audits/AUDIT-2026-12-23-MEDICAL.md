@@ -2,7 +2,7 @@
 
 Audited state: commit `2222771` (version 0.1.0, with the measurement comparison). Scope: everything that produces, changes or interprets medical text — the five report builders (vessels, chest, head CT, skeleton, esophagram), the classifications, the built-in macros and templates, the instructions to AI models, and the word lists of the copy check and the measurement comparison.
 
-**The audit itself changed no application code; M01 to M14 and the low-priority points were fixed afterwards on 23 December 2026** (see "Fixed" there; the descriptions show the state before). The missing content is open. All examples are synthetic. It is a technical review of the content against literature, not a clinical validation, and it does not replace review by a radiologist.
+**The audit itself changed no application code; M01 to M14 and the low-priority points were fixed and the missing content was added afterwards on 23 December 2026** (see "Fixed" and "Added" there; the descriptions show the state before). All examples are synthetic. It is a technical review of the content against literature, not a clinical validation, and it does not replace review by a radiologist.
 
 ## Summary
 
@@ -201,6 +201,19 @@ The builder has guideline diameters but uses them only for vessels marked normal
 
 Not errors, but common findings that need free text: spondyloptosis (Meyerding V); thoracoabdominal aneurysm type V (Safi); lingula as a location of atelectasis; contrast enhancement in head CT with contrast; aspiration and the pharyngeal phase, Schatzki ring and webs in the esophagram; acetabulum (within the pelvis region), coccyx, cuneiforms, several carpal bones, sternum, and S1 or transitional vertebrae in the skeleton.
 
+**Added:**
+
+- Meyerding V (spondyloptosis) for a slip of more than 100 %, also without a measured value; a slip of more than 100 % without a grade gets a notice.
+- Extent "Typ V nach Safi" for the thoracoabdominal repair. Aneurysms that were not operated on have no extent in the builder, as before.
+- Lingula as a location of atelectasis, on the left only.
+- Contrast enhancement in head CT, offered only for an examination with contrast, and as a property of a mass. "Keine pathologische Kontrastmittelaufnahme" is now part of the normal preset of a contrast CT, and the summary for a normal contrast CT requires it.
+- Pharyngeal phase, penetration and aspiration, with a mode of their own. Outside this mode the normal preset does not mention them, because a plain esophagram does not always assess the pharynx. The penetration-aspiration scale is not calculated.
+- Schatzki ring and web as special forms of a stenosis, without a required grade.
+- Acetabulum and coccyx in the pelvis region, the three cuneiforms, all carpal bones, and the sternum as a region with manubrium, body and xiphoid process.
+- S1 as a vertebra, transitional vertebrae with the Castellvi type, and the levels L6, L5/6, L6/S1 and S1/2, which ask for a documented transitional vertebra.
+
+Every new finding was compared with every normal sentence (test matrix), every new notice has an example with and one without it, and favourites saved before stay valid.
+
 ## Checked and found correct
 
 - Garden, Weber and Meyerding I–IV accept only matching findings; the limits 25/50/75/100 % are right.
@@ -236,4 +249,6 @@ Not errors, but common findings that need free text: spondyloptosis (Meyerding V
 - Thoracoabdominal aneurysms, Crawford and Safi: [Radiopaedia](https://radiopaedia.org/articles/crawford-classification) (excerpts)
 - Esophageal strictures: dysphagia from a lumen of 13 mm downwards ([StatPearls NBK542209](https://www.ncbi.nlm.nih.gov/books/NBK542209/)), simple strictures shorter than 2 cm ([PMC8079876](https://pmc.ncbi.nlm.nih.gov/articles/PMC8079876)) (excerpts, added with the fixes)
 - Esophageal diverticula: [StatPearls NBK532858](https://www.ncbi.nlm.nih.gov/books/NBK532858/), [MSD Manual](https://www.msdmanuals.com/professional/gastrointestinal-disorders/esophageal-and-swallowing-disorders/esophageal-diverticula) (excerpts)
+- Transitional vertebrae: [AJNR 2010, doi 10.3174/ajnr.A2036](https://doi.org/10.3174/ajnr.A2036), [PMC4229381](https://pmc.ncbi.nlm.nih.gov/articles/PMC4229381) (excerpts, added with the missing content)
+- Penetration and aspiration: [Rosenbek 1996, doi 10.1007/BF00417897](https://doi.org/10.1007/BF00417897); Schatzki ring and webs: [Radiopaedia](https://radiopaedia.org/articles/5678), [StatPearls NBK539771](https://www.ncbi.nlm.nih.gov/books/NBK539771/), [PMC6639862](https://pmc.ncbi.nlm.nih.gov/articles/PMC6639862) (excerpts, added with the missing content)
 - Limb runoff, target arterial path in GLASS: [PMC8365864](https://pmc.ncbi.nlm.nih.gov/articles/PMC8365864) (excerpts)

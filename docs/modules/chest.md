@@ -20,7 +20,7 @@ Der Baukasten ist Bestandteil von Radnote. Er erzeugt ausschließlich `text` mit
 
 Alle Kategorien starten als nicht beurteilt. Der ausdrücklich gewählte Normalbefund setzt bewertete Normalmerkmale, aber keine Aussagen über nicht erfasste Devices. Pathologische Auswahlen verdrängen die entsprechenden Normalformulierungen. Eine Seitenauswahl ohne Befund wird nicht als Normalbeurteilung interpretiert.
 
-Erfasst werden Herz, Mediastinum/Aorta, pulmonale Gefäße/Stauung, Lungenparenchym, Atelektasen, Pleura, Überblähung/Emphysem, Bronchien, Hilusregionen, Zwerchfell, Skelett, Weichteile und Devices. Lungenbefunde, Atelektasen, Frakturen und Devices sind wiederholbare Einträge. Pleuraergüsse und Pneumothoraces werden für rechts und links unabhängig dokumentiert.
+Erfasst werden Herz, Mediastinum/Aorta, pulmonale Gefäße/Stauung, Lungenparenchym, Atelektasen, Pleura, Überblähung/Emphysem, Bronchien, Hilusregionen, Zwerchfell, Skelett, Weichteile und Devices. Lungenbefunde, Atelektasen, Frakturen und Devices sind wiederholbare Einträge. Pleuraergüsse und Pneumothoraces werden für rechts und links unabhängig dokumentiert. Atelektasen können im Mittellappen nur rechts, in der Lingula nur links liegen; „Lappenatelektase“ in der Lingula ergibt einen Hinweis, weil sie ein Teil des Oberlappens ist.
 
 Technik, Projektion und Beurteilbarkeit wirken auf die Formulierungen. Insbesondere wird eine verbreiterte Herzsilhouette in a.p.-Projektion nicht zur sicheren Kardiomegaliediagnose. Technik wird nur auf Wunsch oder bei relevanten Einschränkungen genannt. Für Device-Lagen werden ausschließlich dokumentierte sichtbare Anteile und Angaben beschrieben.
 

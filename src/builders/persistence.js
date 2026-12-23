@@ -2,8 +2,9 @@
  const key='befundungstool-builder-favorites-v1';
  const empty=()=>Object.fromEntries(R.ids.map(id=>[id,[]]));
  const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
- // Favourites saved by an earlier version lack fields that were added since; a missing field counts as empty.
- const blank=value=>value===''||value===false||Array.isArray(value)&&!value.length;
+ // Favourites saved by an earlier version lack fields and categories that were added since; a missing field counts as empty,
+ // a missing category as not assessed.
+ const blank=value=>value===''||value===false||(Array.isArray(value)?!value.length:!!value&&typeof value==='object'&&value.status==='pending'&&Object.entries(value).every(([key,v])=>key==='status'||blank(v)));
  const matches=(value,cleaned)=>Array.isArray(cleaned)?Array.isArray(value)&&value.length===cleaned.length&&value.every((v,i)=>matches(v,cleaned[i])):cleaned&&typeof cleaned==='object'?!!value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(key=>Object.hasOwn(cleaned,key))&&Object.keys(cleaned).every(key=>Object.hasOwn(value,key)?matches(value[key],cleaned[key]):blank(cleaned[key])):value===cleaned;
  function valid(value){if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(id=>!R.ids.includes(id)))return false;return R.ids.every(id=>{const list=value[id]||[];return Array.isArray(list)&&list.length<=100&&new Set(list.map(f=>f?.id)).size===list.length&&list.every(f=>{if(!f||typeof f.id!=='string'||!f.id||f.id.length>100||typeof f.name!=='string'||!f.name.trim()||f.name.length>80||!f.snapshot||typeof f.snapshot!=='object')return false;try{const cleaned=S.snapshot(id,{...S.empty(id),...f.snapshot});return matches(f.snapshot,cleaned)}catch(e){return false}})})}
  function load(storage){try{const raw=JSON.parse(storage.getItem(key));return valid(raw)?{...empty(),...raw}:empty()}catch(e){return empty()}}
