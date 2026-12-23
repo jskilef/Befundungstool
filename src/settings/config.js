@@ -8,7 +8,7 @@ const features=['builders','dictation','meta','ai','sidebar','speech','check'];
 // Offline dictation preferences (model preset, speech language, spoken formatting commands); no audio, no files.
 function validSpeech(s){return !!s&&typeof s==='object'&&!Array.isArray(s)&&['none','whisper-small','whisper-large-v3-turbo','whisper-large-v3-turbo-german','folder'].includes(s.model)&&['de','en'].includes(s.language)&&typeof s.commands==='boolean'&&Object.keys(s).every(k=>['model','language','commands'].includes(k))}
 function validFeatures(f){return !!f&&typeof f==='object'&&!Array.isArray(f)&&Object.entries(f).every(([k,v])=>features.includes(k)&&typeof v==='boolean')}
-function validSidebar(b){return !!b&&typeof b==='object'&&!Array.isArray(b)&&Object.entries(b).every(([k,v])=>k==='side'?['right','left'].includes(v):k==='width'?['narrow','normal','wide'].includes(v):['macros','shortcuts','notes'].includes(k)&&typeof v==='boolean')}
+function validSidebar(b){return !!b&&typeof b==='object'&&!Array.isArray(b)&&Object.entries(b).every(([k,v])=>k==='side'?['right','left'].includes(v):k==='width'?['narrow','normal','wide'].includes(v):['macros','prior','shortcuts','notes'].includes(k)&&typeof v==='boolean')}
 // How "Copy report" and the .txt export lay out sections (user request 2026-11-21).
 function validCopyFormat(c){return !!c&&typeof c==='object'&&!Array.isArray(c)&&['upper','asNamed','none'].includes(c.headings)&&Number.isInteger(c.blankLines)&&c.blankLines>=0&&c.blankLines<=3&&Object.keys(c).every(k=>['headings','blankLines'].includes(k))}
 // Field ids kept away from AI Review/Revise: built-in templates in settings.templateAi (custom template fields
