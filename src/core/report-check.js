@@ -277,8 +277,9 @@
     return list.sort((a, b) => a.start - b.start);
   }
 
-  // Sentences as [start, end]. A full stop after an abbreviation, an initial or an ordinal number does not end one.
-  const ABBREVIATION = /(?:^|[^\p{L}\p{N}])(?:\p{L}|\d{1,2}|re|li|bds|aa|vv|nn|mm|lig|ca|max|min|ggf|bzw|vgl|evtl|inkl|ant|post|sup|inf|int|ext|comm|superf|lat|med|prox|dist|dr|nr|sog|st|zn|zw|usw)$/iu;
+  // Sentences as [start, end]. A full stop after an abbreviation, an initial or an ordinal number does not end one
+  // ("Mm." are muscles, "8 mm." are millimetres).
+  const ABBREVIATION = /(?:^|[^\p{L}\p{N}])(?:\p{L}|\d{1,2}|re|li|bds|aa|vv|nn|(?<!\d\s?)mm|lig|ca|max|min|ggf|bzw|vgl|evtl|inkl|ant|post|sup|inf|int|ext|comm|superf|lat|med|prox|dist|dr|nr|sog|st|zn|zw|usw)$/iu;
   function sentences(text) {
     const list = [];
     let start = 0;
@@ -526,5 +527,5 @@
     return [...placeholders(sections), ...conflicts(sections)];
   }
 
-  return { run, read };
+  return { run, read, sentences };
 });

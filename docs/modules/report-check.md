@@ -42,7 +42,7 @@ Mehrdeutiges gilt nicht als Widerspruch, damit Fehlalarme selten bleiben:
 | Texte | Fehlalarme | Vertauschte Seite erkannt |
 | --- | --- | --- |
 | 20 freie Befunde, die beim Festlegen der Regeln nicht bekannt waren | 0 | 13 von 34 (38 %) |
-| 34 weitere freie Befunde, an denen die Regeln verbessert wurden | 0 | 42 von 69 (61 %) |
+| 34 weitere freie Befunde, an denen die Regeln verbessert wurden | 0 | 43 von 69 (62 %) |
 | Baukasten Gefäße, eine einzelne Läsion | 0 | über 95 % |
 | Baukasten Kopf-CT und Ösophagogramm | 0 | unter der Hälfte, Ösophagogramm keine |
 

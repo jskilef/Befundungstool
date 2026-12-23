@@ -89,7 +89,7 @@ html[data-theme=dark]{--md-sys-elevation-1:0 1px 2px rgb(0 0 0/.5),0 1px 3px 1px
 :root[data-palette][data-theme] .macro code{float:right;background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container);border-radius:var(--md-sys-shape-corner-extra-small);font-size:11px;line-height:16px;padding:0 6px}
 
 /* ---- Text fields: outlined ---- */
-:root[data-palette][data-theme] :is(input:not([type=checkbox],[type=radio],[type=file],[type=range]),select,dialog textarea,.cx-preview textarea,.mra-preview textarea,.ai-panel textarea){
+:root[data-palette][data-theme] :is(input:not([type=checkbox],[type=radio],[type=file],[type=range]),select,dialog textarea,.cx-preview textarea,.mra-preview textarea,.ai-panel textarea,.prior-card textarea){
   min-height:40px;padding:8px 12px;border:1px solid var(--md-sys-color-outline);border-radius:var(--md-sys-shape-corner-extra-small);
   background:transparent;color:var(--md-sys-color-on-surface);font-size:14px;line-height:20px;letter-spacing:.25px;font-weight:400
 }
@@ -97,7 +97,7 @@ html[data-theme=dark]{--md-sys-elevation-1:0 1px 2px rgb(0 0 0/.5),0 1px 3px 1px
 :root[data-palette][data-theme] header select{min-height:40px;border-color:var(--md-sys-color-outline-variant);background:transparent;border-radius:var(--md-sys-shape-corner-small)}
 :root[data-palette][data-theme] header select option,:root[data-palette][data-theme] select option{background:var(--md-sys-color-surface-container);color:var(--md-sys-color-on-surface)}
 :root[data-palette][data-theme] :is(input,select,textarea):hover:not(:disabled,:focus){border-color:var(--md-sys-color-on-surface)}
-:root[data-palette][data-theme] :is(input:not([type=checkbox],[type=radio],[type=file]),select,dialog textarea,.cx-preview textarea,.mra-preview textarea,.ai-panel textarea):focus{outline:0;border-color:var(--md-sys-color-primary);box-shadow:inset 0 0 0 1px var(--md-sys-color-primary)}
+:root[data-palette][data-theme] :is(input:not([type=checkbox],[type=radio],[type=file]),select,dialog textarea,.cx-preview textarea,.mra-preview textarea,.ai-panel textarea,.prior-card textarea):focus{outline:0;border-color:var(--md-sys-color-primary);box-shadow:inset 0 0 0 1px var(--md-sys-color-primary)}
 :root[data-palette][data-theme] :is(.cx-category,.cx-preview,.cx-favorites,.mra-vessel,.mra-input-grid) :is(input:not([type=checkbox],[type=radio]),select){min-height:36px;padding:6px 10px;font-size:13px}
 :root[data-palette][data-theme] ::placeholder{color:var(--md-sys-color-on-surface-variant);opacity:1}
 :root[data-palette][data-theme] label{color:var(--md-sys-color-on-surface-variant);font-size:12px;line-height:16px;font-weight:500;letter-spacing:.4px}
@@ -248,10 +248,33 @@ html{--side-w:320px}html[data-sidebar-width=narrow]{--side-w:272px}html[data-sid
 :root[data-palette][data-theme] .side-tabs{display:flex;border-bottom:1px solid var(--md-sys-color-outline-variant);margin-bottom:12px;position:sticky;top:0;background:var(--md-sys-color-surface);z-index:1}
 :root[data-palette][data-theme] [role=tab]{flex:1;min-height:48px;border:0;border-radius:0;background:transparent;color:var(--md-sys-color-on-surface-variant);padding:0 12px}
 :root[data-palette][data-theme] [role=tab][aria-selected=true]{color:var(--md-sys-color-primary);box-shadow:inset 0 -3px 0 var(--md-sys-color-primary)}
+/* Three tabs must fit into the narrow sidebar, with the number of AI notes. */
+:root[data-palette][data-theme] .side-tabs [role=tab]{flex:1 1 auto;padding:0 4px;white-space:nowrap}
+:root[data-palette][data-theme][data-sidebar-width=narrow] .side-tabs [role=tab]{padding:0 2px;font-size:12px;letter-spacing:0}
 :root[data-palette][data-theme] .tab-badge{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;margin-left:4px;border-radius:8px;background:var(--md-sys-color-error);color:var(--md-sys-color-on-error);font-size:11px;line-height:16px}
 :root[data-palette][data-theme] #aiNotes .ai-issue{display:block;width:100%;min-height:0;text-align:left;margin:8px 0;padding:12px 16px;border:0;border-radius:var(--md-sys-shape-corner-medium);background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface);font-weight:400;letter-spacing:.25px;white-space:normal}
 :root[data-palette][data-theme] #aiNotes .ai-issue:disabled{color:var(--md-sys-color-on-surface)}
 :root[data-palette][data-theme] #aiNotes .ai-issue strong{display:block;font-weight:500;margin-bottom:2px}
+/* Prior report (src/core/prior-report.js): the bar with the target section stays visible below the tabs while reading. */
+:root[data-palette][data-theme] .prior-bar{position:sticky;top:49px;z-index:1;display:flex;align-items:center;gap:12px;margin:-8px 0 0;padding:8px 0 12px;background:var(--md-sys-color-surface);font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface-variant)}
+html[data-side-single=true] .prior-bar{top:0!important}
+:root[data-palette][data-theme] .prior-bar select{flex:1;min-width:0;margin:0}
+.prior-bar span{flex:none}
+.prior-actions{display:flex;flex-wrap:wrap;gap:8px}
+:root[data-palette][data-theme] .prior-card .prior-actions button{min-height:32px;padding:0 12px;font-size:12px;line-height:16px;letter-spacing:.5px}
+:root[data-palette][data-theme] .prior-card .hint{margin:12px 0 0}
+:root[data-palette][data-theme] #priorText{display:block;width:100%;min-height:min(320px,45vh);margin:0 0 12px;font-size:14px;line-height:20px;letter-spacing:.25px;resize:vertical}
+.prior-view{margin-top:8px;font-size:14px;line-height:22px;letter-spacing:.25px;color:var(--md-sys-color-on-surface);overflow-wrap:anywhere}
+:root[data-palette][data-theme] .prior-view h3{margin:16px 0 4px;font-size:14px;line-height:20px;font-weight:500;color:var(--md-sys-color-primary)}
+:root[data-palette][data-theme] .prior-view p{margin:0;color:inherit}
+:root[data-palette][data-theme] .prior-view .prior-gap{margin-bottom:12px}
+.prior-view strong{font-weight:500}
+.prior-sentence{cursor:pointer;border-radius:var(--md-sys-shape-corner-extra-small);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.prior-sentence:hover{background:color-mix(in srgb,var(--md-sys-color-primary) 8%,transparent)}
+.prior-sentence:active{background:color-mix(in srgb,var(--md-sys-color-primary) 10%,transparent)}
+.prior-sentence:focus-visible{outline:3px solid var(--md-sys-color-secondary);outline-offset:1px}
+.prior-sentence.prior-used{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
+.prior-sentence.prior-used::after{content:" ✓" / "";font-weight:500}
 /* Settings: modal side sheet (M3), opens from the right. */
 :root[data-palette][data-theme] dialog.side-sheet{margin:0 0 0 auto;width:min(440px,100vw);max-width:none;height:100%;max-height:100%;padding:0;border-radius:var(--md-sys-shape-corner-large) 0 0 var(--md-sys-shape-corner-large);background:var(--md-sys-color-surface-container-low);overflow:auto}
 :root[data-palette][data-theme] .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 0 24px}
@@ -275,7 +298,7 @@ html[data-off~=meta] .meta{display:none!important}
 html[data-off~=ai] :is(#aiChipHost,#aiActionsHost,#aiBannerHost,.ai-inline,.ai-off-hint,.template-ai,#editTemplate[data-builtin],#tabNotes,[data-sheet-tab=ai]){display:none!important}
 html[data-off~=sidebar] .side{display:none!important}
 html[data-off~=speech] :is(.speech-host,.speech-inline,.speech-settings){display:none!important}
-html[data-side-hide~=macros] #macroPanel,html[data-side-hide~=shortcuts] #shortcutsPanel,html[data-side-hide~=notes] #tabNotes,html[data-side-single=true] .side-tabs{display:none!important}
+html[data-side-hide~=macros] #macroPanel,html[data-side-hide~=shortcuts] #shortcutsPanel,html[data-side-hide~=notes] #tabNotes,html[data-side-hide~=prior] #tabPrior,html[data-side-single=true] .side-tabs{display:none!important}
 html[data-side-empty=true] .side{display:none!important}
 @media (min-width:901px){html[data-side-empty=true] main{grid-template-columns:minmax(0,1fr)!important;max-width:1100px}}
 @media (min-width:901px){html[data-off~=sidebar] main{grid-template-columns:minmax(0,1fr)!important;max-width:1100px}}
@@ -296,7 +319,8 @@ html[data-side-empty=true] .side{display:none!important}
 :root[data-palette][data-theme] input[role=switch]:focus-visible{outline:3px solid var(--md-sys-color-secondary);outline-offset:2px}
 
 @media (max-width:900px){
-  :root[data-palette][data-theme] .side{position:static;max-height:none}
+  /* Block: the two columns from before the tabs would put the tab bar next to its panel. */
+  :root[data-palette][data-theme] .side{display:block;position:static;max-height:none}
   :root[data-palette][data-theme] .report .template-control{position:static}
 }
 

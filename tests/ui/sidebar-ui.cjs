@@ -39,6 +39,7 @@ const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.htm
     assert(!await visible('#shortcutsPanel'));
     assert(await visible('#macroPanel'));
     await ui.setSetting(page, '#sidebarMacros', false);
+    await ui.setSetting(page, '#sidebarPrior', false);
     assert(!await visible('.side-tabs'), 'one section left: no tab bar');
     assert(await visible('#panelNotes'), 'remaining section shown');
     await ui.setSetting(page, '#sidebarNotes', false);
@@ -60,7 +61,7 @@ const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.htm
     assert.equal(await page.inputValue('#sidebarWidth'), 'wide');
     assert(!await page.locator('#sidebarShortcuts').isChecked());
     const saved = await saveConfiguration(page);
-    assert.deepEqual(saved.data.settings.sidebar, { side: 'left', width: 'wide', macros: true, shortcuts: false, notes: false });
+    assert.deepEqual(saved.data.settings.sidebar, { side: 'left', width: 'wide', macros: true, prior: false, shortcuts: false, notes: false });
 
     // New macros default to word expansion.
     await page.locator('#add').click();

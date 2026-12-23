@@ -50,6 +50,7 @@ const slots = {
   AI_SCRIPTS: () => scripts(['src/core/runtime.js', 'src/ai/diff.js', 'src/ai/providers.js', 'src/ai/contract.js', 'src/ai/local.js', 'src/ai/gguf.js', 'src/ai/panel.js']),
   SPEECH_SCRIPTS: () => scripts(['src/speech/text.js', 'src/speech/capture.js', 'src/speech/whisper.js', 'src/speech/panel.js']),
   CHECK_SCRIPTS: () => scripts(['src/core/report-check.js', 'src/core/check-panel.js']),
+  PRIOR_SCRIPTS: () => scripts(['src/core/prior-report.js']),
   CORE_SCRIPTS: () => read('src/core/editor.js').replace(/\n$/, '')
 };
 
