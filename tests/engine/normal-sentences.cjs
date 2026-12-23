@@ -16,7 +16,7 @@ const test = (name, run) => { run(); passed++; console.log('✓ ' + name); };
 const complete = {
   head: {
     hemorrhage: { type: 'subdural', side: 'right', location: 'frontal' },
-    ischemia: { type: 'old', side: 'right', territory: 'mca' },
+    ischemia: { type: 'hyperdense', side: 'right', territory: 'mca' },
     mass: { type: 'extra', side: 'right', location: 'frontal' },
     skull: { type: 'fracture', side: 'right', location: 'frontal' },
     sinuses: { site: 'maxillary', side: 'right', type: 'mucosa' },
@@ -139,7 +139,8 @@ hemorrhage.herniation → csf mass*
 hemorrhage.edema → parenchyma
 hemorrhage.ventricularExtension → none
 ischemia.type: graywhite, hypodensity, sulci, infarct → parenchyma
-ischemia.type: hyperdense, old → none
+ischemia.type: hyperdense → none
+ischemia.type: old → parenchyma*
 ischemia.type: hemorrhagic → hemorrhage parenchyma
 ischemia.territory: mca, aca, pca, basalganglia, thalamus, brainstem, cerebellum, other → none
 csf.ageAtrophy → none
@@ -159,8 +160,9 @@ mass.calcification → none
 mass.edema → parenchyma
 mass.massEffect: none → none
 mass.massEffect: mild, moderate, severe → csf
-skull.type: fracture, lytic, sclerotic, postop, craniotomy, craniectomy → none
+skull.type: fracture, baseFracture, lytic, sclerotic, postop, craniotomy, craniectomy → none
 skull.location: frontal, parietal, temporal, occipital, frontoparietal, temporoparietal, basalganglia, thalamus, brainstem, cerebellum, interhemispheric, tentorial, cisterns, sulci → none
+skull.baseSite: anterior, middle, posterior, petrous, sphenoid, clivus → none
 skull.displacement: none, mild, marked → none
 skull.base → none
 sinuses.site: maxillary, frontal, sphenoid, ethmoid, mastoid → none
@@ -180,9 +182,9 @@ fractures.pattern: transverse, oblique, spiral, multi, avulsion, impression, com
 fractures.displacement: none → bone
 fractures.displacement: mild, marked → alignment bone
 fractures.displacementMm → alignment bone
-fractures.direction: dorsal, palmar, ventral, medial, lateral, cranial, caudal → bone
+fractures.direction: dorsal, palmar, plantar, ventral, medial, lateral, cranial, caudal → bone
 fractures.angulation → alignment bone
-fractures.tilt: dorsal, palmar, varus, valgus → alignment bone
+fractures.tilt: dorsal, palmar, plantar, ventral, varus, valgus → alignment bone
 fractures.shortening → alignment bone
 fractures.articular: extra, intra → bone
 fractures.comminution → bone
@@ -243,7 +245,8 @@ fractures.fibulaLevel: below, at, above → bone
 fractures.weber: A, B, C → bone
 specific.type: osteolysis, osteomyelitis, amputation, erosion → bone
 specific.type: charcot → alignment bone degeneration space
-specific.angle → alignment*
+specific.hvAngle → alignment*
+specific.imAngle → alignment*
 specific.amputationSigns: postop, exposed → bone soft
 specific.amputationSigns: lytic → bone
 fractures.humerusParts: major, minor, surgical, anatomic, head → bone
@@ -321,8 +324,8 @@ for (const id of Registry.ids) {
 }
 
 test('Gekürzte Sätze sind Teil des Normalsatzes', () => {
-  // The only sentence that is worded for the finding: another lesion is documented as the haemorrhage.
-  const worded = ['Keine weitere raumfordernde Läsion.'];
+  // Worded for the finding: another lesion is documented as the haemorrhage, or the old infarct is the exception.
+  const worded = ['Keine weitere raumfordernde Läsion.', 'Im Übrigen regelrechte Mark-Rinden-Differenzierung.'];
   for (const id of Registry.ids) {
     const full = {};
     for (const setting of settings[id]) for (const [category, text] of normalTexts(id, normalState(id, setting))) (full[category] || (full[category] = [])).push(text);

@@ -256,6 +256,12 @@
       ['middle', 'mittig'],
       ['distal', 'distal']
     ],
+    // How the percentage of a carotid stenosis was measured.
+    percentMethods: [
+      ['', 'Nicht angegeben'],
+      ['nascet', 'NASCET'],
+      ['ecst', 'ECST']
+    ],
     extents: [
       ['', 'Nicht angegeben'],
       ['short', 'kurzstreckig'],
@@ -346,6 +352,7 @@
       length: '',
       diameter: '',
       percent: '',
+      percentMethod: '',
       extent: '',
       multifocal: false,
       collaterals: false,
@@ -410,6 +417,7 @@
       length: measure(l.length),
       diameter: measure(l.diameter),
       percent: measure(l.percent),
+      percentMethod: enumValue(l.percentMethod, config.percentMethods),
       multifocal: l.multifocal === true,
       collaterals: l.collaterals === true,
       reconstitution: l.reconstitution === true,
@@ -661,13 +669,14 @@
   const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
   const withoutEndPunctuation = text => text.trim().replace(/[.!?]+$/, '');
 
+  const percentText = l => dec(l.percent) + ' %' + (l.percentMethod ? ' nach ' + config.percentMethods.find(x => x[0] === l.percentMethod)[1] : '');
   const hasStenosis = l => !['unspecified', 'none'].includes(l.stenosis);
   const namedPathologies = l => l.pathologies.filter(p => p !== 'other');
 
   function stenosisDetails(l) {
     let text = '';
     const details = [];
-    if (l.percent && l.stenosis !== 'occlusion') details.push('geschätzte Lumeneinengung ' + dec(l.percent) + ' %');
+    if (l.percent && l.stenosis !== 'occlusion') details.push('geschätzte Lumeneinengung ' + percentText(l));
     if (l.calcificationLimited) details.push('Graduierung durch Verkalkung eingeschränkt');
     if (details.length) text += ' (' + details.join(', ') + ')';
     if (!hasStenosis(l)) return text;
@@ -753,7 +762,7 @@
     if (l.calcificationLimited && unspecified) {
       add('Stenosegrad ' + targetText + ' wegen Verkalkung nicht sicher bestimmbar.', 'Stenosegrad wegen Verkalkung nicht sicher bestimmbar');
     }
-    if (l.percent && unspecified) add('Geschätzte Lumeneinengung ' + targetText + ' von ' + dec(l.percent) + ' %.', 'geschätzte Lumeneinengung ' + dec(l.percent) + ' %');
+    if (l.percent && unspecified) add('Geschätzte Lumeneinengung ' + targetText + ' von ' + percentText(l) + '.', 'geschätzte Lumeneinengung ' + percentText(l));
     if (l.diameter && !l.pathologies.some(p => ['aneurysm', 'ectasia'].includes(p))) {
       add('Maximaler Gefäßdurchmesser ' + place + ': ' + dec(l.diameter) + ' mm.', 'maximaler Gefäßdurchmesser ' + dec(l.diameter) + ' mm');
     }
@@ -825,7 +834,7 @@
     if (graded) terms.push(stenosisTerm(l));
     for (const p of named) terms.push(config.pathologies.find(x => x[0] === p)[1]);
     const details = [];
-    if (l.percent && graded && l.stenosis !== 'occlusion') details.push('geschätzte Lumeneinengung ' + dec(l.percent) + ' %');
+    if (l.percent && graded && l.stenosis !== 'occlusion') details.push('geschätzte Lumeneinengung ' + percentText(l));
     if (l.calcificationLimited && graded) details.push('Graduierung durch Verkalkung eingeschränkt');
     if (l.diameter && named.some(p => ['aneurysm', 'ectasia'].includes(p))) details.push('maximaler Durchmesser ' + dec(l.diameter) + ' mm');
     const sentences = [join(terms) + ' ' + target(v, l) + (details.length ? ' (' + details.join(', ') + ')' : '') + '.'];
@@ -1205,15 +1214,16 @@
   }
 
   // SVS/STS (2020): the entry decides A (zone 0) or B (zone 1 or beyond) with proximal and distal
-  // zones as B(p,d); an unidentifiable entry with zone 0 involvement beyond zone 0 is "I".
+  // zones as B(p,d); an unidentifiable entry with zone 0 involvement beyond zone 0 is "I". A and I start
+  // in zone 0 and carry only the distal zone: A9, I9.
   // Without zone 0 involvement the entry lies in zone 1 or beyond by definition.
   function svsSts(x, s) {
     const zones = syndromeZones(x);
     if (x.type !== 'dissection' || !zones.length) return '';
     const b = 'B' + x.proximal + ',' + x.distal;
     if (x.proximal !== '0') return ascendingUninvolved(s) ? b : '';
-    if (x.entry === '0') return 'A';
-    if (x.entry === 'unclear') return x.distal === '0' ? 'A' : 'I';
+    if (x.entry === '0') return 'A' + x.distal;
+    if (x.entry === 'unclear') return (x.distal === '0' ? 'A' : 'I') + x.distal;
     return x.entry ? b : '';
   }
 
@@ -1357,10 +1367,13 @@
     }
     if (l.percent && number(l.percent, limits.percent)) {
       const n = Number(number(l.percent, limits.percent));
+      // The grades follow NASCET. ECST gives higher values for the same stenosis (NASCET 50 % is about
+      // ECST 70 %, 70 % about 80 %), so there only a value clearly above the grade is a conflict.
+      const ecst = l.percentMethod === 'ecst';
       const conflict = {
         none: true,
-        mild: n >= 50,
-        moderate: n < 50 || n >= 70,
+        mild: n >= (ecst ? 75 : 50),
+        moderate: n < 50 || n >= (ecst ? 90 : 70),
         severe: n < 70 || n >= 100,
         subtotal: n < limits.subtotalMinPercent || n >= 100,
         occlusion: n !== 100
@@ -1386,7 +1399,7 @@
     const selected = A.selectedVessels(raw.regions), treated = aorticRecordVessels(raw);
     const found = selected.flatMap(v => {
       const f = finding(raw, v.id);
-      return [...diameterNotices(v, f, treated.has(v.id)), ...flowNotices(v, f, raw, selected), ...variantNotices(v, f)];
+      return [...diameterNotices(v, f, treated.has(v.id)), ...flowNotices(v, f, raw, selected), ...variantNotices(v, f), ...methodNotices(v, f)];
     });
     raw.bypasses.forEach((b, i) => {
       const from = A.byId[b.from], to = A.byId[b.to];
@@ -1435,6 +1448,17 @@
       if (beyond.length) out.push(name + ': kein nachweisbarer distaler Abstrom, aber als unauffällig markiert: ' + listed + '. Bitte abgleichen.');
     }
     return out;
+  }
+
+  const percentMethodVessel = v => ['bifurcation', 'ica-extra'].includes(v.baseId);
+
+  // The German S3 guideline on carotid stenosis asks for the definition behind a degree of stenosis.
+  function methodNotices(v, f) {
+    if (!percentMethodVessel(v) || f.status !== 'abnormal') return [];
+    const notices = [], measured = l => number(l.percent, limits.percent) && l.stenosis !== 'occlusion';
+    if (f.lesions.some(l => measured(l) && !l.percentMethod)) notices.push(A.label(v) + ': Bei der Prozentangabe bitte die Messmethode ergänzen (vorzugsweise NASCET).');
+    if (f.lesions.some(l => l.percentMethod && !measured(l))) notices.push(A.label(v) + ': Messmethode ohne Prozentangabe; sie steht nicht im Befund.');
+    return notices;
   }
 
   // A segment that was never formed has neither a width nor a second variant.
@@ -1686,14 +1710,14 @@
     const covers = (set, others) => set.length > 0 && set.every(assessed) && set.some(isNormal) && others.every(isNormal);
     let covered = [], phrase = '';
     const major = vessels.filter(v => !v.optional);
-    if (covers(vessels, shared)) [covered, phrase] = [vessels, region.genitive];
+    if (covers(vessels, shared)) [covered, phrase] = [vessels, region.genitive + includingText(region, vessels, isNormal)];
     else if (region.majorGenitive && covers(major, shared.filter(v => !v.optional))) [covered, phrase] = [major, region.majorGenitive];
     else if (!vessels.some(v => v.side === 'mid')) {
       for (const side of ['r', 'l']) {
         const own = vessels.filter(v => v.side === side);
         if (!covers(own, shared.filter(v => v.side === side))) continue;
         covered = own;
-        phrase = region.sideGenitive?.[side] || region.genitive + ' ' + (side === 'r' ? 'rechts' : 'links');
+        phrase = region.sideGenitive?.[side] || region.genitive + ' ' + (side === 'r' ? 'rechts' : 'links') + includingText(region, own, isNormal);
         break;
       }
     }
@@ -1704,6 +1728,14 @@
     const rest = covered.some(v => f(v).status !== 'normal');
     return (rest ? 'Im Übrigen regelrechte' : 'Regelrechte') + ' Darstellung ' + phrase +
       (extras.length ? ' sowie ' + join(normalNames(extras)) : '') + '.';
+  }
+
+  // Names a normal segment that the name of the region does not cover: the popliteal artery. With a finding on
+  // one side the phrase names the other side only.
+  function includingText(region, covered, isNormal) {
+    const own = region.including ? covered.filter(v => v.baseId === region.including.baseId) : [], normals = own.filter(isNormal);
+    if (!normals.length) return '';
+    return region.including.text + (normals.length < own.length ? ' ' + normals[0].sideText : '');
   }
 
   // Region names without a side, for lines that already name the side.
@@ -1718,7 +1750,10 @@
     const isNormal = v => f(v).status === 'normal' && !contradicted.has(v.id);
     const covers = (set, others) => set.length > 0 && set.every(assessed) && set.some(v => normal.includes(v)) && others.every(isNormal);
     const rest = set => set.some(v => f(v).status !== 'normal');
-    if (covers(vessels, shared)) return { covered: true, rest: rest(vessels), phrase: sideFreeGenitive(region) };
+    if (covers(vessels, shared)) {
+      const including = includingText(region, vessels, isNormal);
+      return { covered: true, rest: rest(vessels), phrase: sideFreeGenitive(region) + including, including };
+    }
     const major = vessels.filter(v => !v.optional);
     if (region.majorGenitive && covers(major, shared.filter(v => !v.optional))) {
       const extras = normal.filter(v => v.optional);
@@ -1730,7 +1765,7 @@
   // Inside a line that names side and region: "(Im Übrigen) regelrechte Darstellung."
   function sideNormalStatement(info) {
     const lead = info.rest ? 'Im Übrigen regelrechte' : 'Regelrechte';
-    if (info.covered && !info.major) return lead + ' Darstellung.';
+    if (info.covered && !info.major) return lead + ' Darstellung' + info.including + '.';
     return info.phrase ? lead + ' Darstellung ' + info.phrase + '.' : '';
   }
 
@@ -1904,7 +1939,7 @@
   }
 
   return {
-    config, limits, diameterLimits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeZones: syndromeZones, aorticSyndromeRegions: syndromeRegions, aorticSyndromeVessels: syndromeVessels, aorticSyndromeClassification: (x, state) => ({ stanford: stanford(x, sanitize(state)), svsSts: svsSts(x, sanitize(state)), tem: tem(x, sanitize(state)) }), endograftLinks: state => endograftLinks(sanitize(state)), endograftRegions, endograftSacChange: (state, index) => sacChange(sanitize(state), index), modalityLabel, resetState, newLesion, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
+    config, limits, diameterLimits, emptyState, newDevice, newBypass, newEndograft, newAorticSyndrome, aorticSyndromeZones: syndromeZones, aorticSyndromeRegions: syndromeRegions, aorticSyndromeVessels: syndromeVessels, aorticSyndromeClassification: (x, state) => ({ stanford: stanford(x, sanitize(state)), svsSts: svsSts(x, sanitize(state)), tem: tem(x, sanitize(state)) }), endograftLinks: state => endograftLinks(sanitize(state)), endograftRegions, endograftSacChange: (state, index) => sacChange(sanitize(state), index), modalityLabel, resetState, newLesion, percentMethodVessel, emptyFinding, finding, sanitize, setRegions, setStatus, markNormal,
     resetVessel, generate, validate, syncPreview, lesionText, impressionText, severity
   };
 });

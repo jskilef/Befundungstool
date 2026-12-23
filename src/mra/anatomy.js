@@ -2,9 +2,10 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.MRAAnatomy=api})(globalThis,function(){
 'use strict';
 // genitive: summary phrase for "Regelrechte Darstellung …"; majorGenitive covers only the non-optional segments.
+// including: a segment that the summary phrase names as well, because the name of the region does not cover it.
 const regions=[
  ['brain','Intrakranielle Arterien','der intrakraniellen Arterien','der großen intrakraniellen Arterien'],['neck','Extrakranielle Halsarterien','der extrakraniellen Halsarterien'],['thorax','Thorakale Aorta','der thorakalen Aorta und der supraaortalen Gefäßabgänge'],['abdomen','Abdominelle Aorta','der Aorta abdominalis'],['visceral','Viszeralarterien','der Viszeralarterien'],['renal','Nierenarterien','der Nierenarterien'],['pelvis','Beckenarterien','der Beckenarterien'],['thigh','Oberschenkelarterien','der Oberschenkelarterien'],['calf','Unterschenkelarterien','der Unterschenkelarterien'],['foot','Fußarterien','der Fußarterien'],['arm-r','Obere Extremität rechts','der Arterien der oberen Extremität rechts'],['arm-l','Obere Extremität links','der Arterien der oberen Extremität links']
-].map(([id,label,genitive,majorGenitive],order)=>({id,label,genitive,...(majorGenitive?{majorGenitive}:{}),order}));
+].map(([id,label,genitive,majorGenitive],order)=>({id,label,genitive,...(majorGenitive?{majorGenitive}:{}),...(id==='thigh'?{including:{baseId:'popliteal',text:' einschließlich der A. poplitea'}}:{}),order}));
 const vessels=[];
 function add(id,name,regionIds,paired=true,options={}){
  const sides=paired?['r','l']:['mid'];
