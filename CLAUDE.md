@@ -16,6 +16,7 @@ npm run build              # src/ -> dist/befundungstool.html (+ public/ assets)
 npm test                   # build + all tests (tests/engine, then tests/ui)
 node scripts/test.cjs ui undo   # one group, filtered by file name
 npm start                  # build + launcher on http://127.0.0.1:8788
+node scripts/ai-quality.cjs --gguf <file>   # how good is a model at Review/Revise? Made-up reports with planted errors (also --lmstudio <id>, --show <answers.json>)
 npm run release            # dist/release/ (ZIP, HTML, SHA256SUMS)
 npm run release:desktop    # same + freshly built desktop packages for this OS in SHA256SUMS
 npm run desktop:setup      # once: Electron binary (npm install --ignore-scripts skips it)
@@ -47,7 +48,7 @@ Playwright browsers live in `.playwright-browsers/` (gitignored, copied from Rep
 | `src/core/measurements.js` | Measurements of both reports: reads sizes with finding, place and side, pairs only clear matches (no DOM; shown by `prior-report.js`) |
 | `src/dictation/` | Fluency Direct compatibility mode |
 | `src/speech/` | Offline dictation: `text.js` (silence check, hallucination filter, spoken commands), `capture.js` (microphone → 16 kHz memory buffer), `whisper.js` (Transformers.js Whisper worker + runner), `panel.js` (toolbar button, pending transcript, settings) |
-| `src/ai/` | `providers.js` (API requests), `contract.js` (prompts + strict per-section response format), `diff.js`, `local.js` (WebLLM/Transformers.js workers, model folders), `panel.js` (KI-Prüfung UI) |
+| `src/ai/` | `providers.js` (API requests), `contract.js` (prompts + strict per-section response format), `facts.js` (fixed rules: added formatting removed, changed facts listed), `diff.js`, `local.js` (WebLLM/Transformers.js workers, model folders), `panel.js` (KI-Prüfung UI) |
 | `src/styles/material-tokens.css` | GENERATED M3 colour roles per theme (`node scripts/material-tokens.cjs`; never edit by hand) |
 | `src/styles/material.css` | Material 3 layer, loaded last: maps legacy variables to M3 roles and restyles all components |
 | `public/` | Manifest, icons, index redirect; copied into `dist/` by the build |
@@ -137,6 +138,8 @@ Playwright browsers live in `.playwright-browsers/` (gitignored, copied from Rep
 - Results carry provenance (input snapshot of **all** sections — switched-off sections by id and switch only — frozen text, template, language, connection, model, prompt); any change marks them outdated; applying an outdated result needs confirmation. Changes made by applying suggestions from the same result are expected (`result.expected`). User edits made during a request are preserved.
 - Async ownership: every asynchronous workflow (model loads, model lists, vault writes) carries a generation/ticket and re-checks it after each `await`; obsolete work is dropped and its resources disposed once. Never let a late completion overwrite newer state.
 - Output safeguards ported from RepDict (2026-11-20), per section: a Review answer with rewritten sections is rejected and its "changes" list dropped; a blank or NUL-containing revised section rejects the answer; `Contract.headingsIntact` warns on a suggestion that removes, reorders or merges standalone headings inside a section (known section words or short "Heading:" lines) and applying it needs confirmation, like changed frozen text.
+- Safer suggestions (user request 2026-12-24, `src/ai/facts.js`, docs/modules/ai-quality.md): formatting and a section title added by the model are removed (never from frozen text); changed numbers, sides, negations, certainty, opposite or replaced findings, new and missing statements are listed on the card, and applying asks **once** with all reasons (outdated, frozen text, headings, facts). What the user changed in the suggestion needs no question, what the model changed stays listed even if they edited the same sentence (`byModel`). Usual editing must stay silent, or the question gets clicked away: new words need a harmless and a harmful example in `tests/engine/ai-facts.cjs`. The list never claims that a suggestion is right.
+- Left/right conflicts of the copy check (`ReportCheck`, only with feature `check` on) stand first among the notes of Review and Revise, marked "Feste Regel, keine KI"; the model is not told about them.
 - Every provider's answer is checked against hard limits in `Contract.parse` (`HARD`); the JSON-schema `LIMITS` only steer grammar-constrained backends.
 - Render model text as text (no HTML injection). Keep diagnostics bounded; never surface raw upstream errors that might contain report text or keys.
 - Imported AI connections never activate silently: if a configuration file (own format or Report Studio) would change the provider or any API endpoint (`BefundSettings.connectionChanges`), the editor shows provider, endpoint and model and waits for "Neue Verbindung übernehmen"; "Behalten"/Escape keeps the current AI settings while the rest of the file applies.

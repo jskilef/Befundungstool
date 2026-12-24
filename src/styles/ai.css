@@ -26,3 +26,7 @@ html[data-theme=dark]{--ai-added-bg:#1e4436;--ai-added-text:#bdf1cd;--ai-removed
 .ai-panel .diff-body del{background:var(--ai-removed-bg);color:var(--ai-removed-text);text-decoration:line-through;padding:1px 2px}
 .ai-panel .diff-body .sensitive-change{outline:2px solid var(--ai-warning-border);outline-offset:1px;border-radius:2px}
 @media print{#aiHost{display:none}}
+.ai-facts p{margin:0}
+.ai-facts ul{margin:4px 0 0;padding-left:20px}
+.ai-facts li{overflow-wrap:anywhere}
+.ai-tidied{margin:8px 0 0}

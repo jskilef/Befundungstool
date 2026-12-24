@@ -165,7 +165,10 @@
     if (r.issues.length > HARD.issues || r.changes.length > HARD.changes || r.changes.some(c => c.length > HARD.change) ||
         r.issues.some(i => i.category.length > HARD.category || i.detail.length > HARD.detail)) throw invalid();
     const known = new Set(sectionIds);
-    const issues = r.issues.map(i => ({ category: i.category, detail: i.detail, section: known.has(i.section) ? i.section : null }));
+    // Small local models repeat the same note until the allowed number is reached; once is enough.
+    const once = new Set();
+    const issues = r.issues.map(i => ({ category: i.category, detail: i.detail, section: known.has(i.section) ? i.section : null }))
+      .filter(i => { const key = JSON.stringify(i); return !once.has(key) && once.add(key); });
     // Review is notes only (RepDict "reviewRewrote"): rewritten sections reject the answer; a list of
     // "changes" is dropped, since nothing was edited and showing it would suggest otherwise.
     if (mode === 'review') {

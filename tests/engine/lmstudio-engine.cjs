@@ -91,7 +91,7 @@ const { createServer } = require('../../server/local-server.cjs');
   assert.equal(Contract.responseSchema('revise').properties.sections.items.properties.text.maxLength, undefined, 'unbounded without sections');
 
   // Hard limits apply to every provider's answer (audit: parser bounds).
-  const ok = { sections: [{ id: 'findings', text: 'x' }], issues: Array.from({ length: 20 }, () => ({ category: 'c', detail: 'd'.repeat(2000) })), changes: [] };
+  const ok = { sections: [{ id: 'findings', text: 'x' }], issues: Array.from({ length: 20 }, (_, i) => ({ category: 'c' + i, detail: 'd'.repeat(2000) })), changes: [] };
   assert.equal(Contract.parse(JSON.stringify(ok), 'revise', ['findings']).issues.length, 20);
   for (const bad of [
     { ...ok, issues: [...ok.issues, { category: 'c', detail: 'd' }] },

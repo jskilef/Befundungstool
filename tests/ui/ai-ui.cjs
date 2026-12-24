@@ -117,7 +117,7 @@ const completion = content => ({ choices: [{ finish_reason: 'stop', message: { c
     assert.equal(await findingsCard.locator('[data-apply=replace]').textContent(), 'Übernehmen');
     assert.equal(await findingsCard.locator('del').textContent(), 'gross');
     assert.equal(await findingsCard.locator('ins').textContent(), 'groß');
-    assert(await findingsCard.locator('.ai-warning[hidden]').count() === 2, 'frozen text and headings intact: no warning');
+    assert.equal(await findingsCard.locator('.ai-warning:visible').count(), 0, 'frozen text, headings and facts intact: no warning');
     assert.equal(await page.inputValue('#findings'), 'Kein Pleuraerguss rechts. Herz normal gross.', 'nothing applied automatically');
 
     await findingsCard.locator('[data-apply=replace]').click();
