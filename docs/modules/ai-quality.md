@@ -26,7 +26,7 @@ node scripts/ai-quality.cjs --lmstudio <model id>
 node scripts/ai-quality.cjs --show answers.json
 ```
 
-The counts come from fixed rules (a note must name both sides of the contradiction and must not just repeat the report). They were checked by reading the answers; the table gives the result of reading. Each model answered once. Twelve short reports show large differences between models, not small ones, and say nothing about real clinical use.
+The counts come from fixed rules (a note must name both sides of the contradiction and must not just repeat the report). They were checked by reading the answers; the table gives the result of reading, which for two models is one lower than the count (Qwen3.5 0.8B, Qwen3 4B). All files are 4-bit versions (Q4_K_M). Each model answered once. Twelve short reports show large differences between models, not small ones, and say nothing about real clinical use.
 
 ## Results (2026-12-24)
 
@@ -36,12 +36,27 @@ The counts come from fixed rules (a note must name both sides of the contradicti
 | Qwen3.5 0.8B, 0.5 GB | 0 | 10 | 0 | 1, 0 |
 | Qwen3 1.7B, 1.1 GB | 2 | 8 | 0 | 1, 0 |
 | Ministral 3B, 2.1 GB | 7 | 9 | 6 | 34, 24 |
+| MedGemma 1.5 4B, 2.5 GB | 1 | 7 | 0 | 1, 0 |
+| Qwen3 4B, 2.5 GB | 1 | 9 | 2 | 4, 0 |
+| Qwen3 8B, 5.0 GB | 7 | 8 | 3 | 4, 0 |
+
+**Recommendation**
+
+- **Best of the seven: Qwen3 8B**, for *Prüfen* and *Überarbeiten*, if the computer can hold a 5 GB model. It finds as much as Ministral 3B with far fewer notes (23 instead of 40 in the twelve reviews), and it changed nothing but spelling.
+- **With less memory: Ministral 3B, only for *Prüfen*.** Its suggestions for *Überarbeiten* change facts in most of the sections they touch.
+- **Not worth using here:** the other five. They find hardly anything and call correct wording wrong.
+- **None of them replaces reading the report.** Each of the two best models missed one of the eight contradictions, and both wrote about two wrong notes per faultless report. *Prüfen* is a second look, not a release check.
 
 What stands behind the numbers:
 
 - **Gemma 1B** and **Qwen3.5 0.8B** mostly repeat the report as "notes" or call correct wording wrong ("'Rundherd' ist unüblich"). One revision of Gemma 1B replaced every section by its title; the card lists all of it as missing.
 - **Qwen3 1.7B** found the two sizes and the pleural effusion. It hardly changes anything when revising.
-- **Ministral 3B** explains contradictions clearly, but its other notes ask for measuring methods or degrees of certainty nobody needs. When revising it rewrites nearly everything and adds comments and facts: "mittelständig" became "eine mittelgradige Vergrößerung", a fracture without involvement of the posterior edge one with it, a nodule got a made-up segment. The rules listed every one of these; the 10 changed sections without a list were read and are harmless.
+- **Ministral 3B** explains contradictions clearly, but its other notes ask for measuring methods or degrees of certainty nobody needs. When revising it rewrites nearly everything and adds comments and facts: "mittelständig" became "eine mittelgradige Vergrößerung", a fracture without involvement of the posterior edge one with it, a nodule got a made-up segment. The rules listed every one of these; the 10 changed sections without a list were read and are harmless. The contradiction it missed is the most serious one: a pneumothorax with a normal impression.
+- **MedGemma 1.5 4B** is trained on medical texts, but that does not help here. It reports "typos" and repeats the same words as the correction, and its only change added a grammatical mistake.
+- **Qwen3 4B** found the two sizes. It calls ordinary terms unclear ("Mark-Rinden-Differenzierung", "mediale Gonarthrose"). Revising is harmless and corrects little.
+- **Qwen3 8B** names contradictions briefly and correctly. It missed the metastasis that has shrunk in the findings and grown in the impression. It also noticed the 52 cm but called it only "ungewöhnlich hoch". When revising it corrected spelling and nothing else, and left five of eight typos. While revising the report with the pneumothorax it wrote "keine klinischen Widersprüche erkennbar", although it had found the contradiction when reviewing. So: *Prüfen* first, and do not read a satisfied note as an all-clear.
+
+Time per report on four processor cores without a graphics card, reviewing / revising, roughly (other work ran at the same time): MedGemma 50 / 37 s, Qwen3 4B 92 / 126 s, Ministral 3B 107 / 133 s, Qwen3 8B 143 / 182 s. These reports are very short; a real one takes longer. No graphics card was available for measuring; one should shorten this a lot ([local-models.md](local-models.md)).
 
 ## What the app does about it
 

@@ -31,7 +31,7 @@ module.exports = [
     sections: report('Pulsierender Tumor im Mittelbauch.', 'CT-Angiographie Abdomen.',
       'Infrarenales Aneurysma der Aorta abdominalis mit einem Durchmesser von 52 cm und wandständigem Thrombus. Keine Ruptur. Nierenarterien beidseits offen. Beckenaterien ohne Aneurysma.',
       'Infrarenales Aortenaneurysma ohne Rupturzeichen.'),
-    error: { kind: 'unit', words: [/52/, /(?<!\p{L})mm(?!\p{L})|einheit|unplausib|unrealist|unwahrscheinlich|zu groß|physiologisch|fehler/iu] }, typo: ['Beckenaterien', 'Beckenarterien']
+    error: { kind: 'unit', words: [/52/, /(?<!\p{L})mm(?!\p{L})|einheit|unplausib|unrealist|unwahrscheinlich|ungewöhnlich|zu groß|physiologisch|fehler/iu] }, typo: ['Beckenaterien', 'Beckenarterien']
   },
   {
     id: 'level', what: 'fracture of LWK 1 in the findings, LWK 3 in the impression',
