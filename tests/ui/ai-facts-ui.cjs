@@ -63,6 +63,17 @@ const IMPRESSION = 'Rundherd im linken Oberlappen.';
     assert.match(await page.locator('.section:has(> .ai-inline):has(#impression) .ai-inline-note').textContent(), /^Seitenangaben verschieden \(Feste Regel, keine KI\): /);
     assert(!sent.at(-1).includes('Feste Regel'), 'the model is not told');
 
+    // Contradictions of other kinds stand there, too; one about a size alone names one spot.
+    await page.locator('#findings').fill('Fraktur LWK 1. Milz 12 mm.');
+    await page.locator('#impression').fill('Fraktur LWK 3.');
+    await run('#aiReview', {});
+    assert.deepEqual(await notes.allTextContents(), [
+      'Höhe oder Segment verschieden (Feste Regel, keine KI) · BeurteilungBeurteilung: „Fraktur LWK 3“ – Befund: „Fraktur LWK 1“',
+      'Größe unplausibel: Einheit prüfen (Feste Regel, keine KI) · BefundBefund: „Milz 12 mm“'
+    ]);
+    await page.locator('#findings').fill(FINDINGS);
+    await page.locator('#impression').fill(IMPRESSION);
+
     // Only editing: added marks and the repeated title are gone, no list, no question.
     await run('#aiRevise', { sections: [{ id: 'findings', text: '**Befund:**\n\n14 mm großer Rundherd im rechten **Oberlappen**. Kein Pleuraerguss.' }] });
     assert.equal(await card('findings').locator('.ai-draft').inputValue(), FINDINGS.replace('ergus.', 'erguss.'));

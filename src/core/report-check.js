@@ -121,7 +121,7 @@
     ['humerus', 'humerus\\p{L}*|humeral'],
     ['elbow', 'ellenbogen\\p{L}*|elbow'],
     ['radius', 'radius\\p{L}*'],
-    ['ulna', 'ulna'],
+    ['ulna', 'ulna(?!r)\\p{L}*'],
     ['scaphoid', 'S[kc]aphoid\\p{L}*|Kahnbein\\p{L}*'],
     ['wrist', 'handgelenk\\p{L}*|wrist'],
     ['hand', 'hand|(?:Mittel)?hand(?:rücken|knochen|wurzel)\\p{L}*'],

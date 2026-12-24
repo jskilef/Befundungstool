@@ -6,7 +6,8 @@
 
    bridge: { translate, notify, uiLanguage(), getSections(), getTemplate(), getAi(), setAi(ai),
              apply(id, text, mode) -> { ok, message? }, confirm(text),
-             sideConflicts(sections) -> notices of the copy check about sides (none if that check is switched off) } */
+             contradictions(sections) -> notices of the copy check without open placeholders, [{ title, first, second? }]
+                                         (none if that check is switched off) } */
 (function (root, factory) {
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -581,7 +582,7 @@
 
     // ---- Results ----------------------------------------------------------
     let busy = null;               // AbortController of the running request
-    let notes = null;              // { snapshot, issues, sides, changes, time }; sides: conflicts found by fixed rules
+    let notes = null;              // { snapshot, issues, rules, changes, time }; rules: contradictions found by fixed rules
     let revision = null;           // { snapshot, time, sections: [{ id, label, original, protected, proposed, tidied, facts, applied, discarded, el }] }
     let notesFailed = false, revisionFailed = false, draftEditedDuringRequest = false;
 
@@ -623,7 +624,7 @@
       inlineNotes = [];
       // Notes are shown as plain text: "**linker** Oberlappen" would only show the marks.
       const unmarked = text => text.replace(/\*\*/g, '');
-      const issues = notes ? [...notes.sides.map(sideIssue), ...notes.issues.map(i => ({ ...i, category: unmarked(i.category), detail: unmarked(i.detail) }))] : [];
+      const issues = notes ? [...notes.rules.map(ruleIssue), ...notes.issues.map(i => ({ ...i, category: unmarked(i.category), detail: unmarked(i.detail) }))] : [];
       bridge.setNotesCount(issues.length);
       if (!notes) { ui.notes.append(node('p', { class: 'hint', text: 'Run Review or Revise to see notes here.' })); return; }
       const labels = Object.fromEntries(notes.snapshot.sections.map(s => [s.id, bridge.getSections().find(x => x.id === s.id)?.label || s.id]));
@@ -655,10 +656,10 @@
       }
     }
 
-    // A conflict found by the fixed rules of the copy check (src/core/report-check.js), shown like a note.
-    function sideIssue({ first, second }) {
+    // A contradiction found by the fixed rules of the copy check (src/core/check-panel.js), shown like a note.
+    function ruleIssue({ title, first, second }) {
       const label = id => bridge.getSections().find(s => s.id === id)?.label || id;
-      return { category: t('Different sides') + ' (' + t('Fixed rule, no AI') + ')', section: first.sectionId, detail: [first, second].map(p => label(p.sectionId) + ': „' + p.text + '“').join(' – ') };
+      return { category: t(title) + ' (' + t('Fixed rule, no AI') + ')', section: first.sectionId, detail: [first, second].filter(Boolean).map(p => label(p.sectionId) + ': „' + p.text + '“').join(' – ') };
     }
 
     function renderDiff(target, before, after) {
@@ -838,7 +839,7 @@
         if (mode === 'revise' && draftEditedDuringRequest) throw new Error('Draft changed during generation. Your edits were kept; run Revise again.');
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const expected = new Map();
-        notes = { snapshot: before, expected, issues: parsed.issues, sides: bridge.sideConflicts(filled), changes: parsed.changes, time };
+        notes = { snapshot: before, expected, issues: parsed.issues, rules: bridge.contradictions(filled), changes: parsed.changes, time };
         notesFailed = false;
         if (mode === 'revise') {
           const proposals = new Map(parsed.sections.map(s => [s.id, s.text]));

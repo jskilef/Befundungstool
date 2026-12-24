@@ -1,7 +1,7 @@
 'use strict';
 // Comparing measurements with the prior report: which numbers belong together, and above all which do not. All text is synthetic.
 const assert = require('node:assert/strict');
-const Prior = require('../../src/core/prior-report.js');
+const Prior = { ...require('../../src/core/prior-report.js'), ...require('../../src/core/report-text.js') };
 const Measurements = require('../../src/core/measurements.js');
 const FOLLOW_UPS = require('../helpers/follow-ups.cjs');
 const FULL_REPORTS = require('../helpers/check-reports.cjs');

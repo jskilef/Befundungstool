@@ -496,7 +496,7 @@ $('unlockForget').onclick=()=>{if(forgetVault())$('unlockDialog').close()};
 
 aiPanel=AiPanel.mount({actions:$('aiActionsHost'),banner:$('aiBannerHost'),settings:$('aiSettingsHost'),notes:$('aiNotesHost'),chip:$('aiChipHost')},{
   translate,notify,uiLanguage:()=>language,confirm:text=>confirm(text),
-  sideConflicts:sections=>featureState().check?ReportCheck.run(sections).filter(n=>n.type==='side'):[],
+  contradictions:sections=>featureState().check?CheckPanel.contradictions(sections):[],
   getSections:()=>{const off=excludedIds();return visibleIds().map(id=>({id,label:fieldLabel(id),ai:!off.has(id),text:$(id).value,protected:frozen[id].map(r=>$(id).value.slice(r.start,r.end))}))},
   getTemplate:()=>{const id=$('template').value;return {name:$('template').selectedOptions[0]?.textContent||id,style:builtins[id]?templateAi[id]?.instructions||'':customTemplates.find(t=>t.id===id)?.aiInstructions||''}},
   getAi:()=>aiSettings,

@@ -182,7 +182,7 @@
 
   // Where exactly. Two different numbers of the same series are two places.
   const SERIES = [
-    ['segment', /(?<!\p{L})(?:[Ss]egment(?:e[ns]?|s)?|Seg\.|S(?=\s?(?:\d|[IVX]+(?!\p{L}))))\s?((?:\d{1,2}|[IVX]+)[ab]?(?:\s?(?:\/|,|und|and|-|bis)\s?(?:\d{1,2}|[IVX]+)[ab]?(?!\s?(?:mm|cm|ml|x|[.,]\d)))*)/gu],
+    ['segment', /(?<!\p{L})(?:(?:Leber|Lungen)?[Ss]egment(?:e[ns]?|s)?|Seg\.|S(?=\s?(?:\d|[IVX]+(?!\p{L}))))\s?((?:\d{1,2}|[IVX]+)[ab]?(?:\s?(?:\/|,|und|and|-|bis)\s?(?:\d{1,2}|[IVX]+)[ab]?(?!\s?(?:mm|cm|ml|x|[.,]\d)))*)/gu],
     ['vertebra', /(?<!\p{L})((?:HWK|BWK|LWK|SWK|Th|L|C)\s?\d{1,2})(?!\d|\s?\/)/gu],
     ['rib', /(?<!\d)(\d{1,2})\.\s*(?:Rippe|rib)/gu],
     ['clock', /(?<!\d)(\d{1,2})(?::\d\d)?\s*(?:Uhr|o'clock)/gu],
@@ -281,9 +281,9 @@
 
   /* ---- One piece of text: which finding, where ---- */
 
-  function describe(source) {
-    // What is excluded is not measured; blanked, so that positions stay the same.
-    const text = source.replace(DENIED, m => ' '.repeat(m.length));
+  function describe(source, excluded = false) {
+    // What is excluded is not measured; blanked, so that positions stay the same (excluded: keep it).
+    const text = excluded ? source : source.replace(DENIED, m => ' '.repeat(m.length));
     const tokens = ReportCheck.marks(text).map(m => (m.type === 'side' ? { side: m.side, start: m.start, end: m.end } : { places: m.ids, start: m.start, end: m.end }));
     let open = text;
     for (const [id, pattern] of PLACES) {
@@ -563,5 +563,5 @@
     return { pairs, open: { current: current.filter(a => !pairs.some(p => p.current === a)), prior: prior.filter(b => !pairs.some(p => p.prior === b)) } };
   }
 
-  return { compare, measurements, sizes };
+  return { compare, measurements, sizes, same, alike, describe, summary, under };
 });
