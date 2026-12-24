@@ -1,7 +1,7 @@
 'use strict';
 // Reading a pasted prior report: sections, headings that name a side, broken lines, sentences. All text is synthetic.
 const assert = require('node:assert/strict');
-const Prior = require('../../src/core/prior-report.js');
+const Prior = { ...require('../../src/core/prior-report.js'), ...require('../../src/core/report-text.js') };
 
 const inserts = text => Prior.read(text).flatMap(b => (b.sentences || []).map(s => s.insert));
 const outline = text => Prior.read(text).map(b => (b.section ? '# ' + b.section : [b.label, ...b.sentences.map(s => s.text)].filter(Boolean).join(' ')));

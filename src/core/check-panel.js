@@ -1,12 +1,13 @@
-/* Notice after "Befund kopieren", "Feld kopieren" or the .txt export: open placeholders and conflicting sides (src/core/report-check.js),
-   each with buttons that jump to the spot. Copying always works and the text stays as written. While the notice is
-   open it follows the corrections; what was copied before does not, so it asks to copy again.
+/* Notice after "Befund kopieren", "Feld kopieren" or the .txt export: open placeholders, conflicting sides
+   (src/core/report-check.js) and other contradictions between findings and impression (src/core/consistency.js), each with
+   buttons that jump to the spot. Copying always works and the text stays as written. While the notice is open it follows
+   the corrections; what was copied before does not, so it asks to copy again.
    bridge: { translate, sections() -> [{ id, label, text }], field(id) -> textarea } */
 (function (root, factory) {
-  const api = factory(root.ReportCheck);
+  const api = factory(root.ReportCheck, root.Consistency);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CheckPanel = api;
-})(globalThis, function (ReportCheck) {
+})(globalThis, function (ReportCheck, Consistency) {
   'use strict';
 
   const DE = {
@@ -20,9 +21,19 @@
     'Nothing left to check. Please copy again.': 'Keine Hinweise mehr. Bitte erneut kopieren.',
     'Nothing left to check. Please export again.': 'Keine Hinweise mehr. Bitte erneut exportieren.',
     'Open placeholders': 'Offene Platzhalter', 'Different sides': 'Seitenangaben verschieden',
+    'Different measurements': 'Messwerte verschieden', 'Different level or segment': 'Höhe oder Segment verschieden',
+    'Different location': 'Lage verschieden', 'Present and excluded': 'Vorhanden und ausgeschlossen',
+    'Different course': 'Verlauf verschieden', 'Implausible size: check the unit': 'Größe unplausibel: Einheit prüfen',
     'Check of the report': 'Prüfung des Befunds', 'Hide notices': 'Hinweise ausblenden'
   };
-  const MAX_QUOTE = 60;
+  const MAX_QUOTE = 60, PAUSE = 150; // ms without typing before the open notice is brought up to date
+  const TITLES = {
+    side: 'Different sides', number: 'Different measurements', level: 'Different level or segment', position: 'Different location',
+    negation: 'Present and excluded', course: 'Different course', size: 'Implausible size: check the unit'
+  };
+  const run = sections => [...ReportCheck.run(sections), ...Consistency.run(sections)];
+  // Everything but open placeholders, for the AI notes: [{ title, first, second? }]
+  const contradictions = sections => run(sections).filter(n => n.type !== 'placeholder').map(n => ({ ...n, title: TITLES[n.type] }));
 
   function node(tag, props = {}, ...children) {
     const e = document.createElement(tag);
@@ -50,8 +61,8 @@
   function mount(host, bridge) {
     const t = bridge.translate;
     // kind: 'copy' | 'export' while the notice is open; only: id of the copied section, null for the whole report
-    let kind = null, only = null, count = 0, shown = '';
-    const check = (sections, id) => ReportCheck.run(sections).filter(n => !id || n.first.sectionId === id || n.second?.sectionId === id);
+    let kind = null, only = null, count = 0, shown = '', timer = 0;
+    const check = (sections, id) => run(sections).filter(n => !id || n.first.sectionId === id || n.second?.sectionId === id);
 
     function jump({ sectionId, start, end }) {
       const field = bridge.field(sectionId);
@@ -72,7 +83,7 @@
       const label = id => sections.find(s => s.id === id)?.label || id;
       const open = notices.filter(n => n.type === 'placeholder'), exported = kind === 'export';
       const list = node('ul');
-      for (const n of notices) if (n.type === 'side') list.append(row('Different sides', spot(n.first, label), spot(n.second, label)));
+      for (const n of notices) if (n.type !== 'placeholder') list.append(row(TITLES[n.type], ...[n.first, n.second].filter(Boolean).map(p => spot(p, label))));
       if (open.length) list.append(row('Open placeholders', ...open.map(n => spot(n.first, label))));
       const title = notices.length
         ? (exported ? 'Exported unchanged. Please check:' : 'Copied unchanged. Please check:')
@@ -89,6 +100,7 @@
 
     // After copying or exporting, for one section or the whole report. Returns the number of notices.
     function show(next, id = null) {
+      clearTimeout(timer);
       const sections = bridge.sections(), notices = check(sections, id);
       if (!notices.length) {
         // Copying another, faultless section does not settle what is still open.
@@ -101,11 +113,14 @@
       return notices.length;
     }
     function refresh() {
-      if (!kind) return;
-      const sections = bridge.sections();
-      render(check(sections, only), sections);
+      clearTimeout(timer);
+      if (kind) timer = setTimeout(() => {
+        const sections = bridge.sections();
+        render(check(sections, only), sections);
+      }, PAUSE);
     }
     function close() {
+      clearTimeout(timer);
       kind = only = null;
       count = 0;
       shown = '';
@@ -115,5 +130,5 @@
     return { show, refresh, close };
   }
 
-  return { mount, reveal, DE };
+  return { mount, reveal, contradictions, DE };
 });

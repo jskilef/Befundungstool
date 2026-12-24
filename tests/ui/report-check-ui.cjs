@@ -1,5 +1,5 @@
 'use strict';
-// Notice after copying or exporting: open placeholders and conflicting sides, buttons that jump to the spot,
+// Notice after copying or exporting: open placeholders and contradictions between findings and impression, buttons that jump to the spot,
 // follows corrections, never changes or holds back the text; can be switched off in the settings.
 const { chromium } = require('@playwright/test');
 const assert = require('node:assert/strict');
@@ -22,6 +22,12 @@ const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.htm
     const spots = () => notice.locator('li button').allTextContents();
     const selected = () => page.evaluate(() => { const e = document.activeElement; return [e.id, e.value.slice(e.selectionStart, e.selectionEnd)]; });
     const copied = () => page.evaluate(() => window.copied.at(-1));
+
+    // The open notice follows after a short pause in typing.
+    const follows = async (read, expected) => {
+      for (const until = Date.now() + 3000; Date.now() < until; await page.waitForTimeout(50)) if (JSON.stringify(await read()) === JSON.stringify(expected)) return;
+      assert.deepEqual(await read(), expected);
+    };
 
     // A faultless report: copied as before, no notice.
     await page.locator('#findings').fill('Rundherd im rechten Oberlappen.');
@@ -56,10 +62,10 @@ const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.htm
 
     // The notice follows the corrections and asks to copy again; the next copy is clean.
     await page.keyboard.type('rechten Oberlappen');
-    assert.deepEqual(await spots(), ['Befund: [[Größe]]']);
+    await follows(spots, ['Befund: [[Größe]]']);
     await notice.getByRole('button', { name: 'Befund: [[Größe]]' }).click();
     await page.keyboard.type('8');
-    assert.match(await notice.textContent(), /Keine Hinweise mehr\. Bitte erneut kopieren\./);
+    await follows(() => notice.locator('.check-title').textContent(), 'Keine Hinweise mehr. Bitte erneut kopieren.');
     await page.locator('#copy').click();
     assert(await notice.isHidden());
     assert.equal(await toast.textContent(), 'Befund kopiert');
@@ -80,6 +86,31 @@ const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.htm
     await fieldCopy('technique');
     assert.deepEqual(await spots(), ['Technik: [[Kontrastmittel]]']);
 
+    // The other contradictions, each with its two spots; a size alone has one. The rules: tests/engine/consistency.cjs.
+    const before = await Promise.all(['findings', 'impression'].map(id => page.locator('#' + id).inputValue()));
+    await page.locator('#findings').fill('Zyste der linken Niere 23 mm. Fraktur LWK 1. Fraktur des distalen Radius rechts. Kein Pleuraerguss. Lebermetastase 18 mm, vormals 27 mm. Infrarenales Aortenaneurysma 52 cm.');
+    await page.locator('#impression').fill('Zyste der linken Niere, 32 mm. Fraktur LWK 3. Fraktur des proximalen Radius rechts. Pleuraerguss rechts. Größenzunahme der Lebermetastase.');
+    await page.locator('#copy').click();
+    assert.deepEqual(await notice.locator('.check-kind').allTextContents(), ['Messwerte verschieden', 'Höhe oder Segment verschieden', 'Lage verschieden', 'Vorhanden und ausgeschlossen', 'Verlauf verschieden', 'Größe unplausibel: Einheit prüfen', 'Offene Platzhalter']);
+    assert.deepEqual((await spots()).slice(0, 11), [
+      'Beurteilung: 32 mm', 'Befund: 23 mm', 'Beurteilung: Fraktur LWK 3', 'Befund: Fraktur LWK 1', 'Beurteilung: Fraktur des proximalen Radius rechts', 'Befund: Fraktur des distalen Radius rechts',
+      'Beurteilung: Pleuraerguss', 'Befund: Kein Pleuraerguss', 'Beurteilung: Größenzunahme der Lebermetastase', 'Befund: Lebermetastase 18 mm, vormals 27 mm', 'Befund: Infrarenales Aortenaneurysma 52 cm'
+    ]);
+    await notice.getByRole('button', { name: 'Befund: Infrarenales Aortenaneurysma 52 cm' }).click();
+    assert.deepEqual(await selected(), ['findings', '52 cm']);
+    await page.keyboard.type('52 mm');
+    await notice.getByRole('button', { name: 'Beurteilung: 32 mm' }).click();
+    assert.deepEqual(await selected(), ['impression', '32 mm']);
+    await page.keyboard.type('23 mm');
+    await follows(() => notice.locator('.check-kind').count(), 5);
+    if (process.env.BT_SHOT) await page.screenshot({ path: process.env.BT_SHOT });
+    // Many lines at once: one check at the end, not one per line.
+    const started = Date.now();
+    await page.locator('#findings').fill(before[0]);
+    assert(Date.now() - started < 5000, `inserting 121 lines took ${Date.now() - started} ms`);
+    await page.locator('#impression').fill(before[1]);
+    await follows(spots, ['Beurteilung: linken Oberlappen', 'Befund: rechten Oberlappen', 'Technik: [[Kontrastmittel]]']);
+
     // Closing; the .txt export shows the same notice.
     await notice.getByRole('button', { name: 'Hinweise ausblenden' }).click();
     assert(await notice.isHidden());
@@ -91,7 +122,7 @@ const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.htm
 
     // English interface.
     await ui.setSetting(page, '#language', 'en');
-    assert.match(await notice.textContent(), /Exported unchanged\. Please check:/);
+    await follows(() => notice.locator('.check-title').textContent(), 'Exported unchanged. Please check:');
     assert.deepEqual((await spots()).slice(0, 2), ['Impression: linken Oberlappen', 'Findings: rechten Oberlappen']);
     await ui.setSetting(page, '#language', 'de');
 
@@ -118,7 +149,7 @@ const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.htm
     assert(!await page.locator('#featureCheck').isChecked());
 
     assert.deepEqual(errors, []);
-    console.log('Prüfung beim Kopieren: Hinweise, Sprung zur Stelle, Korrektur, einzelne Felder, Export und Abschalten bestanden.');
+    console.log('Prüfung beim Kopieren: Hinweise zu allen Widersprüchen, Sprung zur Stelle, Korrektur, einzelne Felder, Export und Abschalten bestanden.');
   } finally {
     await browser.close();
   }

@@ -19,6 +19,7 @@ First version, merging radnote 1.8.0 and Report Studio 1.6.0 into one standalone
 - Six themes: System, Studio Light, Slate Dark, Midnight, Cobalt Light, Cobalt Dark.
 
 ### New in the merged tool
+- More in the check when copying: it now also compares the findings with the impression (measurements, vertebra or segment, location, present and excluded, course) and points out impossible sizes such as "Aorta 52 cm". The same notices stand next to the AI notes, marked *Feste Regel, keine KI*. Unclear cases stay silent, and it does not find every contradiction.
 - Safer AI suggestions: changed numbers, sides, negations and degrees of certainty, new, replaced and missing statements are listed above the suggestion, and *Übernehmen* asks before it takes them over. Added formatting and repeated section titles are removed. *Prüfen* also shows sides that differ between the findings and the impression, found by a fixed rule without AI.
 - Prior report in the sidebar (*Vorbefund*): paste it, read it next to the current report, click a sentence to insert it into *Vergleich* or another section. It is never sent to the AI, copied or exported.
 - Fewer contradictions in builder reports (medical audit of 23 December 2026): a haemorrhage with mass effect or in the basal cisterns no longer appears next to "Basale Zisternen frei" or "Keine raumfordernde Läsion", and malalignment (ankle mortise, hallux valgus, patella, humeral head, kyphotic vertebral fracture) no longer next to a normal alignment. A notice says that a normal sentence was left out (not for fractures).
