@@ -5,7 +5,8 @@
    outdated when the report changes. Report text is only sent when the user clicks Review/Revise/Test.
 
    bridge: { translate, notify, uiLanguage(), getSections(), getTemplate(), getAi(), setAi(ai),
-             apply(id, text, mode) -> { ok, message? }, confirm(text) } */
+             apply(id, text, mode) -> { ok, message? }, confirm(text),
+             sideConflicts(sections) -> notices of the copy check about sides (none if that check is switched off) } */
 (function (root, factory) {
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -34,10 +35,17 @@
     'The AI changed frozen text in this section. Check it before applying.': 'Die KI hat fixierten Text in diesem Abschnitt verändert. Vor der Übernahme prüfen.',
     'Outdated: the report changed after this result was generated.': 'Veraltet: Der Befund wurde nach Erstellung dieses Ergebnisses geändert.',
     'Previous result: the latest request did not complete.': 'Früheres Ergebnis: Die letzte Anfrage wurde nicht abgeschlossen.',
-    'This result is outdated or the latest request failed. Apply it anyway?': 'Dieses Ergebnis ist veraltet oder die letzte Anfrage ist fehlgeschlagen. Trotzdem übernehmen?',
-    'The AI changed frozen text in this section. Apply anyway?': 'Die KI hat fixierten Text in diesem Abschnitt verändert. Trotzdem übernehmen?',
+    'This result is outdated or the latest request failed.': 'Dieses Ergebnis ist veraltet oder die letzte Anfrage ist fehlgeschlagen.',
+    'The AI changed frozen text in this section.': 'Die KI hat fixierten Text in diesem Abschnitt verändert.',
+    'The AI removed, reordered or merged headings in this section.': 'Die KI hat Überschriften in diesem Abschnitt entfernt, umgestellt oder zusammengelegt.',
+    'The AI changed what the report says:': 'Die KI hat Angaben im Befund geändert:',
+    'Apply anyway?': 'Trotzdem übernehmen?',
+    'Formatting or a title added by the model was removed.': 'Vom Modell ergänzte Formatierung oder Überschrift wurde entfernt.',
+    'Number': 'Zahl', 'Side': 'Seite', 'Negation': 'Verneinung', 'Certainty': 'Sicherheit', 'Other statement': 'Andere Angabe', 'New': 'Neu', 'Missing': 'Fehlt',
+    'Numbers assigned differently': 'Zahlen anders zugeordnet', 'Sides assigned differently': 'Seiten anders zugeordnet',
+    'right': 'rechts', 'left': 'links', 'right and left': 'rechts und links', 'none': 'keine', 'more': 'weitere',
+    'Fixed rule, no AI': 'Feste Regel, keine KI',
     'The AI removed, reordered or merged headings in this section. Check it before applying.': 'Die KI hat Überschriften in diesem Abschnitt entfernt, umgestellt oder zusammengelegt. Vor der Übernahme prüfen.',
-    'The AI removed, reordered or merged headings in this section. Apply anyway?': 'Die KI hat Überschriften in diesem Abschnitt entfernt, umgestellt oder zusammengelegt. Trotzdem übernehmen?',
     'Generated': 'Erstellt', 'Applied to the report.': 'In den Befund übernommen.',
     'Enter a report first.': 'Zuerst einen Befund eingeben.', 'All sections with text are switched off for AI. Nothing was sent.': 'Alle Abschnitte mit Text sind für die KI ausgeschaltet. Es wurde nichts gesendet.',
     'section not sent': 'Abschnitt nicht gesendet', 'sections not sent': 'Abschnitte nicht gesendet', 'Choose an AI provider.': 'Einen KI-Anbieter wählen.',
@@ -148,11 +156,12 @@
   const LOCAL_TIMEOUT_MS = 1200000;
   const TEST_TIMEOUT_MS = 30000;
   const RAW_LIMIT = 20000;
+  const MAX_FACTS = 8, MAX_FACT = 120; // changed facts in a card and in the question before applying
 
   // hosts: { actions, banner, settings, notes, chip }. Inline suggestions go into bridge.sectionHost(id).
   function mount(hosts, bridge) {
     const t = key => bridge.translate(key);
-    const Providers = root.AiProviders, Contract = root.AiContract, Diff = root.AiDiff, Local = root.AiLocal;
+    const Providers = root.AiProviders, Contract = root.AiContract, Diff = root.AiDiff, Facts = root.AiFacts, Local = root.AiLocal;
     const isLocal = provider => Local.LOCAL_PROVIDERS.includes(provider);
     // GGUF files run in the browser through llama.cpp (wllama); like the other browser modes, nothing leaves the device.
     const isOnDevice = provider => isLocal(provider) || provider === 'gguf';
@@ -572,8 +581,8 @@
 
     // ---- Results ----------------------------------------------------------
     let busy = null;               // AbortController of the running request
-    let notes = null;              // { snapshot, issues, changes, time }
-    let revision = null;           // { snapshot, time, sections: [{ id, label, original, protected, proposed, applied, discarded, el }] }
+    let notes = null;              // { snapshot, issues, sides, changes, time }; sides: conflicts found by fixed rules
+    let revision = null;           // { snapshot, time, sections: [{ id, label, original, protected, proposed, tidied, facts, applied, discarded, el }] }
     let notesFailed = false, revisionFailed = false, draftEditedDuringRequest = false;
 
     function snapshot(mode) {
@@ -612,14 +621,17 @@
       ui.notes.replaceChildren();
       inlineNotes.forEach(n => n.remove());
       inlineNotes = [];
-      bridge.setNotesCount(notes ? notes.issues.length : 0);
+      // Notes are shown as plain text: "**linker** Oberlappen" would only show the marks.
+      const unmarked = text => text.replace(/\*\*/g, '');
+      const issues = notes ? [...notes.sides.map(sideIssue), ...notes.issues.map(i => ({ ...i, category: unmarked(i.category), detail: unmarked(i.detail) }))] : [];
+      bridge.setNotesCount(issues.length);
       if (!notes) { ui.notes.append(node('p', { class: 'hint', text: 'Run Review or Revise to see notes here.' })); return; }
       const labels = Object.fromEntries(notes.snapshot.sections.map(s => [s.id, bridge.getSections().find(x => x.id === s.id)?.label || s.id]));
       ui.notes.append(node('h3', { text: 'Review notes' }));
       const provenance = node('p', { class: 'hint ai-provenance' });
       ui.notes.append(provenance);
       if (!notes.issues.length) ui.notes.append(node('p', { class: 'hint', text: 'The model flagged no potential inconsistencies. This does not establish clinical correctness.' }));
-      for (const issue of notes.issues) {
+      for (const issue of issues) {
         const item = node('button', { type: 'button', class: 'ai-issue' });
         const heading = node('strong');
         heading.textContent = issue.category + (issue.section ? ' · ' + labels[issue.section] : '');
@@ -643,6 +655,12 @@
       }
     }
 
+    // A conflict found by the fixed rules of the copy check (src/core/report-check.js), shown like a note.
+    function sideIssue({ first, second }) {
+      const label = id => bridge.getSections().find(s => s.id === id)?.label || id;
+      return { category: t('Different sides') + ' (' + t('Fixed rule, no AI') + ')', section: first.sectionId, detail: [first, second].map(p => label(p.sectionId) + ': „' + p.text + '“').join(' – ') };
+    }
+
     function renderDiff(target, before, after) {
       target.replaceChildren();
       const diff = Diff.textDiff(before, after);
@@ -654,6 +672,26 @@
       }
     }
 
+    // Changed facts that the model brought in: what the user changed in the suggestion needs no question.
+    function changedFacts(section, text) {
+      if (!section.facts.length || text === section.proposed) return section.facts;
+      return Facts.byModel(section.facts, Facts.changes(section.original, text));
+    }
+    const FACT_LABELS = { number: 'Number', side: 'Side', negation: 'Negation', certainty: 'Certainty', other: 'Other statement', added: 'New', missing: 'Missing' };
+    function factLines(facts) {
+      const cut = text => (text.length > MAX_FACT ? text.slice(0, MAX_FACT - 1) + '…' : text);
+      const quoted = text => (text ? '„' + cut(text) + '“' : t('none'));
+      const side = value => t(value === 'right+left' || value === 'left+right' ? 'right and left' : value || 'none');
+      const lines = facts.slice(0, MAX_FACTS).map(({ kind, before, after, swapped }) => {
+        if (swapped) return t(kind === 'side' ? 'Sides assigned differently' : 'Numbers assigned differently') + ': ' + quoted(after);
+        if (kind === 'added' || kind === 'missing') return t(FACT_LABELS[kind]) + ': ' + quoted(after || before);
+        const show = kind === 'side' ? side : kind === 'number' || kind === 'other' ? value => value || t('none') : quoted;
+        return t(FACT_LABELS[kind]) + ': ' + show(before) + ' → ' + show(after);
+      });
+      if (facts.length > MAX_FACTS) lines.push('+ ' + (facts.length - MAX_FACTS) + ' ' + t('more'));
+      return lines;
+    }
+
     // Suggestions appear directly under the section they change, as a diff with explicit actions.
     function renderRevision() {
       inlineCards.forEach(n => n.remove());
@@ -663,12 +701,19 @@
         const diff = node('div', { class: 'diff-body' });
         const draft = node('textarea', { class: 'ai-draft', rows: '4', 'data-section': s.id, 'aria-label': s.label });
         draft.value = s.proposed;
-        draft.addEventListener('input', () => { if (busy) draftEditedDuringRequest = true; renderDiff(diff, s.original, draft.value); });
+        draft.addEventListener('input', () => { if (busy) draftEditedDuringRequest = true; renderDiff(diff, s.original, draft.value); renderFacts(); });
         const draftField = field('Edit suggestion', draft);
         draftField.hidden = true;
         const state = node('span', { class: 'ai-section-state' });
         const frozenWarning = node('p', { class: 'ai-warning', text: 'The AI changed frozen text in this section. Check it before applying.', hidden: s.protectedOk });
         const headingWarning = node('p', { class: 'ai-warning ai-heading-warning', text: 'The AI removed, reordered or merged headings in this section. Check it before applying.', hidden: s.headingsOk });
+        const factWarning = node('div', { class: 'ai-warning ai-facts' });
+        const renderFacts = () => {
+          const facts = changedFacts(s, draft.value);
+          factWarning.hidden = !facts.length;
+          factWarning.replaceChildren(node('p', { text: 'The AI changed what the report says:' }), node('ul', {}, factLines(facts).map(line => { const item = node('li'); item.textContent = line; return item; })));
+        };
+        const tidied = node('p', { class: 'hint ai-tidied', text: 'Formatting or a title added by the model was removed.', hidden: !s.tidied });
         const buttons = node('div', { class: 'ai-section-actions' }, [
           node('button', { type: 'button', class: 'primary', 'data-apply': 'replace', text: 'Apply' }),
           node('button', { type: 'button', 'data-apply': 'append', text: 'Append' }),
@@ -681,8 +726,9 @@
           if (button?.dataset.apply) applySection(s, button.dataset.apply, draft.value);
         };
         const head = node('div', { class: 'ai-section-head' }, [node('span', { class: 'ai-label', text: 'AI suggestion' }), state]);
-        const card = node('section', { class: 'ai-section', 'data-section': s.id, 'aria-label': s.label }, [head, frozenWarning, headingWarning, diff, draftField, buttons]);
+        const card = node('section', { class: 'ai-section', 'data-section': s.id, 'aria-label': s.label }, [head, frozenWarning, headingWarning, factWarning, diff, tidied, draftField, buttons]);
         renderDiff(diff, s.original, s.proposed);
+        renderFacts();
         s.el = { card, state, buttons, draft };
         bridge.sectionHost(s.id).append(card);
         inlineCards.push(card);
@@ -693,9 +739,14 @@
     function applySection(section, mode, text) {
       if (section.applied || section.discarded) return;
       if (mode === 'discard') { section.discarded = true; removeCard(section); return; }
-      if ((sectionStale(section) || revisionFailed) && !bridge.confirm(t('This result is outdated or the latest request failed. Apply it anyway?'))) return;
-      if (!Contract.protectedIntact(section.protected, text) && !bridge.confirm(t('The AI changed frozen text in this section. Apply anyway?'))) return;
-      if (!Contract.headingsIntact(section.original, text) && !bridge.confirm(t('The AI removed, reordered or merged headings in this section. Apply anyway?'))) return;
+      const reasons = [];
+      if (sectionStale(section) || revisionFailed) reasons.push(t('This result is outdated or the latest request failed.'));
+      if (!Contract.protectedIntact(section.protected, text)) reasons.push(t('The AI changed frozen text in this section.'));
+      if (!Contract.headingsIntact(section.original, text)) reasons.push(t('The AI removed, reordered or merged headings in this section.'));
+      // Appending leaves the original in place, so nothing goes missing.
+      const facts = changedFacts(section, text).filter(c => mode !== 'append' || c.after);
+      if (facts.length) reasons.push([t('The AI changed what the report says:'), ...factLines(facts).map(line => '– ' + line)].join('\n'));
+      if (reasons.length && !bridge.confirm(reasons.join('\n\n') + '\n\n' + t('Apply anyway?'))) return;
       const result = bridge.apply(section.id, text, mode);
       if (!result.ok) { bridge.notify(result.message); return; }
       section.applied = mode;
@@ -787,15 +838,16 @@
         if (mode === 'revise' && draftEditedDuringRequest) throw new Error('Draft changed during generation. Your edits were kept; run Revise again.');
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const expected = new Map();
-        notes = { snapshot: before, expected, issues: parsed.issues, changes: parsed.changes, time };
+        notes = { snapshot: before, expected, issues: parsed.issues, sides: bridge.sideConflicts(filled), changes: parsed.changes, time };
         notesFailed = false;
         if (mode === 'revise') {
           const proposals = new Map(parsed.sections.map(s => [s.id, s.text]));
           revision = {
             snapshot: before, expected, time,
             sections: sections.filter(s => proposals.has(s.id)).map(s => {
-              const proposed = proposals.get(s.id);
-              return { id: s.id, label: s.label, original: s.text, protected: s.protected, proposed, protectedOk: Contract.protectedIntact(s.protected, proposed), headingsOk: Contract.headingsIntact(s.text, proposed), applied: false, discarded: false, el: null };
+              const answer = proposals.get(s.id), tidy = Facts.tidy(s.text, answer, s);
+              const proposed = Contract.protectedIntact(s.protected, answer) && !Contract.protectedIntact(s.protected, tidy) ? answer : tidy;
+              return { id: s.id, label: s.label, original: s.text, protected: s.protected, proposed, tidied: proposed !== answer, facts: Facts.changes(s.text, proposed), protectedOk: Contract.protectedIntact(s.protected, proposed), headingsOk: Contract.headingsIntact(s.text, proposed), applied: false, discarded: false, el: null };
             })
           };
           revisionFailed = false;

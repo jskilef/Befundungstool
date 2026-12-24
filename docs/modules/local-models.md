@@ -54,8 +54,10 @@ Whole requests in the app, from the click to the finished result:
 | Revise, chest CT, Qwen3 1.7B | not measured | 72 s |
 | Review, chest CT, Ministral 3B | not measured | 178 s (all six allowed notes written) |
 | Revise, chest CT, Ministral 3B | not measured | 296 s (long answer, four sections rewritten) |
+| Review, chest CT, Qwen3 8B | not measured | 280 s |
+| Revise, chest CT, Qwen3 8B | not measured | 339 s |
 
-Preparation after choosing the file: 30 s (Gemma 1B), 45 s (Qwen3 1.7B), 77 s (Ministral 3B), including loading.
+Preparation after choosing the file: 30 s (Gemma 1B), 45 s (Qwen3 1.7B), 77 s (Ministral 3B), 415 s (Qwen3 8B, 5 GB; about 7 GB of memory in use on the whole machine), including loading.
 
 CPU mode with Transformers.js (Qwen3 0.6B, 8-bit), read / write: 28 / 2.5 with one thread as before, 53 / 3.4 with two, 58 / 4.2 with four. The very small SmolLM2 135M gains only when reading.
 

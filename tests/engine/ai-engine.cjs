@@ -48,6 +48,8 @@ function response(status, data, headers = {}) {
   assert.deepEqual(Contract.parse('```json\n' + JSON.stringify(revise) + '\n```', 'revise', ids).sections, revise.sections);
   assert.equal(Contract.parse(JSON.stringify({ ...revise, issues: [{ category: 'X', detail: 'Y', section: 'unknown' }] }), 'revise', ids).issues[0].section, null);
   assert.deepEqual(Contract.parse(JSON.stringify({ issues: [], changes: [] }), 'review', ids), { issues: [], changes: [] });
+  const twice = { category: 'Tippfehler', detail: 'gross', section: 'findings' };
+  assert.deepEqual(Contract.parse(JSON.stringify({ issues: [twice, twice, { ...twice, section: 'impression' }], changes: [] }), 'review', ids).issues, [twice, { ...twice, section: 'impression' }], 'the same note is shown once');
 
   // Safeguards ported from RepDict (ReportResult.parse), adapted to sections.
   assert.deepEqual(Contract.parse(JSON.stringify({ issues: [], changes: ['Synthetische Änderung'] }), 'review', ids).changes, [], 'Review: claimed edits are dropped');
