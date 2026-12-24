@@ -77,6 +77,9 @@ const W = require('../../src/speech/whisper.js');
   assert.equal(await R.hasGpu(answers({ isFallbackAdapter: true })), false);
   assert.equal(await R.hasGpu(answers({ info: { isFallbackAdapter: false } })), true);
   assert.equal(await R.hasGpu(answers({ info: {} })), true, 'browsers without this information');
+  // Processor threads: one without isolation, else all of a few cores or half of many.
+  assert.deepEqual([1, 2, 4, 6, 8, 16, 20].map(cores => R.threadCount(cores, true)), [1, 2, 4, 3, 4, 8, 10]);
+  assert.equal(R.threadCount(16, false), 1);
   // Both dictionaries translate the message.
   for (const file of ['ai/panel.js', 'speech/panel.js']) assert(fs.readFileSync(path.join(src, file), 'utf8').includes(`'${R.CHANGED}':`), file);
   console.log('Laufzeitdateien: Prüfsummen für alle Adressen, geänderte und unbekannte Dateien abgelehnt, ONNX-Dateien geprüft, Worker-Quelltext vollständig, Software-Grafik zählt nicht als Grafikkarte bestanden.');

@@ -61,9 +61,10 @@ Use the hosted site in the phone's browser (Chrome on Android, Safari on iPhone/
 - Each custom template can carry *KI-Stilhinweise* (AI style notes). Review/Revise prompts are editable under *Erweiterte Einstellungen*; the defaults are German or English, following the report language (or the interface language).
 
 **Own GGUF models directly in the browser**
-- Gear → *KI* → *Lokal im Browser · GGUF-Modelldatei (llama.cpp)*, then choose the `.gguf` file (e.g. from `%USERPROFILE%\.lmstudio\models`). No LM Studio, no server, no key; the file never leaves the PC. Only the llama.cpp runtime (wllama 3.8.1) is loaded from jsDelivr on first use.
+- Gear → *KI* → *Lokal im Browser · GGUF-Modelldatei (llama.cpp)*, then choose the `.gguf` file (e.g. from `%USERPROFILE%\.lmstudio\models`). No LM Studio, no server, no key; the file never leaves the PC. Only the llama.cpp runtime (wllama 4.1.0) is loaded from jsDelivr on first use.
 - Files over 2 GB are split into parts inside the browser automatically (no copy, no conversion).
-- Uses WebGPU when the browser offers it, otherwise the CPU (several threads when the page is cross-origin isolated: automatically through the launcher, and on the hosted site via a small service worker after one reload; a directly opened HTML file runs single-threaded and is much slower). Expect roughly 40–90 s per revision for 3–4B models; LM Studio is faster.
+- Uses WebGPU when the browser offers it, otherwise the CPU (several threads when the page is cross-origin isolated: automatically through the launcher and the desktop app, and on the hosted site via a small service worker after one reload; a directly opened HTML file runs single-threaded and is much slower, the settings then say so).
+- The model loads as soon as the file is chosen and reads the fixed instructions in the background, without report text. *Prüfen* and *Überarbeiten* then only have to read the report; the line under the toolbar shows the progress. "Thinking" models answer without their thinking phase. Without a graphics card, a request took about 0.5–1 minute with a 1–2B model and 3–5 minutes with a 3B model on a slow 4-core machine ([measurements](docs/modules/local-models.md)). LM Studio is faster.
 - Choose the file again after reopening the app (browsers do not keep file access).
 
 **Own models with LM Studio**

@@ -16,11 +16,10 @@
     transformers3: NPM + '@huggingface/transformers@3.8.1/dist/transformers.min.js',
     transformers4: NPM + '@huggingface/transformers@4.3.0/dist/transformers.min.js',
     webllm: NPM + '@mlc-ai/web-llm@0.2.85/lib/index.js',
-    wllama: NPM + '@wllama/wllama@3.8.1/esm/index.js',
-    wllamaWasm: NPM + '@wllama/wllama@3.8.1/esm/wasm/wllama.wasm',
-    // Safari: no JSPI or 64-bit memory.
-    wllamaCompat: NPM + '@wllama/wllama-compat@3.8.1/wasm/wllama.js',
-    wllamaCompatWasm: NPM + '@wllama/wllama-compat@3.8.1/wasm/wllama.wasm'
+    wllama: NPM + '@wllama/wllama@4.1.0/esm/index.js',
+    wllamaWasm: NPM + '@wllama/wllama@4.1.0/esm/wasm/wllama.wasm',
+    // Browsers without JSPI or relaxed SIMD (Safari).
+    wllamaCompatWasm: NPM + '@wllama/wllama-compat@4.1.0/wasm/wllama.wasm'
   };
   const FILES = {
     [URLS.transformers3]: 'sha384-sOua6i337lNLWtuIG44PBf5JXIvhoicFClCcI4XHDe/eHW3dwhQ3Y6t6wQjfRrkT',
@@ -32,10 +31,9 @@
     [ORT_4 + '.mjs']: 'sha384-rwgdUeIyqfd2lxMuhdqXYPnZiluDqSM5liz/q+ulIt4vYtB52NCoTVWBkm1KFOeN',
     [ORT_4 + '.wasm']: 'sha384-LrOPe1yNsLVzhsriuQfxO06RWx/XakR0S8uiOMx7HVJP6N/IEaR1EAgJMFeTanif',
     [URLS.webllm]: 'sha384-rfElDdXnNkSgbLTTGiKHTrsetCVAYzzLZBD96/rZdD9XYvryEyShqz3ph8j+x7HH',
-    [URLS.wllama]: 'sha384-prue3k/WDKn/IwjBdMzQoEq1saYB/CZG9GTX+Pb6FxWKiKa14jg6b7AnwctBvD6O',
-    [URLS.wllamaWasm]: 'sha384-56p/t0mFNj87LTqSNRyYCBY3VPJAzWVLU3PY24Q69/zq6K9V2rPPig7HXMnKcK/c',
-    [URLS.wllamaCompat]: 'sha384-s1NNabSFVb7sOehGTnUE23ExQIyu72v0XVkPoke2pGTvW5bbdOH/dpnotByMbMSQ',
-    [URLS.wllamaCompatWasm]: 'sha384-LnJZl8deN9JoVVe251X91Zx8Ds/SygtH8ad5aSRJRYYk4OfVNKS4TJS1RpWjsK+0'
+    [URLS.wllama]: 'sha384-Gt9OdIzKT3fWa8iVFJXzPBLdUtdTPMf3qbHhxrJAG9xZPBfp5kLfRktln9MXCMwQ',
+    [URLS.wllamaWasm]: 'sha384-fTPrE/yOX/LDzbbPAhl2pgdbnUrPuFEgZEmRPZy4MxPKCJjQ+m+0LGQr5KqXUe1z',
+    [URLS.wllamaCompatWasm]: 'sha384-8QpGjv+t1/gqcx8M2pm2QIAgFgKrqqQsz0hGPy35Ej+xsA3XZ43ENPpHk0gaBxKP'
   };
 
   const CHANGED = 'A program file from jsDelivr differs from the checked version and was not run. Try again later or use another connection; if it happens again, report it.';
@@ -85,7 +83,14 @@
     return !!adapter && !(adapter.info?.isFallbackAdapter ?? adapter.isFallbackAdapter);
   }
 
-  const workerSource = () => [`const RUNTIME_FILES=${JSON.stringify(FILES)};`, fetchVerified, importVerified, verifyOnnx].join('\n') + '\n';
+  /* Processor threads for language models. Same rule as llama.cpp: half of many logical cores (usually the
+     physical ones), all of a few. Browsers allow more than one only on a cross-origin isolated page. */
+  function threadCount(cores = globalThis.navigator?.hardwareConcurrency || 4, isolated = globalThis.crossOriginIsolated) {
+    if (!isolated) return 1;
+    return cores <= 4 ? cores : Math.floor(cores / 2);
+  }
 
-  return { URLS, FILES, CHANGED, fetchVerified, importVerified, verifyOnnx, hasGpu, workerSource };
+  const workerSource = () => [`const RUNTIME_FILES=${JSON.stringify(FILES)};`, fetchVerified, importVerified, verifyOnnx, threadCount].join('\n') + '\n';
+
+  return { URLS, FILES, CHANGED, fetchVerified, importVerified, verifyOnnx, threadCount, hasGpu, workerSource };
 });

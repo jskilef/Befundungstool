@@ -90,7 +90,8 @@
     'Model files and download instructions': 'Modelldateien und Download-Hinweise', 'Unload browser model': 'Browser-Modell entladen',
     'Report processing: on this device': 'Befundverarbeitung: auf diesem Gerät', 'via local launcher': 'über lokalen Starter',
     'Browser model unloaded.': 'Browser-Modell entladen.', 'CPU worker started. Loading runtime…': 'CPU-Worker gestartet. Laufzeit wird geladen…',
-    'Loading browser model:': 'Browser-Modell wird geladen:', 'Generating locally…': 'Lokale Erzeugung läuft…', 'Browser model ready.': 'Browser-Modell bereit.',
+    'Loading browser model:': 'Browser-Modell wird geladen:', 'Generating locally…': 'Lokale Erzeugung läuft…', 'Preparing browser model…': 'Browser-Modell wird vorbereitet…',
+    'Reading the report': 'Befund wird gelesen', 'Writing the answer': 'Antwort wird geschrieben', 'Browser model ready.': 'Browser-Modell bereit.',
     'Local model files loaded:': 'Lokale Modelldateien geladen:', 'Online model downloads selected.': 'Online-Modelldownloads ausgewählt.',
     'Choose a custom model folder to continue.': 'Zum Fortfahren einen eigenen Modellordner wählen.',
     'Choose browser CPU or WebGPU mode first.': 'Zuerst den Browser-Modus CPU oder WebGPU wählen.',
@@ -122,6 +123,8 @@
     'A program file from jsDelivr differs from the checked version and was not run. Try again later or use another connection; if it happens again, report it.': 'Eine Programmdatei von jsDelivr weicht von der geprüften Version ab und wurde nicht ausgeführt. Später oder über eine andere Verbindung erneut versuchen; bei Wiederholung bitte melden.',
     'The llama.cpp browser runtime could not load from jsDelivr. Check network access or workplace download restrictions.': 'Die llama.cpp-Browserlaufzeit konnte nicht von jsDelivr geladen werden. Netzwerkzugang oder Download-Beschränkungen am Arbeitsplatz prüfen.',
     'The model does not fit into browser memory. Close other tabs or choose a smaller model.': 'Das Modell passt nicht in den Browserspeicher. Andere Tabs schließen oder ein kleineres Modell wählen.',
+    'Without a graphics card the model runs on a single processor core here and is slow. Opened through the launcher, the desktop app or the website (reload once), it uses several.': 'Ohne Grafikkarte rechnet das Modell hier nur auf einem Prozessorkern und ist langsam. Über den Starter, die Desktop-App oder die Website (einmal neu laden) geöffnet, nutzt es mehrere.',
+    'This model is too large for a page that may use only one processor core. Open the app through the launcher, the desktop app or the website, or choose a smaller model.': 'Dieses Modell ist zu groß für eine Seite, die nur einen Prozessorkern nutzen darf. Die Anwendung über den Starter, die Desktop-App oder die Website öffnen oder ein kleineres Modell wählen.',
     'The browser runtime could not load this model. Its architecture may not be supported yet; LM Studio can still run it.': 'Die Browserlaufzeit konnte dieses Modell nicht laden. Die Architektur wird eventuell noch nicht unterstützt; LM Studio kann es weiterhin ausführen.',
     'The browser model was unloaded or changed while it was working. Run the action again.': 'Das Browser-Modell wurde während der Arbeit entladen oder gewechselt. Die Aktion erneut ausführen.'
   });
@@ -183,6 +186,7 @@
       unload: node('button', { id: 'aiUnload', type: 'button', text: 'Unload browser model' }),
       progress: node('p', { id: 'aiModelProgress', class: 'hint', role: 'status' }),
       download: node('a', { id: 'aiModelDownload', target: '_blank', rel: 'noopener noreferrer', text: 'Model files and download instructions' }),
+      coresHint: node('p', { id: 'aiCoresHint', class: 'hint', text: 'Without a graphics card the model runs on a single processor core here and is slow. Opened through the launcher, the desktop app or the website (reload once), it uses several.' }),
       gpuHelp: node('p', { class: 'hint', text: 'WebGPU is required. First use downloads the runtime and model from jsDelivr, GitHub and Hugging Face. Model weights may be cached; report text stays in the browser worker. No API key is used.' }),
       cpuHelp: node('p', { class: 'hint', text: 'CPU mode needs no WebGPU. First use downloads runtime and model files; this can be large and slow. Reports stay in the local worker. Small models may struggle with German and structured reports.' }),
       endpoint: node('input', { id: 'aiEndpoint', type: 'url', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://api.example.com/v1' }),
@@ -197,6 +201,8 @@
       test: node('button', { id: 'aiTest', type: 'button', text: 'Test connection' }),
       destination: node('p', { id: 'aiDestination', class: 'ai-destination' }),
       status: node('p', { id: 'aiStatus', role: 'status', 'aria-live': 'polite' }),
+      // Changes several times a second, so screen readers are not told about it.
+      step: node('p', { id: 'aiStep', class: 'hint', 'aria-hidden': 'true' }),
       notes: node('div', { id: 'aiNotes', class: 'ai-notes' }),
       results: node('div', { id: 'aiResults' }),
       raw: node('pre', { id: 'aiRaw' }),
@@ -238,7 +244,7 @@
         field('GGUF model file', ui.ggufFile), ui.ggufStatus,
         node('div', { class: 'ai-actions' }, [ui.ggufUnload]), ui.ggufProgress
       ]),
-      ui.test,
+      ui.coresHint, ui.test,
       node('details', { id: 'aiAdvanced' }, [
         node('summary', { text: 'Advanced settings' }),
         field('Review prompt', ui.reviewPrompt), resetButton('review'),
@@ -249,7 +255,7 @@
     ui.setup = node('button', { id: 'aiSetup', type: 'button', text: 'Set up AI' });
     ui.chip = node('button', { id: 'aiChip', type: 'button', class: 'ai-chip' });
     ui.clear = node('button', { id: 'aiClear', type: 'button', class: 'ai-clear', text: 'Close AI results', hidden: true });
-    ui.banner = node('div', { id: 'aiBanner', class: 'ai-banner ai-panel' }, [ui.destination, ui.status, ui.clear, ui.rawBox]);
+    ui.banner = node('div', { id: 'aiBanner', class: 'ai-banner ai-panel' }, [ui.destination, ui.status, ui.step, ui.clear, ui.rawBox]);
     hosts.settings.replaceChildren(connection);
     hosts.actions.replaceChildren(node('div', { class: 'ai-actions', id: 'aiActions' }, [ui.setup, ui.review, ui.revise, ui.cancel]));
     hosts.banner.replaceChildren(ui.banner);
@@ -269,7 +275,16 @@
     // Browser-local models: one runner owns the worker; folder loads are raced by `folderRevision`.
     let progressMessage = { key: '', suffix: '' }, folderMessage = { key: '', suffix: '' }, folderRevision = 0;
     let ggufProgress = { key: '', suffix: '' }, ggufStatus = { key: '', suffix: '', error: false };
-    const ggufRunner = Gguf.createRunner({ onProgress: (key, suffix = '') => { ggufProgress = { key, suffix }; ui.ggufProgress.textContent = t(key) + suffix; } });
+    const ggufRunner = Gguf.createRunner({ onProgress: (key, suffix = '') => {
+      ggufProgress = { key, suffix };
+      ui.ggufProgress.textContent = t(key) + suffix;
+      if (busy) ui.step.textContent = t(key) + suffix;
+    } });
+    function showStep({ read, total, written, perSecond }) {
+      ui.step.textContent = total
+        ? t('Reading the report') + ': ' + Math.round(100 * read / total) + ' %'
+        : t('Writing the answer') + ': ' + written + ' ' + t('tokens') + (perSecond ? ' (' + Math.round(perSecond) + '/s)' : '');
+    }
     const ggufKey = () => { const f = ggufRunner.file; return f ? [f.name, f.size, f.lastModified].join(':') : ''; };
     function setGgufStatus(key, suffix = '', error = false) {
       ggufStatus = { key, suffix, error };
@@ -357,6 +372,7 @@
       ui.apiRows.hidden = none || local || gguf;
       ui.modelField.hidden = local || none || gguf;
       ui.ggufRows.hidden = !gguf;
+      ui.coresHint.hidden = !(gguf || provider === 'wasm') || root.crossOriginIsolated;
       ui.test.hidden = none;
       const lm = provider === 'lmstudio';
       ui.keyField.hidden = lm;
@@ -423,13 +439,14 @@
       readFormFor(settings.provider);
       ++folderRevision;
       runner.stop();
-      if (ui.provider.value !== 'gguf' && ggufRunner.loaded) ggufRunner.stop();
+      if (ui.provider.value !== 'gguf' && ggufRunner.active) ggufRunner.stop();
       settings.provider = ui.provider.value;
       fillForm();
       readForm();
       if (settings.provider === 'lmstudio') loadModels();
       // Browser models use several CPU threads only on a cross-origin isolated page (hosted: service worker).
       if (isOnDevice(settings.provider)) root.BefundungstoolIsolation?.enable();
+      prepareGguf();
     };
     // Lists the server's models (GET .../models). Sends no report text.
     /* Audit A09: a list that arrives after the provider or endpoint changed is ignored; only the
@@ -468,10 +485,20 @@
         const parts = Math.max(1, Gguf.plan(info).length);
         setGgufStatus('GGUF model selected:', ' ' + file.name + ' · ' + (file.size / 2 ** 30).toFixed(1) + ' GB · ' + (info.kvs.get('general.architecture') || '?') + (parts > 1 ? ' · ' + parts + ' ' + t('parts') : ''));
         readForm();
+        prepareGguf();
       } catch (error) {
         setGgufStatus(error.message, '', true);
       }
     });
+    /* Loads the chosen file right away and lets the model read the instructions that every request starts with,
+       up to the point where the report begins. No report text is involved. */
+    function prepareGguf() {
+      if (settings.provider !== 'gguf' || !ggufRunner.file || busy) return;
+      const start = Contract.userInput({ sections: [], template: bridge.getTemplate(), reportLanguage: settings.reportLanguage }).slice(0, -2);
+      const prompts = ['review', 'revise'].filter(mode => ui[mode + 'Prompt'].value.trim())
+        .map(mode => [{ role: 'system', content: systemPrompt(mode, ui[mode + 'Prompt'].value, 'gguf') }, { role: 'user', content: start }]);
+      ggufRunner.prepare(prompts);
+    }
     // Saves the outgoing provider's fields before switching.
     function readFormFor(provider) {
       if (provider && provider !== 'none') settings.profiles[provider] = currentProfile(provider);
@@ -528,6 +555,7 @@
       statusMessage = { key, error, suffix };
       ui.status.textContent = key ? t(key) + suffix : '';
       ui.status.className = error ? 'ai-error' : '';
+      ui.step.textContent = '';
       ui.banner.hidden = ui.provider.value === 'none' && !key;
     }
     function describeError(error) {
@@ -723,6 +751,9 @@
       return { provider, endpoint: profile.endpoint, key: profile.apiKey || '', model: profile.model };
     }
 
+    // Small CPU models follow the JSON contract more reliably with an example (as in Report Studio).
+    const systemPrompt = (mode, prompt, provider) => Contract.systemPrompt(mode, prompt, bridge.uiLanguage(), { example: provider === 'wasm', promptLanguage: promptLanguage() });
+
     async function runAction(mode) {
       if (busy) return;
       const before = snapshot(mode);
@@ -741,10 +772,9 @@
       setStatus(mode === 'review' ? 'Reviewing…' : 'Revising…');
       try {
         const { provider, endpoint, key, model } = connectionParts();
-        // Small CPU models follow the JSON contract more reliably with an example (as in Report Studio).
-        const system = Contract.systemPrompt(mode, before.prompt, bridge.uiLanguage(), { example: provider === 'wasm', promptLanguage: promptLanguage() });
+        const system = systemPrompt(mode, before.prompt, provider);
         const input = Contract.userInput({ sections, template: before.template, reportLanguage: settings.reportLanguage });
-        const data = await send(provider, endpoint, key, model, system, input, controller.signal, Contract.responseSchema(mode, { sections }), Contract.outputTokens(mode, sections));
+        const data = await send(provider, endpoint, key, model, system, input, controller.signal, provider === 'gguf' ? Contract.responseGrammar(mode, { sections }) : Contract.responseSchema(mode, { sections }), Contract.outputTokens(mode, sections));
         const text = Providers.responseText(data, isOnDevice(provider) ? 'compatible' : provider);
         let parsed;
         try {
@@ -809,14 +839,15 @@
 
     // API providers go through fetch; browser-local providers through the worker runner. Never both.
     // minOutput: tokens a complete answer needs (AiContract.outputTokens); omitted for the connection test.
-    function send(provider, endpoint, key, model, system, input, signal, schema, minOutput) {
-      if (provider === 'gguf') return ggufRunner.request([{ role: 'system', content: system }, { role: 'user', content: input }], { schema, signal, ...(minOutput ? { minOutput } : {}) });
+    // format: the enforced answer format, a JSON schema or for GGUF files a grammar.
+    function send(provider, endpoint, key, model, system, input, signal, format, minOutput) {
+      if (provider === 'gguf') return ggufRunner.request([{ role: 'system', content: system }, { role: 'user', content: input }], { grammar: format, signal, onStep: showStep, ...(minOutput ? { minOutput } : {}) });
       if (isLocal(provider)) {
         const request = Local.buildLocalRequest(provider, model, system, input);
         if (minOutput) checkLocalFit(request, system + input, minOutput);
         return runner.request(request, signal);
       }
-      const request = Providers.buildRequest(provider, endpoint, key, model, system, input, { schema });
+      const request = Providers.buildRequest(provider, endpoint, key, model, system, input, { schema: format });
       return Providers.sendRequest(request, {
         provider, signal, viaLocal: launcher, localToken: launcher ? root.BefundungstoolLocal.token : '',
         onRetry: ({ status, attempt, seconds }) => setStatus('Temporary provider failure. Retrying', false, ` ${attempt}/2 (HTTP ${status}, ${seconds} s)…`)

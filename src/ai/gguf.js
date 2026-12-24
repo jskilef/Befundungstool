@@ -1,5 +1,5 @@
 /* GGUF reader and virtual splitter for in-browser llama.cpp (wllama).
-   wllama cannot load files over 2 GB (Emscripten file size limit). Instead of asking users to run
+   Large files are handed over in parts (browser file size limits). Instead of asking users to run
    llama-gguf-split, the app builds split shards as Blobs: a new header plus slices of the original
    file, without copying tensor data. The shard layout matches llama-gguf-split: the first shard
    carries all metadata, every shard carries split.no / split.count / split.tensors.count.
@@ -158,6 +158,20 @@
   // 8192 fits the radgen 3–4B models in browser memory (tested); long reports need the room.
   const CONTEXT_TOKENS = 8192;
 
+  /* Speed settings; measurements in docs/modules/local-models.md.
+     - spec_type: a revision mostly repeats the report. When the last 4 tokens already occurred, the 8 that
+       followed them are proposed and checked in one step. The model still decides on every token.
+     - n_parallel, cache_idle_slots: two prompts stay in memory, one for Review and one for Revise, so the
+       next request reads only what is new.
+     - n_ctx_checkpoints: such copies share the 4 GB of a WebAssembly instance with the model.
+     - reasoning: "thinking" models otherwise write long notes to themselves first, which take minutes. */
+  const LOAD = {
+    n_ctx: CONTEXT_TOKENS, n_parallel: 2, cache_idle_slots: false, n_ctx_checkpoints: 4, reasoning: false,
+    spec_type: 'ngram-simple', spec_ngram_simple_size_n: 4, spec_ngram_simple_size_m: 8
+  };
+  // Tokens read per step. Small steps on the CPU end a cancelled request sooner, at the same speed.
+  const STEP = { cpu: 128, gpu: 512 };
+
   function abortError() {
     const e = new Error('Cancelled');
     e.name = 'AbortError';
@@ -177,16 +191,24 @@
     reader.readAsDataURL(blob);
   });
 
-  // Checked copies of the WebAssembly file, plus the script and file wllama needs without JSPI (Safari).
+  // The same small test program as in wllama: does the browser know relaxed SIMD?
+  const RELAXED_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 0, 253, 15, 65, 0, 253, 15, 253, 128, 2, 11];
+  // wllama's own choice (getWorkerResources): the compat build without JSPI or relaxed SIMD (Safari);
+  // Firefox is faster with the main build, unless relaxed SIMD is missing.
+  function needsCompat() {
+    const relaxed = WebAssembly.validate(new Uint8Array(RELAXED_SIMD));
+    return !relaxed || (typeof WebAssembly.Suspending !== 'function' && !/Firefox\//.test(navigator.userAgent));
+  }
+
+  // Checked copy of the WebAssembly file this browser needs; it also contains the worker script.
   async function wasmFiles() {
     const url = async source => {
       const blob = await Runtime.fetchVerified(source, FILES, 'application/wasm');
       return isFilePage() ? dataURL(blob) : URL.createObjectURL(blob);
     };
-    if (typeof WebAssembly.Suspending === 'function' || /Firefox\//.test(navigator.userAgent)) return { wasm: await url(URLS.wllamaWasm) };
-    const script = await Runtime.fetchVerified(URLS.wllamaCompat, FILES, 'text/javascript');
-    const wasm = await url(URLS.wllamaCompatWasm);
-    return { wasm, compat: { worker: { code: await script.text() }, wasm } };
+    const compat = needsCompat();
+    const wasm = await url(compat ? URLS.wllamaCompatWasm : URLS.wllamaWasm);
+    return compat ? { wasm, compat: { wasm } } : { wasm };
   }
 
   // importer, loadWasm and FileImpl are injectable for tests.
@@ -206,7 +228,7 @@
     return error;
   }
   function createRunner({ onProgress = () => {}, importer = importWllama, loadWasm = wasmFiles, hasGpu = Runtime.hasGpu, FileImpl = globalThis.File } = {}) {
-    let wllama = null, loadedKey = null, usesGpu = false, file = null, busy = false, generation = 0;
+    let wllama = null, loadedKey = null, loading = null, usesGpu = false, gemma = false, file = null, busy = false, preparing = null, generation = 0;
     const pending = new Set();          // instances still loading
     const disposed = new WeakSet();
     const keyOf = f => (f ? [f.name, f.size, f.lastModified].join(':') : null);
@@ -223,76 +245,157 @@
       const current = wllama;
       wllama = null;
       loadedKey = null;
+      loading = null;
       await Promise.all([current, ...pending].map(dispose));
     }
 
-    async function ensureLoaded() {
-      if (!file) throw new Error('Choose a GGUF model file.');
-      const target = file, key = keyOf(target);
-      if (wllama && loadedKey === key) return wllama;
-      await release();
-      const started = generation;
-      const obsolete = () => started !== generation;
-      onProgress('Loading browser model:', ' ' + target.name);
-      let lib, runtime;
-      try { [lib, runtime] = await Promise.all([importer(URLS.wllama), loadWasm()]); } catch (error) {
-        throw new Error(error?.name === 'IntegrityError' ? Runtime.CHANGED : 'The llama.cpp browser runtime could not load from jsDelivr. Check network access or workplace download restrictions.');
-      }
-      const freeWasm = () => URL.revokeObjectURL(runtime.wasm);
-      if (obsolete()) { freeWasm(); throw new Error(SUPERSEDED); }
-      const instance = new lib.Wllama({ default: runtime.wasm }, { suppressNativeLog: true });
-      instance.setCompat?.(runtime.compat || null); // never wllama's own, unchecked download
-      pending.add(instance);
-      try {
-        const [shards, gpu] = await Promise.all([split(target), hasGpu()]);
-        if (obsolete()) throw new Error(SUPERSEDED);
-        const files = shards.map((blob, i) => new FileImpl([blob], shardName('model', i, shards.length)));
-        try {
-          await instance.loadModel(files, { n_ctx: CONTEXT_TOKENS, ...(gpu ? {} : { n_gpu_layers: 0 }) });
-          usesGpu = gpu;
-        } catch (error) {
-          if (obsolete()) throw new Error(SUPERSEDED);
-          const message = String(error?.message || '');
-          throw new Error(/memory|alloc/i.test(message)
-            ? 'The model does not fit into browser memory. Close other tabs or choose a smaller model.'
-            : 'The browser runtime could not load this model. Its architecture may not be supported yet; LM Studio can still run it.');
-        }
-        if (obsolete()) throw new Error(SUPERSEDED);
-      } catch (error) {
-        await dispose(instance);
-        throw error;
-      } finally {
-        freeWasm();
-      }
-      pending.delete(instance);
-      wllama = instance;
-      loadedKey = key;
-      return instance;
+    // A request that arrives while the chosen file is still being prepared waits for the same load.
+    function ensureLoaded() {
+      if (!file) return Promise.reject(new Error('Choose a GGUF model file.'));
+      const key = keyOf(file);
+      if (wllama && loadedKey === key) return Promise.resolve(wllama);
+      if (loading?.key === key) return loading.promise;
+      const released = release();
+      loading = { key, promise: load(file, key, released) };
+      return loading.promise;
     }
 
-    /* Prompt size with the model's own tokenizer and chat template when the runtime offers them
-       (wllama: formatChat + tokenize), otherwise ≈ 3 characters per token (conservative). */
+    async function load(target, key, released) {
+      const started = generation;
+      const obsolete = () => started !== generation;
+      await released;
+      if (obsolete()) throw new Error(SUPERSEDED);
+      onProgress('Loading browser model:', ' ' + target.name);
+      let lib, runtime;
+      try {
+        try { [lib, runtime] = await Promise.all([importer(URLS.wllama), loadWasm()]); } catch (error) {
+          throw new Error(error?.name === 'IntegrityError' ? Runtime.CHANGED : 'The llama.cpp browser runtime could not load from jsDelivr. Check network access or workplace download restrictions.');
+        }
+        const freeWasm = () => URL.revokeObjectURL(runtime.wasm);
+        if (obsolete()) { freeWasm(); throw new Error(SUPERSEDED); }
+        const instance = new lib.Wllama({ default: runtime.wasm }, { suppressNativeLog: true });
+        instance.setCompat?.(runtime.compat || null); // never wllama's own, unchecked download
+        pending.add(instance);
+        try {
+          const [info, shards, gpu] = await Promise.all([parse(target), split(target), hasGpu()]);
+          if (obsolete()) throw new Error(SUPERSEDED);
+          const files = shards.map((blob, i) => new FileImpl([blob], shardName('model', i, shards.length)));
+          try {
+            await instance.loadModel(files, { ...LOAD, n_threads: Runtime.threadCount(), n_ubatch: gpu ? STEP.gpu : STEP.cpu, ...(gpu ? {} : { n_gpu_layers: 0 }) });
+          } catch (error) {
+            if (obsolete()) throw new Error(SUPERSEDED);
+            throw new Error(loadError(String(error?.message || '')));
+          }
+          if (obsolete()) throw new Error(SUPERSEDED);
+          usesGpu = gpu;
+          gemma = /^gemma/.test(info.kvs.get('general.architecture') || '');
+        } catch (error) {
+          await dispose(instance);
+          throw error;
+        } finally {
+          freeWasm();
+        }
+        pending.delete(instance);
+        wllama = instance;
+        loadedKey = key;
+        return instance;
+      } finally {
+        if (loading?.key === key && !obsolete()) loading = null;
+      }
+    }
+
+    function loadError(message) {
+      if (/single-thread|multi-thread/i.test(message)) return 'This model is too large for a page that may use only one processor core. Open the app through the launcher, the desktop app or the website, or choose a smaller model.';
+      if (/memory|alloc|does not fit/i.test(message)) return 'The model does not fit into browser memory. Close other tabs or choose a smaller model.';
+      return 'The browser runtime could not load this model. Its architecture may not be supported yet; LM Studio can still run it.';
+    }
+
+    const readyLabel = instance => (usesGpu && instance.isSupportWebGPU?.() ? ' (WebGPU)' : ' (CPU)');
+
+    /* Loads the chosen model ahead of the first request and lets it read what every request starts with
+       (`prompts`: messages that end where the report begins; never report text). A request then reads only
+       the report. Failures are shown, and the request reports them again. */
+    async function prepare(prompts) {
+      while (preparing) await stopPreparation(null);
+      if (busy || !file) return;
+      const run = preparing = { current: null, controller: new AbortController(), stopped: false, done: null };
+      let finish;
+      run.done = new Promise(resolve => { finish = resolve; });
+      const loaded = ensureLoaded(), started = generation;
+      const current = () => started === generation && !run.stopped;
+      try {
+        const instance = await loaded;
+        for (const messages of prompts) {
+          if (!current()) break;
+          run.current = messages[0].content;
+          onProgress('Preparing browser model…');
+          await instance.createChatCompletion({ messages: gemma ? padded(messages) : messages, max_tokens: 1, temperature: 0, abortSignal: run.controller.signal });
+        }
+        if (current()) onProgress('Browser model ready.', readyLabel(instance));
+      } catch (error) {
+        if (current()) onProgress(error.message);
+      } finally {
+        preparing = null;
+        finish();
+      }
+    }
+    /* Gemma keeps only a short window of its memory, and can return only to certain points of a prompt:
+       one step and 4 tokens before its end. The filler puts such a point just before the report. */
+    const padded = messages => [...messages.slice(0, -1), { ...messages.at(-1), content: messages.at(-1).content + ' x'.repeat((usesGpu ? STEP.gpu : STEP.cpu) - 16) }];
+
+    // Ends the preparation; what it is reading right now is finished if it is exactly what `instructions` needs.
+    async function stopPreparation(instructions) {
+      const run = preparing;
+      if (!run) return;
+      run.stopped = true;
+      if (run.current !== null && run.current !== instructions) run.controller.abort();
+      await run.done;
+    }
+
+    /* Prompt size with the model's own tokenizer when the runtime offers it (the chat template adds a few
+       tokens per message), otherwise ≈ 3 characters per token (conservative). */
     async function promptTokens(instance, messages) {
       try {
-        if (instance.formatChat && instance.tokenize) return (await instance.tokenize(await instance.formatChat(messages, true), true)).length;
         if (instance.tokenize) {
-          let n = 0;
-          for (const m of messages) n += (await instance.tokenize(String(m.content || ''), true)).length + 16;
-          return n + 32;
+          let n = 32;
+          for (const m of messages) n += (await instance.tokenize(String(m.content || ''))).length + 16;
+          return n;
         }
       } catch { /* fall back to the estimate */ }
       return Math.ceil(messages.reduce((n, m) => n + String(m.content || '').length, 0) / 3) + 64;
     }
 
+    /* The answer arrives in pieces, so that progress can be shown. onStep: { read, total } while the
+       prompt is processed, then { written, perSecond }. A grammar fixes the whole answer, so text that the
+       runtime sorts as "reasoning" (some models cannot switch it off) belongs to it as well. */
+    async function generate(instance, options, onStep) {
+      let content = '', reasoning = '', finish = null, written = 0, perSecond = 0;
+      await instance.createChatCompletion({
+        ...options, stream: true, return_progress: true, timings_per_token: true,
+        onData: chunk => {
+          const read = chunk.prompt_progress, choice = chunk.choices?.[0];
+          if (chunk.timings) ({ predicted_n: written, predicted_per_second: perSecond } = chunk.timings);
+          content += choice?.delta?.content || '';
+          reasoning += choice?.delta?.reasoning_content || '';
+          finish = choice?.finish_reason || finish;
+          if (read && read.processed < read.total) onStep({ read: read.processed - read.cache, total: read.total - read.cache });
+          else if (written) onStep({ written, perSecond });
+        }
+      });
+      return { choices: [{ finish_reason: finish, message: { role: 'assistant', content: options.grammar ? reasoning + content : content || reasoning } }] };
+    }
+
     /* minOutput: tokens a complete answer needs (AiContract.outputTokens). If prompt + answer do not fit
        the context, nothing is generated: a cut-off answer would be useless and could look complete. */
-    async function request(messages, { schema, signal, minOutput = 1024 } = {}) {
+    async function request(messages, { grammar, signal, minOutput = 1024, onStep = () => {} } = {}) {
       if (busy) throw new Error('A browser model request is already running.');
       if (signal?.aborted) throw abortError();
       busy = true;
       const abort = () => { release(); onProgress('Browser model unloaded.'); };
       signal?.addEventListener('abort', abort, { once: true });
       try {
+        await stopPreparation(messages[0]?.content);
+        if (signal?.aborted) throw abortError();
         const instance = await ensureLoaded();
         const started = generation;
         if (signal?.aborted) throw abortError();
@@ -301,13 +404,12 @@
         const room = CONTEXT_TOKENS - prompt - 32;
         if (room < minOutput) throw tooLong(prompt + minOutput);
         onProgress('Generating locally…');
-        const response = await instance.createChatCompletion({
-          messages, max_tokens: Math.min(room, Math.max(4096, minOutput)), temperature: 0.2, penalty_repeat: 1.1, penalty_last_n: 256, abortSignal: signal,
-          ...(schema ? { response_format: { type: 'json_schema', json_schema: { name: 'befundungstool_result', strict: true, schema } } } : {})
-        });
+        const response = await generate(instance, {
+          messages, max_tokens: Math.min(room, Math.max(4096, minOutput)), temperature: 0.2, abortSignal: signal, ...(grammar ? { grammar } : {})
+        }, step => { if (started === generation) onStep(step); });
         if (signal?.aborted) throw abortError();
         if (started !== generation) throw new Error(SUPERSEDED);
-        onProgress('Browser model ready.', usesGpu && instance.isSupportWebGPU?.() ? ' (WebGPU)' : ' (CPU)');
+        onProgress('Browser model ready.', readyLabel(instance));
         return response;
       } catch (error) {
         if (signal?.aborted) throw abortError();
@@ -323,6 +425,8 @@
       setFile(next) { if (keyOf(next) !== keyOf(file)) { file = next || null; release(); } },
       get file() { return file; },
       get loaded() { return !!wllama; },
+      get active() { return !!wllama || !!loading; },
+      prepare,
       request,
       stop() { release(); onProgress('Browser model unloaded.'); }
     };

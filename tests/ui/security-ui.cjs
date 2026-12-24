@@ -27,7 +27,7 @@ export class Wllama {
     this.wasm = await new Promise((resolve, reject) => { worker.onmessage = e => resolve(e.data); worker.onerror = () => reject(new Error('worker blocked')); });
     worker.terminate();
   }
-  async createChatCompletion() { return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ issues: [{ category: 'wasm', detail: this.wasm }], changes: [] }) } }] }; }
+  async createChatCompletion(options) { options.onData?.({ choices: [{ finish_reason: 'stop', delta: { content: JSON.stringify({ issues: [{ category: 'wasm', detail: this.wasm }], changes: [] }) } }] }); }
   async exit() {}
 }`;
 const files = { [runtime.URLS.wllama]: fakeWllama, [runtime.URLS.wllamaWasm]: 'synthetic wasm' };
