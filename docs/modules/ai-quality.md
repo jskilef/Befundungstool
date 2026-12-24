@@ -34,6 +34,14 @@ The counts come from fixed rules (a note must name both sides of the contradicti
 | --- | --- | --- | --- | --- |
 | Gemma 1B, 0.8 GB | 0 | 12 | 0 | 6, 6 |
 | Qwen3.5 0.8B, 0.5 GB | 0 | 10 | 0 | 1, 0 |
+| Qwen3 1.7B, 1.1 GB | 2 | 8 | 0 | 1, 0 |
+| Ministral 3B, 2.1 GB | 7 | 9 | 6 | 34, 24 |
+
+What stands behind the numbers:
+
+- **Gemma 1B** and **Qwen3.5 0.8B** mostly repeat the report as "notes" or call correct wording wrong ("'Rundherd' ist unüblich"). One revision of Gemma 1B replaced every section by its title; the card lists all of it as missing.
+- **Qwen3 1.7B** found the two sizes and the pleural effusion. It hardly changes anything when revising.
+- **Ministral 3B** explains contradictions clearly, but its other notes ask for measuring methods or degrees of certainty nobody needs. When revising it rewrites nearly everything and adds comments and facts: "mittelständig" became "eine mittelgradige Vergrößerung", a fracture without involvement of the posterior edge one with it, a nodule got a made-up segment. The rules listed every one of these; the 10 changed sections without a list were read and are harmless.
 
 ## What the app does about it
 

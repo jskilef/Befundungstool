@@ -621,7 +621,9 @@
       ui.notes.replaceChildren();
       inlineNotes.forEach(n => n.remove());
       inlineNotes = [];
-      const issues = notes ? [...notes.sides.map(sideIssue), ...notes.issues] : [];
+      // Notes are shown as plain text: "**linker** Oberlappen" would only show the marks.
+      const unmarked = text => text.replace(/\*\*/g, '');
+      const issues = notes ? [...notes.sides.map(sideIssue), ...notes.issues.map(i => ({ ...i, category: unmarked(i.category), detail: unmarked(i.detail) }))] : [];
       bridge.setNotesCount(issues.length);
       if (!notes) { ui.notes.append(node('p', { class: 'hint', text: 'Run Review or Revise to see notes here.' })); return; }
       const labels = Object.fromEntries(notes.snapshot.sections.map(s => [s.id, bridge.getSections().find(x => x.id === s.id)?.label || s.id]));

@@ -53,7 +53,7 @@ const IMPRESSION = 'Rundherd im linken Oberlappen.';
     await page.locator('#impression').fill(IMPRESSION);
 
     // Review: the fixed side check stands with the model's notes, also if the model reports nothing.
-    await run('#aiReview', { issues: [{ category: 'Tippfehler', detail: 'Pleuraergus', section: 'findings' }] });
+    await run('#aiReview', { issues: [{ category: 'Tippfehler', detail: '**Pleuraergus**', section: 'findings' }] });
     const notes = page.locator('#aiNotes .ai-issue');
     assert.deepEqual(await notes.allTextContents(), [
       'Seitenangaben verschieden (Feste Regel, keine KI) · BeurteilungBeurteilung: „linken Oberlappen“ – Befund: „rechten Oberlappen“',

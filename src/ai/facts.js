@@ -68,6 +68,10 @@
     [/(?<!\p{L})WS(?!\p{L})/gu, 'Wirbelsäule'], [/(?<!\p{L})z\.\s?B\.(?!\p{L})/giu, 'zum Beispiel '], [/(?<!\p{L})Vgl\.?(?!\p{L})/gu, 'Vergleich '],
     [/(?<!\p{L})VKB(?!\p{L})/gu, 'vorderes Kreuzband'], [/(?<!\p{L})HKB(?!\p{L})/gu, 'hinteres Kreuzband'], [/(?<!\p{L})LAE(?!\p{L})/gu, 'Lungenarterienembolie'], [/(?<!\p{L})NNH(?!\p{L})/gu, 'Nasennebenhöhlen'],
     [/(?<!\p{L})HWK(?!\p{L})/gu, 'Halswirbelkörper '], [/(?<!\p{L})BWK(?!\p{L})/gu, 'Brustwirbelkörper '], [/(?<!\p{L})LWK(?!\p{L})/gu, 'Lendenwirbelkörper '], [/%-?ige[nmrs]?(?!\p{L})/gu, '%'],
+    [/(?<!\p{L})Millimetern?(?!\p{L})/giu, 'mm'], [/(?<!\p{L})Zentimetern?(?!\p{L})/giu, 'cm'], [/(?<!\p{L})Millilitern?(?!\p{L})/giu, 'ml'],
+    // Longer ways to say "unauffällig" and "unverändert".
+    [/(?<!\p{L})(?:keine|ohne)\s+(?:(?:pathologische[nr]?|weitere[nr]?|sonstige[nr]?)\s+)?(?:Auffälligkeit|Abweichung)(?:en)?(?!\p{L})/giu, 'unauffällig'],
+    [/(?<!\p{L})(?:keine|ohne)\s+(?:(?:sichtbare|wesentliche|relevante|signifikante)[nr]?\s+)?(?:Ver)?änderung(?:en)?(?!\p{L})/giu, 'unverändert'],
     [/(?<!\p{L})HWS(?!\p{L})/gu, 'Halswirbelsäule'], [/(?<!\p{L})BWS(?!\p{L})/gu, 'Brustwirbelsäule'], [/(?<!\p{L})LWS(?!\p{L})/gu, 'Lendenwirbelsäule'],
     [/(?<!\p{L})OL(?!\p{L})/gu, 'Oberlappen'], [/(?<!\p{L})ML(?!\p{L})/gu, 'Mittellappen'], [/(?<!\p{L})UL(?!\p{L})/gu, 'Unterlappen']
   ];
@@ -86,6 +90,7 @@
   // Neither certain nor excluded: "nicht auszuschließen", "nicht sicher ausgeschlossen".
   const NOT_EXCLUDED = /(?<!\p{L})(?:nicht|kaum|not)\s+(?:(?:sicher|vollständig|eindeutig|mit\s+Sicherheit|be|entirely)\s+)*(?:auszuschlie(?:ß|ss)en|ausgeschlossen|excluded|ruled\s+out)/iu;
 
+  const LIMITED = /(?<!\p{L})(?:kein(?:e[nmrs]?)?|ohne|no|without)\s+(?:Nachweis\s+(?:einer|eines|von)\s+)?(?:\p{Ll}+\s+){0,2}?(?:signifikant|akut|wesentlich|relevant|frisch|grob|gröber|eindeutig|sicher|acute|significant|relevant)\p{Ll}*(?!\p{L})/iu;
   const NO_SIGN = /(?<!\p{L})(kein(?:e[nr]?)?|ohne|no|without)\s+(?:(?:sicher|eindeutig)\p{L}*\s+)?(?:Hinweise?|Anhalt|Verdacht|suspicion|suggestion)\s+(?:auf|für|of)(?!\p{L})/giu;
 
   // Words that say the opposite: a suggestion may replace one with a synonym, never with its counterpart.
@@ -138,7 +143,7 @@
   // Words without a clinical statement of their own: they come and go with every rephrasing.
   const NEUTRAL = new Set(('aber alle allem allen aller alles als also am an auch auf aus bei beim bereits bis bzw da dabei dabei damit dann daran das dass davon dazu dem den denen der deren des dessen die dies diese diesem diesen dieser dieses doch durch ein eine einem einen einer eines einmal entlang er erneut es etwa etwas für gegen gegenüber hat haben hier hierbei ihm ihr im in ins ist je jedoch jeweils kann können mit nach neben noch nun nur ob oder pro sehr sein seine seiner seit sich sie sind so sofern sowie sowohl teils über um und unter vom von vor war waren weiterhin weitere weiteren weiterer weiteres welche wenn werden wie wird wobei wurde wurden zeigen zeigt zu zudem zum zur zusätzlich zwischen ' +
     'and are as at been by for from has have in into is it its of on or that the their there these this to was were with which ' +
-    'abgrenzbar abgrenzen aktuell aktuelle angaben anhalt art aspekt auffindbar aufweisen aufweist ausdehnung befund befunde befindet befinden bereich besteht bestehen bezug breite darstellbar darstellen dargestellt darstellung deutlich durchmesser durchgeführt durchführung ebenfalls entsprechend entspricht ergibt ergeben erfolgt erfolgte erkennbar erkennen erscheint erscheinen findet finden folgt gabe gelegen gemessen gesamt gering geringe gesehen grenzen groß große großer großes größe größer größenbestimmung handelt hinblick höhe innerhalb insgesamt klein kleine kleiner kleinen kleines lage länge liegen liegend liegende liegt lokalisation lokalisiert lokalisierte maximal maximale messen messend messende messender messendes misst nachgewiesen nachweis nachweisbar nachweisbare nachweisbaren nachweisen patient patienten patientin präsentiert region seite seitig sichtbar sichtbare soweit stellt stelle struktur strukturen typisch untersuchung untersucht verabreicht verabreichung verwendet vorliegen vorliegend vorhanden weist zustand sonstige übrige übrigen restliche restlichen ' +
+    'abgrenzbar abgrenzen aktuell aktuelle angaben anhalt art aspekt auffindbar aufweisen aufweist ausdehnung befund befunde befindet befinden bereich besteht bestehen bezug breite darstellbar darstellen dargestellt darstellung deutlich durchmesser durchgeführt durchführung ebenfalls entsprechend entspricht ergibt ergeben erfolgt erfolgte erkennbar erkennen erscheint erscheinen findet finden folgt gabe gelegen gemessen gesamt gering geringe gesehen grenzen groß große großer großes größe größer größenbestimmung handelt hinblick höhe innerhalb insgesamt läsion läsionen projektion klein kleine kleiner kleinen kleines lage länge liegen liegend liegende liegt lokalisation lokalisiert lokalisierte maximal maximale messen messend messende messender messendes misst nachgewiesen nachweis nachweisbar nachweisbare nachweisbaren nachweisen patient patienten patientin präsentiert region seite seitig sichtbar sichtbare soweit stellt stelle struktur strukturen typisch untersuchung untersucht verabreicht verabreichung verwendet vorliegen vorliegend vorhanden weist zustand sonstige übrige übrigen restliche restlichen ' +
     'demonstrated evidence identified image measures measuring noted patient seen shows size visible visualized').split(' '));
 
   // Only German marks its nouns with a capital letter; in an English text every word with content counts.
@@ -146,6 +151,7 @@
 
   const plain = word => word.toLowerCase().replace(/ß/g, 'ss').replace(/ae/g, 'ä').replace(/oe/g, 'ö').replace(/ue/g, 'ü');
   const stem = word => { const p = plain(word), s = p.replace(/(?:ären|ärer|äres|äre|är|aris|ungen|ung|ischen|ischer|isches|ische|isch|igen|iger|iges|ige|en|er|es|em|n|e|s)$/, ''); return s.length >= 4 || (s.length === 3 && p.length <= 4) ? s : p; };
+  const NEUTRAL_STEMS = new Set([...NEUTRAL].map(stem));
   function distance(a, b, max) {
     if (Math.abs(a.length - b.length) > max) return max + 1;
     let row = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -165,11 +171,16 @@
 
   // The same word with another ending or a corrected typo, or about the same thing: part of a compound.
   function sameWord(a, b) {
-    if (a.stem === b.stem) return true;
+    if (a.stem === b.stem || inflected(a, b)) return true;
     const [short, long] = a.stem.length <= b.stem.length ? [a.stem, b.stem] : [b.stem, a.stem];
     if (prefixed(short, long)) return false;
     if (short.length >= 4 && (long.startsWith(short) || long.endsWith(short))) return true;
     return typo(short, long);
+  }
+  // "Knie", "Knies": the stem alone does not tell for short words.
+  function inflected(a, b) {
+    const [short, long] = a.raw.length <= b.raw.length ? [a.raw, b.raw] : [b.raw, a.raw];
+    return short.length >= 4 && long.startsWith(short) && /^(?:e?s|e?n|e|er|em)$/.test(long.slice(short.length));
   }
   function typo(short, long) {
     const max = short.length >= 8 ? 2 : short.length >= 5 ? 1 : 0;
@@ -179,15 +190,16 @@
      same, "Niere" does not cover "Nierenkarzinom": there the end of the word is something new. */
   function covered(word, others) {
     const s = word.stem;
-    return others.some(({ stem: o }) => {
-      if (o === s) return true;
+    return others.some(other => {
+      const o = other.stem;
+      if (o === s || inflected(word, other)) return true;
       if (prefixed(s, o) || prefixed(o, s)) return false;
       if (s.length >= 4 && o.length > s.length && (o.startsWith(s) || o.endsWith(s))) return true;
       if (o.length < 4 || o.length >= s.length) return o.length >= s.length && typo(s, o);
       if (s.endsWith(o)) return true;
       if (!s.startsWith(o)) return typo(o, s);
       const rest = s.slice(o.length).replace(/^(?:en|er|n|s|e)(?=\p{L}{4})/u, '');
-      return rest.length < 3 || NEUTRAL.has(rest) || typo(o, s) || others.some(x => x.stem.length >= 3 && (rest.endsWith(x.stem) || x.stem.endsWith(rest)));
+      return rest.length < 3 || NEUTRAL.has(rest) || NEUTRAL_STEMS.has(rest) || typo(o, s) || others.some(x => x.stem.length >= 3 && (rest.endsWith(x.stem) || x.stem.endsWith(rest)));
     });
   }
   /* "VCS" is "Vena cava superior", "LWK" is "Lendenwirbelkörper": abbreviations of one text that the other writes out,
@@ -215,7 +227,7 @@
   const known = new Map();
   function spelled(word) {
     const s = stem(word);
-    if (word.length < 6) return word;
+    if (word.length < 6 || /ung(?:en)?$/.test(word)) return word; // "Veränderung" is no typo of "verändert"
     if (!known.has(s)) {
       const max = s.length >= 10 ? 2 : s.length >= 7 ? 1 : 0;
       const near = SPELLING.has(s) ? s : max ? [...SPELLING.keys()].find(k => k[0] === s[0] && distance(k, s, max) <= max && k !== 'un' + s && s !== 'un' + k) : null;
@@ -235,7 +247,7 @@
     return allWords(text)
       .filter(m => !taken.some(n => m.index >= n.start && m.index < n.end))
       .filter(([w]) => !NEUTRAL.has(w.toLowerCase()) && !NEUTRAL.has(plain(w)) && !isSide(w) && !NEGATED.test(w) && !NORMAL.test(w) && !isCertainty(w) && !Object.hasOwn(NUMBER_WORDS, w.toLowerCase()))
-      .map(m => ({ text: m[0], stem: stem(m[0]), start: m.index, noun: /^\p{Lu}/u.test(m[0]) }));
+      .map(m => ({ text: m[0], stem: stem(m[0]), raw: plain(m[0]), start: m.index, noun: /^\p{Lu}/u.test(m[0]) }));
   }
 
   const sentences = text => (text.trim() ? ReportCheck.sentences(text).map(([start, end]) => text.slice(start, end)) : []);
@@ -244,7 +256,7 @@
 
   /* Sentences that say the same, whatever was split, joined or moved: [{ before: [text], after: [text] }]. */
   function groups(original, revised) {
-    const read = text => ({ text, words: contentWords(expand(text)), all: allWords(expand(text)).map(m => ({ stem: stem(m[0]) })), facts: numbers(text).map(n => n.value), group: null });
+    const read = text => ({ text, words: contentWords(expand(text)), all: allWords(expand(text)).map(m => ({ stem: stem(m[0]), raw: plain(m[0]) })), facts: numbers(text).map(n => n.value), group: null });
     const before = sentences(original).map(read), after = sentences(revised).map(read);
     const list = [];
     const join = (a, b) => {
@@ -303,7 +315,7 @@
 
     const [n1, n2] = full.map(t => [...new Set(numbers(t).map(n => n.value))]);
     const gone = n1.filter(n => !n2.includes(n)), fresh = n2.filter(n => !n1.includes(n));
-    const show = n => n.replace(/^date /, '').replace(/(\d)\.(\d)/, '$1,$2');
+    const show = n => (n.startsWith('date ') ? n.slice(5) : n.replace(/(\d)\.(\d)/, '$1,$2'));
     if (gone.length || fresh.length) add('number', gone.map(show).join(', '), fresh.map(show).join(', '));
     else if (n1.length > 1 && swapped(...full, c => new Set(numbers(c).map(n => n.value)))) add('number', quote(before), quote(after), true);
 
@@ -318,6 +330,8 @@
 
     const [m1, m2] = full.map(t => t.replace(new RegExp(NOT_EXCLUDED, 'giu'), ' '));
     if (negationChanged(m1, m2)) add('negation', quote(before), quote(after));
+    // "Keine Fraktur" and "keine akute Fraktur" exclude different things.
+    if (NEGATED.test(m1) && NEGATED.test(m2) && LIMITED.test(m1) !== LIMITED.test(m2)) add('certainty', quote(before), quote(after));
     for (const [a, b] of OPPOSITES) {
       const has = [a.test(m1), b.test(m1), a.test(m2), b.test(m2)];
       if ((has[0] && !has[1] && !has[2] && has[3]) || (!has[0] && has[1] && has[2] && !has[3])) {
