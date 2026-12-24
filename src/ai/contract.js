@@ -106,6 +106,36 @@
     };
   }
 
+  /* The same contract as a llama.cpp grammar (GBNF), for GGUF models in the browser. A grammar made from the
+     JSON schema leaves indentation to the model, which many small models use: more than twice the tokens
+     for the same answer. This one allows compact JSON only, and each section at most once, in order. */
+  function responseGrammar(mode, { sections }) {
+    const literal = text => '"' + text.replace(/[\\"]/g, '\\$&') + '"';
+    const key = name => literal(JSON.stringify(name) + ':') + ' sp';
+    // llama.cpp expands counted repetitions and gives up on large ones; the output budget still bounds those.
+    const string = max => literal('"') + (max > 2000 ? ' char+ ' : ' char{1,' + max + '} ') + literal('"');
+    const list = (item, max) => literal('[') + ' (' + item + ' (' + literal(',') + ' sp ' + item + '){0,' + (max - 1) + '})? ' + literal(']');
+    const revise = mode === 'revise';
+    const rules = [
+      'root ::= ' + literal('{') + ' ' + (revise ? key('sections') + ' ' + literal('[') + ' first0 ' + literal(']') + ' ' + literal(',') + ' sp ' : '') +
+        key('issues') + ' ' + list('issue', LIMITS.issues) + ' ' + literal(',') + ' sp ' +
+        key('changes') + ' ' + (revise ? list('change', LIMITS.changes) : literal('[]')) + ' ' + literal('}'),
+      'issue ::= ' + literal('{') + ' ' + key('category') + ' ' + string(LIMITS.category) + ' ' + literal(',') + ' sp ' + key('detail') + ' ' + string(LIMITS.detail) +
+        ' (' + literal(',') + ' sp ' + key('section') + ' (' + sections.map(s => literal(JSON.stringify(s.id))).join(' | ') + '))? ' + literal('}'),
+      'change ::= ' + string(LIMITS.change),
+      String.raw`char ::= [^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4})`,
+      'sp ::= " "?'
+    ];
+    if (revise) sections.forEach((s, i) => {
+      const last = i === sections.length - 1;
+      // firstN: no section written yet; nextN: at least one, so a comma comes first.
+      rules.push('first' + i + ' ::= section' + i + (last ? '' : ' next' + (i + 1)) + ' | ' + (last ? '""' : 'first' + (i + 1)));
+      if (i) rules.push('next' + i + ' ::= ' + literal(',') + ' sp section' + i + (last ? '' : ' next' + (i + 1)) + ' | ' + (last ? '""' : 'next' + (i + 1)));
+      rules.push('section' + i + ' ::= ' + literal('{') + ' ' + key('id') + ' ' + literal(JSON.stringify(s.id) + ',') + ' sp ' + key('text') + ' ' + string(Math.min(20000, s.text.length * 2 + 200)) + ' ' + literal('}'));
+    });
+    return rules.join('\n');
+  }
+
   // Strict validation: anything off-contract is rejected so it can never replace an accepted result.
   /* Token estimates for checking, before sending, whether a report fits a model. About 3 characters
      per token is deliberately conservative for German medical text (real tokenizers average 3.5–4).
@@ -187,5 +217,5 @@
     return true;
   }
 
-  return { DEFAULT_PROMPTS, DEFAULT_PROMPTS_DE, MAX_PROMPT, HARD, estimateTokens, outputTokens, headingsIntact, defaultPrompts, isDefaultPrompt, responseSchema, systemPrompt, userInput, parse, protectedIntact };
+  return { DEFAULT_PROMPTS, DEFAULT_PROMPTS_DE, MAX_PROMPT, HARD, estimateTokens, outputTokens, headingsIntact, defaultPrompts, isDefaultPrompt, responseSchema, responseGrammar, systemPrompt, userInput, parse, protectedIntact };
 });

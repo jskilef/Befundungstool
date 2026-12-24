@@ -56,6 +56,7 @@ const GGUF = JSON.stringify({ provider: 'gguf', reportLanguage: 'Same as origina
       // Later visits are isolated immediately, without another reload.
       await page.reload();
       assert(await page.evaluate(() => window.crossOriginIsolated));
+      assert(await page.evaluate(() => document.querySelector('#aiCoresHint').hidden), 'several processor cores: no hint');
       await context.close();
     }
 
