@@ -42,10 +42,10 @@ The counts come from fixed rules (a note must name both sides of the contradicti
 
 **Recommendation**
 
-- **Best of the seven: Qwen3 8B**, for *Prüfen* and *Überarbeiten*, if the computer can hold a 5 GB model. It finds as much as Ministral 3B with far fewer notes (23 instead of 40 in the twelve reviews), and it changed nothing but spelling.
+- **Best of the seven: Qwen3 8B**, for *Prüfen* and *Überarbeiten*, if the computer can hold a 5 GB model and the app runs through the launcher, the desktop app or the website (a directly opened HTML file cannot hold it). It finds as much as Ministral 3B with far fewer notes (23 instead of 40 in the twelve reviews), and it changed nothing but spelling.
 - **With less memory: Ministral 3B, only for *Prüfen*.** Its suggestions for *Überarbeiten* change facts in most of the sections they touch.
 - **Not worth using here:** the other five. They find hardly anything and call correct wording wrong.
-- **None of them replaces reading the report.** Each of the two best models missed one of the eight contradictions, and both wrote about two wrong notes per faultless report. *Prüfen* is a second look, not a release check.
+- **None of them replaces reading the report.** Each of the two best models missed one of the eight contradictions, and both wrote about two wrong notes per faultless report. On a longer report they did worse (below). *Prüfen* is a second look, not a release check.
 
 What stands behind the numbers:
 
@@ -57,6 +57,15 @@ What stands behind the numbers:
 - **Qwen3 8B** names contradictions briefly and correctly. It missed the metastasis that has shrunk in the findings and grown in the impression. It also noticed the 52 cm but called it only "ungewöhnlich hoch". When revising it corrected spelling and nothing else, and left five of eight typos. While revising the report with the pneumothorax it wrote "keine klinischen Widersprüche erkennbar", although it had found the contradiction when reviewing. So: *Prüfen* first, and do not read a satisfied note as an all-clear.
 
 Time per report on four processor cores without a graphics card, reviewing / revising, roughly (other work ran at the same time): MedGemma 50 / 37 s, Qwen3 4B 92 / 126 s, Ministral 3B 107 / 133 s, Qwen3 8B 143 / 182 s. These reports are very short; a real one takes longer. No graphics card was available for measuring; one should shorten this a lot ([local-models.md](local-models.md)).
+
+## A longer report
+
+The findings of the twelve reports are three to five sentences long. The two best models also got a made-up chest CT of ordinary length in the app (findings from the thyroid to the skeleton; nodule in the right upper lobe, in the impression in the left one):
+
+- **Qwen3 8B and Ministral 3B both missed the mix-up of sides**, which both had found in the short report `side`. None of their notes was useful; Qwen3 8B wrote, for example, that "Oberlappen" is wrong and should be "Oberlappen". The fixed left/right check of the app found it.
+- When revising, Qwen3 8B corrected one of two typos and shortened "Oberlappensegment" to "Oberlappen". The card lists this as missing, and *Übernehmen* asks.
+
+One report is not a measurement, but it shows that the table is the favourable case. Times: [local-models.md](local-models.md).
 
 ## What the app does about it
 
