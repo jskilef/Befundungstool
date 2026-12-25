@@ -11,6 +11,7 @@ const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.htm
 const FINDINGS = 'Rundherd im rechten Oberlappen, 14 mm. Kein Pleuraerguss. Cholezystolithiasis.';
 const GOOD = { lines: [{ from: ['F1'], text: 'Rundherd im rechten Oberlappen, 14 mm.' }, { from: ['F2'], text: 'Kein Pleuraerguss.' }] };
 const WRONG = { lines: [{ from: ['F1'], text: 'Malignomsuspekter Rundherd im linken Oberlappen, 15 mm.' }, { from: ['F3'], text: '<b>Cholezystolithiasis</b> bekannt.' }] };
+const MIXED = { lines: [{ from: ['F1'], text: 'Pleuraerguss im rechten Oberlappen, 14 mm.' }] };
 
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.BT_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
@@ -108,6 +109,11 @@ const WRONG = { lines: [{ from: ['F1'], text: 'Malignomsuspekter Rundherd im lin
     assert.match(await card.locator('.ai-draft-lines li').nth(2).textContent(), /Von Ihnen geändert$/);
     assert.deepEqual(await click(card.locator('[data-apply=replace]'), false), []);
     assert.equal(await impression(), 'Rundherd im rechten Oberlappen, 14 mm.\nCholezystolithiasis bekannt.\nVerlaufskontrolle in 3 Monaten.');
+
+    // A word that stands only in another sentence.
+    await draft(MIXED);
+    assert.deepEqual(await marks.allTextContents(), ['Nicht durch diese Sätze belegt: das Wort „Pleuraerguss“ (aus einem anderen Satz)']);
+    await click(card.locator('[data-apply=discard]'), false);
 
     // The findings changed afterwards: outdated, and applying asks.
     await page.locator('#impression').fill('');

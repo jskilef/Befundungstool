@@ -202,7 +202,8 @@
       if (s.endsWith(o)) return true;
       if (!s.startsWith(o)) return typo(o, s);
       const rest = s.slice(o.length).replace(/^(?:en|er|n|s|e)(?=\p{L}{4})/u, '');
-      return rest.length < 3 || NEUTRAL.has(rest) || NEUTRAL_STEMS.has(rest) || typo(o, s) || others.some(x => x.stem.length >= 3 && (rest.endsWith(x.stem) || x.stem.endsWith(rest)));
+      return rest.length < 3 || NEUTRAL.has(rest) || NEUTRAL_STEMS.has(rest) || typo(o, s) || others.some(x => (x.stem.length >= 3 && (rest.endsWith(x.stem) || x.stem.endsWith(rest)))
+        || (rest.length >= 6 && x.stem.startsWith(rest.slice(0, Math.max(6, rest.length - 2))) && !confusable(rest, x.stem))); // "Herz verbreitert", "Herzverbreiterung"
     });
   }
   /* "VCS" is "Vena cava superior", "LWK" is "Lendenwirbelkörper": abbreviations of one text that the other writes out,
@@ -414,8 +415,10 @@
 
   /* What the line says and its sentences do not: [{ kind, before, after }], kinds as in `changes`; says: true if the line is
      the one that excludes something or is unsure about it. Shortening is wanted, so nothing is said about what is missing.
-     Words, but not facts, may come from elsewhere: report, and for a line that excludes something the question ("Kein
-     Nachweis einer Pneumonie"). */
+     elsewhere: the word stands in another sentence of the report ("ZVK 4 cm oberhalb der Carina" for the tube), added: nowhere.
+     diagnosis: a new word that says what it is ("Karzinom" for a mass). What a line excludes may come from the question
+     ("Kein Nachweis einer Pneumonie"). */
+  const DIAGNOSIS = /karzinom|sarkom|lymphom|melanom|gliom|blastom|meningeom|schwannom|adenom|metasta|malign|tumor|neoplas|pneumoni|emboli|thrombos|infarkt|infarct|abszess|abscess|itis$|zirrho|cirrho|tuberkul|tubercul|ischämi|ischemi|carcinom|sarcom|lymphoma|perforation|ileus/i;
   function unsupported(line, sources, { report = '', question = '' } = {}) {
     const read = text => expand(text).replace(NO_SIGN, '$1 ').replace(new RegExp(NOT_EXCLUDED, 'giu'), ' fraglich ');
     const out = read(line), all = sources.map(read), source = all.join('\n'), list = [];
@@ -445,10 +448,12 @@
       const pair = a.test(source) && !b.test(source) && b.test(out) && !a.test(out) ? [a, b] : b.test(source) && !a.test(source) && a.test(out) && !b.test(out) ? [b, a] : null;
       if (pair) add('other', pair[0].exec(source)[0], pair[1].exec(out)[0]);
     }
-    const known = [...sources, report, ...(denies(out) ? [question] : [])].join('\n');
-    const others = contentWords(expand(known)), done = spelledOut(line, known);
-    const news = words.filter((w, i) => !done.has(w.stem) && !list.some(m => m.kind === 'other' && m.after.includes(w.text)) && !covered(w, others) && words.findIndex(x => x.stem === w.stem) === i);
-    if (news.length) add('added', '', news.map(w => w.text).join(', '));
+    const stands = known => { const others = contentWords(expand(known)), done = spelledOut(line, known); return w => done.has(w.stem) || covered(w, others); };
+    const here = stands(sources.join('\n')), asked = stands(question), written = contentWords(expand(report)), anywhere = w => written.some(o => o.stem === w.stem || inflected(o, w));
+    const excluded = new Set(denialClauses(out).filter(denies).flatMap(contentWords).map(w => w.stem));
+    const news = words.filter((w, i) => !here(w) && !(excluded.has(w.stem) && asked(w)) && !list.some(m => m.kind === 'other' && m.after.includes(w.text)) && words.findIndex(x => x.stem === w.stem) === i);
+    const kindOf = w => (DIAGNOSIS.test(w.text) && !excluded.has(w.stem) ? 'diagnosis' : anywhere(w) ? 'elsewhere' : 'added');
+    for (const [kind, some] of ['diagnosis', 'elsewhere', 'added'].map(k => [k, news.filter(w => kindOf(w) === k)])) if (some.length) add(kind, '', some.map(w => w.text).join(', '));
     return list;
   }
   /* Does the text describe something abnormal that no line mentions? A line that only names the same structure ("AFS links
@@ -466,7 +471,7 @@
     const overlap = (a, b) => a === b || (a && b && (a.includes(b) || b.includes(a)));
     return now.filter(c => model.some(m => {
       if (c.kind !== m.kind) return false;
-      if (c.kind === 'added') return overlap(c.after, m.after) || share(contentWords(m.after), contentWords(c.after)) > 0;
+      if (['added', 'elsewhere', 'diagnosis'].includes(c.kind)) return overlap(c.after, m.after) || share(contentWords(m.after), contentWords(c.after)) > 0;
       if (!overlap(c.before, m.before)) return false;
       if (c.swapped || m.swapped || c.kind === 'negation' || c.kind === 'certainty' || c.kind === 'missing' || !m.after) return true;
       return c.after.split(', ').some(value => m.after.split(', ').includes(value));

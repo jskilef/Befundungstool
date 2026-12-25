@@ -113,7 +113,7 @@ const MODES = {
       const { rows, left } = Draft.check(lines.map(l => l.text).join('\n'), lines, sections);
       total.drafts++; total.lines += rows.length; total.abnormalNotMentioned += left.length;
       for (const row of rows) {
-        const hard = row.marks.filter(m => m.kind !== 'added');
+        const hard = row.marks.filter(m => m.kind !== 'added' && m.kind !== 'elsewhere');
         if (hard.length) total.markedLines++; else if (row.marks.length) total.linesWithNewWords++;
         console.log(`  > ${row.text} [${row.sources.map(s => s.id)}]${row.marks.map(m => ' ' + m.kind + ': ' + (m.before ? quote(m.before) + ' -> ' : '') + quote(m.after)).join(';')}`);
       }

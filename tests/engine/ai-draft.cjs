@@ -40,15 +40,19 @@ for (const [expected, line, ...sources] of [
   [['negation'], 'Fraktur links ohne Dislokation.', 'Fraktur links.', 'Dislokation um 4 mm.'],
   [['negation', 'added'], 'Raumforderung im Pankreas.', 'Pankreas regelrecht.'],
   [['certainty'], 'Fraktur des Kahnbeins.', 'Verdacht auf Fraktur des Kahnbeins.'],
-  [['certainty', 'added'], 'Osteolyse der 6. Rippe, vereinbar mit Metastase.', 'Osteolyse der 6. Rippe.'],
+  [['certainty', 'diagnosis'], 'Osteolyse der 6. Rippe, vereinbar mit Metastase.', 'Osteolyse der 6. Rippe.'],
+  [['diagnosis'], 'Mammakarzinom links, 28 mm.', 'Raumforderung linke Mamma 28 mm.'],
   [['other'], 'Alte Fraktur BWK 12.', 'Frische Fraktur BWK 12.'],
   [['added'], 'Rundherd rechts, bronchoskopische Abklärung.', 'Rundherd rechts.'],
   [['side'], 'Pleural effusion on the right.', 'Small left pleural effusion.']
 ]) assert.deepEqual(kinds(line, sources), expected, line);
 // Words, but not facts, may come from elsewhere in the report.
 assert.deepEqual(kinds('Kein Nachweis einer Pneumonie.', 'Keine Infiltrate.', { question: 'Husten. Pneumonie?' }), []);
-assert.deepEqual(kinds('Pneumonie.', 'Keine Infiltrate.', { question: 'Husten. Pneumonie?' }), ['negation', 'added'], 'the question proves nothing');
-assert.deepEqual(kinds('Rundherd rechts.', 'Läsion rechts.', { report: 'Rundherd links.' }), []);
+assert.deepEqual(kinds('Pneumonie.', 'Keine Infiltrate.', { question: 'Husten. Pneumonie?' }), ['negation', 'diagnosis'], 'the question proves nothing');
+// Two lines a real model wrote: the tube became a central line, the iliac artery a bypass.
+assert.deepEqual(kinds('ZVK liegt oberhalb der Carina, ca. 4 cm.', 'Tubus ca. 4 cm oberhalb der Carina.', { report: 'ZVK von links jugulär.' }), ['elsewhere']);
+assert.deepEqual(kinds('Aorten-Iliakal-Bypass links mit 60 % Stenose, AFS ohne höhergradige Stenose.', 'Links AIE mit 60 % Stenose, AFS ohne höhergradige Stenose.', { question: 'Z.n. Bypass.' }), ['added'], 'the question only covers what is excluded');
+assert.deepEqual(kinds('Herzverbreiterung, Randwinkelverschattung beidseits.', ['Herz verbreitert.', 'Randwinkel beidseits verschattet.']), []);
 // Several sentences: only those that speak of the same thing decide.
 assert.deepEqual(kinds('Rundherd rechts.', ['Rundherd rechts.', 'Kein Pleuraerguss.']), []);
 const [mark] = Facts.unsupported('Kein Erguss.', ['Erguss.']);

@@ -175,7 +175,7 @@
     'Draft complete. Compare it with the findings before applying it.': 'Entwurf fertig. Vor der Übernahme mit dem Befund vergleichen.',
     'Draft changed during generation. Your edits were kept; run the draft again.': 'Der Entwurf wurde während der Erzeugung bearbeitet. Ihre Änderungen bleiben erhalten; den Entwurf erneut starten.',
     'Written by the model from the findings. Fixed rules compared every line with the sentences below it.': 'Vom Modell aus dem Befund geschrieben. Feste Regeln haben jede Zeile mit den Sätzen darunter verglichen.',
-    'Not covered by these sentences:': 'Nicht durch diese Sätze belegt:', 'findings:': 'Befund:', 'the word': 'das Wort', 'the words': 'die Wörter',
+    'Not covered by these sentences:': 'Nicht durch diese Sätze belegt:', 'findings:': 'Befund:', 'the word': 'das Wort', 'the words': 'die Wörter', 'in another sentence': 'aus einem anderen Satz', 'Diagnosis': 'Diagnose',
     'excluded or normal': 'als ausgeschlossen oder unauffällig beschrieben', 'present, but excluded or normal in the findings': 'als vorhanden beschrieben, im Befund ausgeschlossen oder unauffällig',
     'suspicion': 'Vermutung', 'certain, but only suspected in the findings': 'als sicher beschrieben, im Befund nur vermutet',
     'No sentence of the findings named': 'Kein Satz des Befunds angegeben', 'Changed by you': 'Von Ihnen geändert',
@@ -776,9 +776,12 @@
       if (kind === 'side') return side(after) + instead(side(before));
       if (kind === 'negation') return t(says ? 'excluded or normal' : 'present, but excluded or normal in the findings');
       if (kind === 'certainty') return t(says ? 'suspicion' : 'certain, but only suspected in the findings');
-      return kind === 'added' ? t(after.includes(', ') ? 'the words' : 'the word') + ' ' + quoted(after) : quoted(after) + instead(quoted(before));
+      if (kind === 'added' || kind === 'elsewhere') return t(after.includes(', ') ? 'the words' : 'the word') + ' ' + quoted(after) + (kind === 'elsewhere' ? ' (' + t('in another sentence') + ')' : '');
+      if (kind === 'diagnosis') return t('Diagnosis') + ' ' + quoted(after);
+      return quoted(after) + instead(quoted(before));
     }
-    const HARD_MARK = mark => mark.kind !== 'added'; // a new word alone is often only another way to say it
+    // A word that is new or stands in another sentence is often only another way to say it.
+    const HARD_MARK = mark => mark.kind !== 'added' && mark.kind !== 'elsewhere';
     function renderDraftLines(target, section, text) {
       const { rows, left } = Draft.check(text, section.lines, section.basis);
       const source = s => {
