@@ -1,4 +1,4 @@
-# AI models: how good are Review and Revise?
+# AI models: how good are Review, the draft and Revise?
 
 What local models find in a report, what they claim wrongly and what they damage, measured with made-up reports. Speed is a separate question: [local-models.md](local-models.md).
 
@@ -7,11 +7,11 @@ What local models find in a report, what they claim wrongly and what they damage
 One large question ("find all mistakes in this report") makes models criticise normal report style and claim contradictions that do not exist, about two wrong notes per faultless report. So the model gets small questions:
 
 1. **Match:** which sentences of the findings belong to each statement of the impression (at most two)?
-2. **Compare:** one pair at a time: do both statements fit, or how do they differ (side, place, number, present/excluded, normal/abnormal, course), and which words contradict each other?
+2. **Compare:** one pair at a time: do both statements fit, or how do they differ (side, place, number, present/excluded, normal/abnormal, course), and which words contradict each other? A statement the model assigned to nothing is compared with the closest sentence.
 3. **Words:** which words of the report are misspelled?
 4. **Spelling:** for every suggestion, which of the two spellings is right?
 
-A note appears only if a fixed rule confirms the answer: two numbers must really differ, two sides must really stand there, one sentence must really exclude something. A typo must be one or two letters inside a word, not another ending or another way of writing. A note shows the two places of the report, never text of the model. What the rules of the copy check have already found is not repeated.
+A note appears only if a fixed rule confirms the answer: two numbers must really differ, two sides must really stand there, one sentence must really exclude something. A place that both sentences name is no difference, and a sentence excludes only what stands behind its "ohne" or "kein". A typo must be one or two letters inside a word, not another ending or another way of writing. A note shows the two places of the report, never text of the model. What the rules of the copy check have already found is not repeated.
 
 The check says nothing about style, completeness or medicine, and nothing about the findings alone. Your own instructions (*Erweiterte Einstellungen*) replace these steps by the earlier single request.
 
@@ -94,7 +94,8 @@ Fixed rules in `src/ai/facts.js`, without AI:
 - **Added formatting is removed**: bold marks, `#` headings, code fences and the section's own title ("Befund:"), only if the original has nothing like it, and never at the cost of frozen text.
 - **Changed facts are listed** on the suggestion card: numbers with units and dates, sides, negations, degree of certainty, opposites ("distal" → "proximal", "geringgradig" → "hochgradig"), replaced findings, new and missing statements. *Übernehmen* asks once and names all reasons. What the user changes in the suggestion is their own decision and does not ask; what the model changed stays listed.
 - **Usual editing stays silent**: corrected typos, "re." → "rechts", "KM" → "Kontrastmittel", other word order, split or joined sentences. A question that comes every time is no longer read.
-- **Contradictions**: *Prüfen* and *Überarbeiten* also show what the rules of the copy check find ([report-check.md](report-check.md)): sides, measurements, levels, location, negations, course and impossible sizes. In the reports above they find all eight planted errors and raise no false alarm. The rules were improved with these reports, so expect fewer in others: about half of the planted errors in reports they had not seen.
+- **Contradictions**: *Prüfen* and *Überarbeiten* also show what the rules of the copy check find ([report-check.md](report-check.md)): sides, measurements, levels, location, negations, course and impossible sizes. In the twelve short reports they find all eight planted errors and raise no false alarm. They were improved with these reports, so expect fewer in others: about half (15 of 27 in reports they had not seen).
+- **The draft of the impression** is compared with the sentences it names (above).
 - Identical notes are shown once.
 
 The rules compare wording and understand nothing. They do not see a describing word that was only added or left out ("verkalkter Rundherd" → "Rundherd"), or a wrong statement the author wrote. An empty list is no proof that a suggestion is right.

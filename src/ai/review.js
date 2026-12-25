@@ -87,9 +87,11 @@
   }
 
   // Does this kind of difference exist between the statements a and b (from the sentences A and B)?
+  const SHIFT = /verlager|shift|konvex/i;
   const HOLDS = {
-    // "Erguss rechts, neuer Erguss links" fits both sides.
+    // "Erguss rechts, neuer Erguss links" fits both sides; a hematoma on the left shifts the midline to the right.
     side(a, b, A, B) {
+      if (SHIFT.test(A) || SHIFT.test(B)) return false;
       const x = side(a) || side(A), y = side(b) || side(B);
       return !!x && !!y && x !== y && ![x, y, side(A), side(B)].includes('both');
     },
@@ -114,13 +116,14 @@
       const opposite = (x, y) => SMALL.test(x) && !LARGE.test(x) && LARGE.test(y) && !SMALL.test(y);
       return (opposite(a, b) || opposite(b, a)) && related(a, b);
     },
-    // Silent if the place of one sentence also stands somewhere in the other one ("LWK 3" in "BWK 5 und LWK 3").
+    // Silent if the place of one sentence also stands somewhere in the other one ("LWK 3" in "BWK 5 und LWK 3"), or if
+    // the sentences have no word in common ("Aberrierende A. subclavia dextra", "A. lusoria").
     // "distales Drittel" and "proximale AFS", whatever the model calls it
     direction(a, b, A, B) {
-      return HOLDS.position(a, b, A, B) && related(A, B) && OPPOSITES.some(pair => [pair, [...pair].reverse()].some(([x, y]) => x.test(a) && y.test(b) && !y.test(A) && !x.test(B)));
+      return HOLDS.position(a, b, A, B) && OPPOSITES.some(pair => [pair, [...pair].reverse()].some(([x, y]) => x.test(a) && y.test(b) && !y.test(A) && !x.test(B)));
     },
     position(a, b, A = a, B = b) {
-      if (abbreviation(a) !== abbreviation(b) || (NORMAL.test(a) && NORMAL.test(b))) return false;
+      if (!related(A, B) || abbreviation(a) !== abbreviation(b) || (NORMAL.test(a) && NORMAL.test(b))) return false;
       const shared = DIRECTIONS.some(d => d.test(a) && d.test(b));
       return !shared && !names(B, a) && !names(A, b);
     }

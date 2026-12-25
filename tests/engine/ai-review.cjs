@@ -57,6 +57,8 @@ const PAIRS = [
   ['position', 'Segment VI', 'Segment V', 'Herd in Segment VI.', 'Herd in Segment V.', 'position'],
   ['number', 'distalen Drittel über 7 cm', 'proximalen AFS (7 cm)', 'AFS im distalen Drittel über 7 cm verschlossen.', 'Verschluss der proximalen AFS (7 cm).', 'position'],
   ['number', 'distalen Drittel', 'proximal', 'AFS im distalen Drittel verschlossen.', 'AFS proximal offen, distal verschlossen.', ''],
+  ['side', 'nach rechts', 'links', 'Mittellinienverlagerung nach rechts um 4 mm.', 'Subduralhämatom links, Mittellinienverlagerung 4 mm.', ''],
+  ['position', 'A. subclavia dextra', 'A. lusoria', 'Aberrierende A. subclavia dextra.', 'A. lusoria.', ''],
   ['position', 'Colon ascendens', 'Colon descendens', 'Blutung im Colon ascendens.', 'Blutung im Colon descendens.', 'position'],
   ['position', 'Oberlappen', 'Oberlappenpneumonie', 'Infiltrat im Oberlappen.', 'Oberlappenpneumonie.', ''],
   ['position', 'LWK 3', 'BWK 5', 'LWK 3 mit Einbruch der Grundplatte.', 'Pathologische Frakturen BWK 5 und LWK 3.', ''],
