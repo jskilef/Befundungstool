@@ -1,7 +1,8 @@
 /* "Prüfen" in small steps. One large question ("find all mistakes") makes models, small ones above all, criticise normal
    report style and claim contradictions that do not exist. So the model gets several small questions, and fixed rules
    check every answer before it becomes a note (measurements: docs/modules/ai-quality.md):
-     1. match     which sentences of the findings belong to each sentence of the impression?
+     1. match     which sentences of the findings belong to each sentence of the impression? If the model names none,
+                  the one with the most words in common is compared
      2. compare   one pair at a time: how do they relate, and which words contradict each other?
      3. words     which words are misspelled?
      4. spelling  which of two spellings is right? Asked again for every suggestion that looks like a typo
@@ -19,31 +20,36 @@
   // ---- Fixed rules -------------------------------------------------------------------------------
   const word = pattern => new RegExp('(?<!\\p{L})(?:' + pattern + ')(?!\\p{L})', 'iu');
   // Excluded or normal
-  const NORMAL = word('kein\\p{L}*|ohne|nicht|weder|frei|offen\\p{L}*|durchgängig\\p{L}*|regelrecht\\p{L}*|regelhaft\\p{L}*|unauffällig\\p{L}*|normal\\p{L}*|intakt\\p{L}*|erhalten\\p{L}*|ausgeschlossen|fehlend\\p{L}*|no|not|without|unremarkable|intact|patent|preserved|excluded|free(?!\\s+(?:\\p{L}+\\s+)?(?:air|fluid|gas|bod(?:y|ies)))|absent');
+  const NORMAL = word('kein\\p{L}*|ohne|nicht|weder|frei|offen\\p{L}*|durchgängig\\p{L}*|regelrecht\\p{L}*|regelhaft\\p{L}*|unauffällig\\p{L}*|normal\\p{L}*|intakt\\p{L}*|erhalten\\p{L}*|signalgerecht\\p{L}*|altersentsprechend\\p{L}*|altersgemäß\\p{L}*|ausgeschlossen|fehlend\\p{L}*|no|not|without|unremarkable|intact|patent|preserved|excluded|free(?!\\s+(?:\\p{L}+\\s+)?(?:air|fluid|gas|bod(?:y|ies)))|absent');
   const RIGHT = word('rechts\\p{L}*|rechte[nrsm]?|right|re\\.'), LEFT = word('links\\p{L}*|linke[nrsm]?|left|li\\.');
   const BOTH = word('beid(?:e|er|en|seits|seitige[nrsm]?)|bilateral\\p{L}*|both');
-  const UP = word('größer|größenzunahme|zunahme|zunehmend\\p{L}*|progredien\\p{L}*|progress\\p{L}*|gewachsen|wachstum|verschlechter\\p{L}*|increas\\p{L}*|larger|grown|growth');
-  const DOWN = word('kleiner|größenabnahme|abnahme|abnehmend\\p{L}*|regredien\\p{L}*|regress\\p{L}*|rückläufig\\p{L}*|remission|rückgang|gebessert|decreas\\p{L}*|smaller|shrunk');
+  const UP = word('größer|(?:breiter|weiter|dicker)(?=\\s+als|\\s+geworden)|größenzunahme|zunahme|zunehmend\\p{L}*|progredien\\p{L}*|progress\\p{L}*|gewachsen|wachstum|verschlechter\\p{L}*|increas\\p{L}*|larger|grown|growth');
+  // "schmaler als am Vortag" is a course, "kleiner Erguss" is not.
+  const THAN = '(?=\\s+(?:als|geworden|gegenüber)|\\s*(?:[.,;)]|$))';
+  const DOWN = word('(?:kleiner|schmaler|enger|dünner|geringer|weniger)' + THAN + '|größenabnahme|abnahme|abnehmend\\p{L}*|regredien\\p{L}*|regress\\p{L}*|rückläufig\\p{L}*|remission|rückgang|gebessert|decreas\\p{L}*|smaller|shrunk');
+  const SMALL = word('gering\\p{L}*|klein\\p{L}*|leicht\\p{L}*|schmal\\p{L}*|diskret\\p{L}*|minimal\\p{L}*|mild\\p{L}*|small|slight|minor');
+  const LARGE = word('ausgeprägt\\p{L}*|hochgradig\\p{L}*|groß\\p{L}*|massiv\\p{L}*|schwer\\p{L}*|large|severe|marked|massive|extensive|major');
   const SAME = word('unverändert\\p{L}*|konstant\\p{L}*|größenkonstant\\p{L}*|stabil\\p{L}*|unchanged|stable');
   const PRIOR = /(?<!\p{L})(?:vormals|zuvor|vorher|früher|VU|Voruntersuchung|Voraufnahme|previously|formerly|prior|was)(?!\p{L})[^;]{0,30}?(\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)?\s*(?:mm|cm))/iu;
 
   const side = text => (BOTH.test(text) || (RIGHT.test(text) && LEFT.test(text)) ? 'both' : RIGHT.test(text) ? 'right' : LEFT.test(text) ? 'left' : '');
-  // Sizes in mm, everything else as written
+  // Sizes in mm; without a unit: levels, segments, grades
   function numbers(text) {
     const list = [];
-    for (const m of text.matchAll(/(\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)*)\s*(mm|cm)?/gi)) {
-      for (const n of m[1].match(/\d+(?:[.,]\d+)?/g)) list.push(Number(n.replace(',', '.')) * (/cm/i.test(m[2] || '') ? 10 : 1));
+    for (const m of text.matchAll(/(\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)*)\s*(mm|cm|ml|%|°)?/gi)) {
+      const unit = (m[2] || '').toLowerCase();
+      for (const n of m[1].match(/\d+(?:[.,]\d+)?/g)) list.push({ value: Number(n.replace(',', '.')) * (unit === 'cm' ? 10 : 1), unit: unit === 'cm' ? 'mm' : unit });
     }
     return list;
   }
   // The impression may round: 5 %
   const near = (a, b) => Math.abs(a - b) <= Math.max(a, b) * 0.05;
-  const covered = (a, b) => a.every(x => b.some(y => near(x, y)));
+  const covered = (a, b) => a.every(x => b.some(y => x.unit === y.unit && near(x.value, y.value)));
   // 1 larger, -1 smaller, 0 unchanged, null nothing said
   function course(text) {
     const prior = PRIOR.exec(text);
     if (prior) {
-      const before = numbers(prior[1])[0], now = numbers(text.slice(0, prior.index))[0];
+      const size = part => numbers(part).find(n => n.unit === 'mm')?.value, before = size(prior[1]), now = size(text.slice(0, prior.index));
       if (before && now) return near(before, now) ? 0 : now > before ? 1 : -1;
     }
     const up = UP.test(text), down = DOWN.test(text);
@@ -64,15 +70,16 @@
 
   // Does this kind of difference exist between the statements a and b (from the sentences A and B)?
   const HOLDS = {
+    // "Erguss rechts, neuer Erguss links" fits both sides.
     side(a, b, A, B) {
       const x = side(a) || side(A), y = side(b) || side(B);
-      return !!x && !!y && x !== y && x !== 'both' && y !== 'both';
+      return !!x && !!y && x !== y && ![x, y, side(A), side(B)].includes('both');
     },
     // The size of the prior study is no difference, and neither is one that the other sentence names as well.
     number(a, b, A, B) {
       const read = (quote, sentence) => [quote.replace(PRIOR, ''), sentence.replace(PRIOR, ''), sentence].map(numbers).find(list => list.length) || [];
-      const x = read(a, A), y = read(b, B);
-      return !!x.length && !!y.length && !covered(x, numbers(B)) && !covered(y, numbers(A));
+      const x = read(a, A), y = read(b, B), of = (list, unit) => list.filter(n => n.unit === unit);
+      return [...new Set(x.map(n => n.unit))].some(u => of(y, u).length && !covered(of(x, u), numbers(B)) && !covered(of(y, u), numbers(A)));
     },
     // One excludes, the sentence that describes something excludes nothing itself, and both speak of the same thing.
     negation(a, b, A, B) {
@@ -81,6 +88,11 @@
     course(a, b, A, B) {
       const x = course(a) ?? course(A), y = course(b) ?? course(B);
       return x !== null && y !== null && x !== y;
+    },
+    // "Geringe freie Flüssigkeit" and "Ausgeprägte freie Flüssigkeit"
+    degree(a, b) {
+      const opposite = (x, y) => SMALL.test(x) && !LARGE.test(x) && LARGE.test(y) && !SMALL.test(y);
+      return (opposite(a, b) || opposite(b, a)) && related(a, b);
     },
     position(a, b) {
       const x = plain(a), y = plain(b);
@@ -97,7 +109,7 @@
     if (!quoted(a, A)) a = A;
     if (!quoted(b, B)) b = B;
     // "Innenmeniskus" and "Außenmeniskus" are sometimes called different sides.
-    const kinds = [claim, 'side', 'number', 'course', ...(claim === 'side' && !side(a) && !side(b) ? ['position'] : [])];
+    const kinds = [claim, 'side', 'number', 'course', 'degree', ...(claim === 'side' && !side(a) && !side(b) ? ['position'] : [])];
     return kinds.find(kind => HOLDS[kind](a, b, A, B)) || '';
   }
 
@@ -435,6 +447,13 @@ B ligament
     for (const s of sections) for (const w of s.text.match(/(?<![\p{L}\d-])\p{L}[\p{L}-]{5,}(?![\p{L}\d-])/gu) || []) count.set(w, (count.get(w) || 0) + 1);
     return [...count].filter(([w, n]) => n === 1 && !/\p{Lu}{3}/u.test(w) && !w.endsWith('-')).map(([w]) => w);
   }
+  // The sentence of the findings that has the most words, or the level, in common with s.
+  const LEVEL = /(?<![\p{L}\d])(?:Segment|HWK|BWK|LWK|SWK|Level)\s*[\dIVX]+[ab]?(?![\p{L}\d])/gu;
+  function nearest(s, findings) {
+    const own = [...(s.said.match(/\p{L}{5,}/gu) || []).filter(w => ![NORMAL, RIGHT, LEFT, BOTH].some(p => p.test(w)))], levels = s.said.match(LEVEL) || [];
+    const score = f => own.reduce((sum, w) => sum + (plain(f.said).includes(plain(w)) ? 2 : related(w, f.said) ? 1 : 0), 0) + levels.filter(l => (f.said.match(LEVEL) || []).includes(l)).length;
+    return findings.reduce((best, f) => (score(f) > (best ? score(best) : 0) ? f : best), null);
+  }
   const placeOf = s => ({ sectionId: s.sectionId, start: s.start, end: s.start + s.text.length, text: s.text });
   function findWord(sections, w) {
     for (const s of sections) {
@@ -477,6 +496,7 @@ B ligament
       onStep({ step: 'match', index: 1, count: 1 });
       pairs = await answer(QUESTIONS.match(t, findings, impression));
       if (!pairs) throw rejected();
+      for (const b of impression.filter(s => !pairs.some(p => p.b === s))) { const a = nearest(b, findings); if (a) pairs.push({ a, b }); }
     }
     const compared = await each(pairs, parallel, (pair, i) => {
       onStep({ step: 'compare', index: i + 1, count: pairs.length });
@@ -499,5 +519,5 @@ B ligament
     return { conflicts, typos, statements: findings.length ? impression.length : 0, compared: pairs.length, unusable };
   }
 
-  return { run, instructions, confirm, looksLikeTypo, sentences, words, json, QUESTIONS, TEXT };
+  return { run, instructions, nearest, confirm, looksLikeTypo, sentences, words, json, QUESTIONS, TEXT };
 });

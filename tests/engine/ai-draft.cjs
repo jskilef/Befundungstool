@@ -92,7 +92,7 @@ for (const abnormal of ['Pathologische Fraktur BWK 8 ohne Hinterkantenbeteiligun
   assert(left(abnormal), abnormal);
   assert(!left(abnormal, abnormal), abnormal);
 }
-for (const normal of ['Keine freie Luft.', 'Oberbauch: Leber, Milz und Pankreas regelrecht.', 'Lunge ohne Infiltrat.', 'Lungen: frei.', 'Liver, spleen and pancreas unremarkable.', 'Lungs without consolidation.']) assert(!left(normal), normal);
+for (const normal of ['Keine freie Luft.', 'Oberbauch: Leber, Milz und Pankreas regelrecht.', 'Skelett altersgemäß.', 'Lunge ohne Infiltrat.', 'Lungen: frei.', 'Liver, spleen and pancreas unremarkable.', 'Lungs without consolidation.']) assert(!left(normal), normal);
 assert(left('AFS rechts nativ verschlossen.', 'Links AIE mit 60 % Stenose, AFS mit multiplen Plaques.'), 'the same vessel is not the same finding');
 assert(!left('Kleine axiale Hiatushernie von 3 cm.', 'Axiale Hiatushernie.'));
 // "Freie Luft" is a finding, "Lunge frei" is none.

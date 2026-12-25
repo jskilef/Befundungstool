@@ -83,7 +83,7 @@
   // "Lunge frei", but "freie Luft" is a finding.
   const LOOSE = '(?!\\s+(?:\\p{L}+\\s+)?(?:Luft|Fl(?:ü|ue)ssigkeit|Gas|(?:Gelenkk|K)(?:ö|oe)rper|air|fluid|gas|bod(?:y|ies)))';
   const NEGATED = W('kein(?:e[nmrs]?)?|nicht|ohne|weder|ausgeschlossen|ausschluss|(?:\\p{L}{3,})?frei(?:e[nmrs]?' + LOOSE + ')?|fehlend\\p{L}*|fehl(?:en|t)|negativ|no|not|without|absent|excluded|free' + LOOSE + '|neither|nor', '');
-  const NORMAL = W('unauffällig|unauffaellig|regelrecht|regelhaft|regulär|normal|altersentsprech|intakt|erhalten|offen|durchgängig|mittelständig|orthotop|zeitgerecht|unremarkable|intact|patent|preserved');
+  const NORMAL = W('unauffällig|unauffaellig|regelrecht|regelhaft|regulär|normal|altersentsprech|altersgemäß|signalgerecht|intakt|erhalten|offen|durchgängig|mittelständig|orthotop|zeitgerecht|unremarkable|intact|patent|preserved');
   const CERTAINTY = {
     possible: W('möglich|moeglich|möglicherweise|fraglich|frage|denkbar|eventuell|evtl|unklar|unsicher|possibl|questionable|uncertain|equivocal|may|might|could'),
     likely: W('wahrscheinlich|vermutlich|ehesten|likely|probabl'),

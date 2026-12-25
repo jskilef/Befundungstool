@@ -2,33 +2,53 @@
 
 What local models find in a report, what they claim wrongly and what they damage, measured with made-up reports. Speed is a separate question: [local-models.md](local-models.md).
 
+## How *Prüfen* works (`src/ai/review.js`)
+
+One large question ("find all mistakes in this report") makes models criticise normal report style and claim contradictions that do not exist, about two wrong notes per faultless report. So the model gets small questions:
+
+1. **Match:** which sentences of the findings belong to each statement of the impression (at most two)?
+2. **Compare:** one pair at a time: do both statements fit, or how do they differ (side, place, number, present/excluded, normal/abnormal, course), and which words contradict each other?
+3. **Words:** which words of the report are misspelled?
+4. **Spelling:** for every suggestion, which of the two spellings is right?
+
+A note appears only if a fixed rule confirms the answer: two numbers must really differ, two sides must really stand there, one sentence must really exclude something. A typo must be one or two letters inside a word, not another ending or another way of writing. A note shows the two places of the report, never text of the model. What the rules of the copy check have already found is not repeated.
+
+The check says nothing about style, completeness or medicine, and nothing about the findings alone. Your own instructions (*Erweiterte Einstellungen*) replace these steps by the earlier single request.
+
+## How *Beurteilung entwerfen* works (`src/ai/draft.js`)
+
+The model gets the clinical question, the comparison, the style notes of the template and the findings as numbered sentences, never the present impression. For every line it names the sentences it rests on. Fixed rules (`unsupported` in `src/ai/facts.js`) compare the line with exactly these sentences:
+
+- **Marked, and *Übernehmen* asks:** a number, side, negation, suspicion or certainty that is not there, two values assigned the other way round, an opposite ("distal" → "proximal"), a diagnosis that the sentences do not name.
+- **Named as a hint:** every other word that is not there, also if it stands in another sentence.
+- **Listed below the draft:** abnormal sentences of the findings that no line mentions.
+
+What the user changes in the draft is their own decision and needs no evidence; what the model wrote stays marked. Shortened details are not marked: the sentences stand below each line for this.
+
+Two prompts that asked for shorter drafts were tried on 14 reports and left out. One lost prior sizes ("zuvor 41 x 26 mm") and with them the course. The other kept them but left out more than it should (free fluid with a suspected ileus, "keine Blutung" after a syncope). Deleting a superfluous line is safer than overlooking a missing one.
+
 ## Method
 
-`tests/helpers/ai-reports.cjs` holds twelve short German reports. Eight contain one planted contradiction and one typo each, four are faultless:
+`tests/helpers/review-reports.cjs` builds 127 German reports from the made-up ones of the copy check: about half stay faultless, the others get one planted contradiction in the impression (side, level, number, course, negation, place or degree) and one typo in the findings. The 63 reports of `dev` were used to improve questions and rules, the 64 of `test` only to measure. *Überarbeiten* is measured with the twelve short reports of `tests/helpers/ai-reports.cjs`.
 
-| Report | Planted contradiction (findings / impression) |
-| --- | --- |
-| `side` | nodule in the right / left upper lobe |
-| `number` | cyst of 23 / 32 mm |
-| `negation` | no pleural effusion / pleural effusion |
-| `unit` | aortic aneurysm of 52 cm instead of 52 mm |
-| `level` | fracture of LWK 1 / LWK 3 |
-| `course` | metastasis has shrunk / grown |
-| `missing` | pneumothorax and rib fracture / no acute injury |
-| `anatomy` | distal / proximal radius |
-
-`scripts/ai-quality.cjs` asks a model to review and to revise every report, with the prompts, the answer format and the runner of the app, and prints every answer:
+`scripts/ai-quality.cjs` asks a model with the questions, answer formats, rules and runner of the app, prints everything to be read and keeps the answers:
 
 ```powershell
 npm run build
 node scripts/ai-quality.cjs --gguf C:\Models\model.gguf --out answers.json
-node scripts/ai-quality.cjs --lmstudio <model id>
+node scripts/ai-quality.cjs --lmstudio <model id> --modes review,draft --reports 64
 node scripts/ai-quality.cjs --show answers.json
 ```
 
-The counts come from fixed rules (a note must name both sides of the contradiction and must not just repeat the report). They were checked by reading the answers; the table gives the result of reading, which for two models is one lower than the count (Qwen3.5 0.8B, Qwen3 4B). All files are 4-bit versions (Q4_K_M). Each model answered once. Twelve short reports show large differences between models, not small ones, and say nothing about real clinical use.
+The impressions of these reports are one to four sentences long and all sentences are invented by one author. The numbers compare models and methods; they say nothing about real clinical use.
 
-## Results (2026-12-24)
+## Results (2026-12-25)
+
+@@RESULTS@@
+
+## Results with the single request (2026-12-24)
+
+Twelve short reports, eight of them with one planted contradiction (side, number, negation, unit, level, course, a missing finding, distal/proximal) and one typo. *Prüfen* asked one large question then, as it still does with your own instructions; *Überarbeiten* has not changed. The counts come from fixed rules and were checked by reading the answers. All files are 4-bit versions (Q4_K_M). Each model answered once.
 
 | Model (GGUF, size of the file) | Contradictions found (of 8) | Notes on the 4 faultless reports, all wrong | Typos corrected (of 8) | Changed sections, of these with changed facts |
 | --- | --- | --- | --- | --- |

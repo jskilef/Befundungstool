@@ -160,7 +160,7 @@
     'Remove your own instructions for Review?': 'Eigene Anweisungen für Prüfen entfernen?',
     'Assigning the sentences': 'Sätze werden zugeordnet', 'Comparing findings and impression': 'Befund und Beurteilung werden verglichen',
     'Looking for typos': 'Tippfehler werden gesucht', 'Checking the spelling': 'Schreibweise wird geprüft',
-    'Spelling': 'Rechtschreibung', 'Normal and abnormal': 'Unauffällig und krankhaft',
+    'Spelling': 'Rechtschreibung', 'Normal and abnormal': 'Unauffällig und krankhaft', 'Different degree': 'Ausprägung verschieden',
     'Compared with the findings:': 'Mit dem Befund verglichen:', 'statement of the impression': 'Aussage der Beurteilung', 'statements of the impression': 'Aussagen der Beurteilung',
     'Only the spelling was checked: this needs findings and an impression.': 'Nur die Rechtschreibung wurde geprüft: Für den Vergleich braucht es Befund und Beurteilung.',
     'unusable answers of the model were left out.': 'unbrauchbare Antworten des Modells wurden ausgelassen.',
@@ -187,7 +187,7 @@
   // Titles of the notes; the same words as in the notices of the copy check.
   const CONFLICT_TITLES = {
     side: 'Different sides', number: 'Different measurements', position: 'Different location',
-    negation: 'Present and excluded', normal: 'Normal and abnormal', course: 'Different course'
+    negation: 'Present and excluded', normal: 'Normal and abnormal', course: 'Different course', degree: 'Different degree'
   };
   const REVIEW_STEPS = { match: 'Assigning the sentences', compare: 'Comparing findings and impression', words: 'Looking for typos', spelling: 'Checking the spelling' };
   // Cloud services answer several small questions at once; a model on this computer takes them one by one.

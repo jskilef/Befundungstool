@@ -26,6 +26,11 @@ const PAIRS = [
   ['number', '9 mm, vormals 15 mm', '38 mm', 'Metastase in Segment IVa 9 mm, vormals 15 mm.', 'Metastasen (Segment VII 38 mm, Segment IVa 9 mm).', ''],
   ['number', '22 mm, vormals 31 mm', '38 mm', 'Metastase in Segment VII 22 mm, vormals 31 mm.', 'Metastasen (Segment VII 38 mm, Segment IVa 9 mm).', 'number'],
   ['number', '18 x 12 mm', '18 x 21 mm', 'Herd 18 x 12 mm.', 'Herd 18 x 21 mm.', 'number'],
+  ['number', '71 mm', 'LWK 3', 'Größenzunahme des Aneurysmasacks auf 71 mm.', 'Kontrastmitteldepot Höhe LWK 3.', ''],
+  ['number', 'LWK 1', 'LWK 3', 'Fraktur LWK 1.', 'Fraktur LWK 3.', 'number'],
+  ['number', '40 %', '60 %', 'Stenose von 40 %.', 'Stenose von 60 %.', 'number'],
+  ['side', 'Erguss von 2 cm', 'Erguss rechts', 'Links neu aufgetretener Erguss von 2 cm.', 'Rückläufiger Erguss rechts, neuer kleiner Erguss links.', ''],
+  ['normal', 'signalgerecht', 'Keine Myelopathie', 'Myelon signalgerecht.', 'Keine Myelopathie.', ''],
   ['negation', 'No free fluid', 'Free fluid', 'No free fluid.', 'Free fluid.', 'negation'],
   // Present and excluded: one excludes, the other excludes nothing, both speak of the same thing
   ['negation', 'Pleuraerguss links', 'Kein Pleuraerguss', 'Pleuraerguss links.', 'Kein Pleuraerguss.', 'negation'],
@@ -39,6 +44,11 @@ const PAIRS = [
   ['course', '11 mm', 'Größenzunahme', 'Rundherd 11 mm, zuvor 7 mm.', 'Größenzunahme des Rundherds.', ''],
   ['course', 'VU', 'progredient', 'Rundherd 7 mm, VU vor 6 Monaten 7 mm.', 'Rundherd progredient.', 'course'],
   ['course', 'Rundherd', 'stabil', 'Rundherd 7 mm.', 'Rundherd stabil.', ''],
+  ['course', 'schmaler als am Vortag', 'zunehmende Ventrikelweite', 'Seitenventrikel schmaler als am Vortag.', 'Zunehmende Ventrikelweite.', 'course'],
+  ['course', 'Kleiner Pleuraerguss', 'Zunehmend', 'Kleiner Pleuraerguss.', 'Zunehmender Pleuraerguss.', ''],
+  // Degree: opposite words about the same thing, whatever the model calls it
+  ['course', 'Geringe freie Flüssigkeit', 'Ausgeprägte freie Flüssigkeit', 'Geringe freie Flüssigkeit im Douglas.', 'Ausgeprägte freie Flüssigkeit.', 'degree'],
+  ['number', 'Kleiner Erguss', 'große Raumforderung', 'Kleiner Erguss.', 'Eine große Raumforderung.', ''],
   // Places: only if the model says so and the words differ
   ['position', 'Mittellappen', 'Unterlappen', 'Konsolidierung im Mittellappen.', 'Pneumonie im Unterlappen.', 'position'],
   ['position', 'Oberlappen', 'rechten Oberlappen', 'Herd im Oberlappen.', 'Herd im rechten Oberlappen.', ''],
@@ -72,6 +82,13 @@ assert.deepEqual(list.map(s => s.id + ' ' + s.said), [
 ]);
 for (const s of list) assert.equal(sections.find(x => x.id === s.sectionId).text.slice(s.start, s.start + s.text.length), s.text, 'place of the sentence');
 assert.deepEqual(Review.words(sections), ['Rundherdabklärung', 'rechten', 'Pleuraergus', 'Rechtes', 'linken'], 'longer words that occur once, no abbreviations');
+
+// A statement the model assigned to no sentence is compared with the closest one.
+const near = (statement, ...findings) => Review.nearest({ said: statement }, findings.map(said => ({ said })))?.said;
+assert.equal(near('Komplette Nekrose Segment III.', 'TACE-Areal Segment VIII ohne vitale Anteile.', 'Neuer Herd Segment III.'), 'Neuer Herd Segment III.');
+assert.equal(near('Kein Pleuraerguss.', 'Kein Infiltrat.', 'Schmaler Erguss rechts, Pleuraverdickung.'), 'Schmaler Erguss rechts, Pleuraverdickung.');
+assert.equal(near('Adenom der rechten Nebenniere, 4,9 cm.', 'Zyste der rechten Niere.', 'Nebenniere rechts: 29 mm Raumforderung.'), 'Nebenniere rechts: 29 mm Raumforderung.');
+assert.equal(near('Keine Lungenembolie.', 'Aszites rechts.', 'Kein Harnstau.'), undefined);
 
 // ---- The questions: enforced formats accept what is read, and nothing else is read
 for (const [language, t] of Object.entries(TEXT)) {
