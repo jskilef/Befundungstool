@@ -34,7 +34,7 @@ Gemma keeps only a short window of its memory and can go back only to certain po
 - If the memory of an instance is used up, llama.cpp drops its copies of earlier prompts and goes on (tested at the limit with nine different reports in a row, no error).
 - Cancelling unloads the model, as before; the next request loads it again.
 
-## Measurements (2026-12-24)
+## Measurements (2026-12-24, small steps and draft 2026-12-25)
 
 Virtual machine with 4 processor cores at 2.1 GHz, no graphics card, Chromium, page opened through the launcher, synthetic reports. Speeds in tokens per second (a token is about three characters).
 
@@ -52,12 +52,14 @@ Whole requests in the app, from the click to the finished result:
 | Review, short report, Gemma 1B | 238 s | 26 s (56 s when clicked right after choosing the file) |
 | Review, chest CT, Qwen3 1.7B | stopped after 6 minutes without an answer (thinking) | 23 s |
 | Revise, chest CT, Qwen3 1.7B | not measured | 72 s |
-| Review, chest CT, Ministral 3B | not measured | 178 s (all six allowed notes written) |
+| Review, chest CT, Ministral 3B | not measured | 178 s (single request, all six allowed notes written); in small steps 65 to 130 s |
 | Revise, chest CT, Ministral 3B | not measured | 296 s (long answer, four sections rewritten) |
 | Review, chest CT, Qwen3 8B | not measured | 280 s |
 | Revise, chest CT, Qwen3 8B | not measured | 339 s |
+| Review in small steps, chest CT, Gemma 4 E4B | – | 137 s |
+| Draft of the impression, chest CT, Gemma 4 E4B | – | 78 s, the second time 56 s |
 
-Preparation after choosing the file: 30 s (Gemma 1B), 45 s (Qwen3 1.7B), 77 s (Ministral 3B), 415 s (Qwen3 8B, 5 GB; about 7 GB of memory in use on the whole machine), including loading.
+Preparation after choosing the file: 30 s (Gemma 1B), 45 s (Qwen3 1.7B), 77 s (Ministral 3B; 217 s with the six prompts of today), 5 to 6 minutes (Gemma 4 E4B, 5 GB, six prompts), 415 s (Qwen3 8B, 5 GB; about 7 GB of memory in use on the whole machine), including loading.
 
 CPU mode with Transformers.js (Qwen3 0.6B, 8-bit), read / write: 28 / 2.5 with one thread as before, 53 / 3.4 with two, 58 / 4.2 with four. The very small SmolLM2 135M gains only when reading.
 

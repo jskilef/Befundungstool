@@ -55,6 +55,8 @@
     const up = UP.test(text), down = DOWN.test(text);
     return up && !down ? 1 : down && !up ? -1 : !up && !down && SAME.test(text) ? 0 : null;
   }
+  // Two directions in one sentence: the bleeding is smaller, its edema larger.
+  const mixed = text => (UP.test(text) && DOWN.test(text)) || (UP.test(text) && course(text) === -1) || (DOWN.test(text) && course(text) === 1);
   const plain = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   // Does every longer word and number of the quote stand in the sentence?
   function quoted(quote, sentence) {
@@ -108,8 +110,8 @@
     },
     course(a, b, A, B) {
       const x = course(a) ?? course(A), y = course(b) ?? course(B);
-      // "38 mm, zuvor 41 mm, mit zunehmendem Ödem" is smaller as well: silent if the whole sentences agree.
-      return x !== null && y !== null && x !== y && !(course(A) !== null && course(A) === course(B));
+      // Silent if the whole sentences agree or one of them speaks of two things.
+      return x !== null && y !== null && x !== y && !(course(A) !== null && course(A) === course(B)) && !mixed(A) && !mixed(B);
     },
     // "Geringe freie Flüssigkeit" and "Ausgeprägte freie Flüssigkeit"
     degree(a, b) {

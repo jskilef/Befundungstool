@@ -44,7 +44,55 @@ The impressions of these reports are one to four sentences long and all sentence
 
 ## Results (2026-12-25)
 
-@@RESULTS@@
+### *Prüfen*: small steps against the single request
+
+Gemma 4 E4B (Q4_K_M, 5 GB) got the same 40 reports with both methods; nobody had looked at its answers to them before, neither for the questions nor for the rules:
+
+| | Single request (before) | Small steps with fixed rules |
+| --- | --- | --- |
+| Wrong notes on 20 faultless reports | 43, in all 20 | 3, in 3 |
+| Planted contradictions found, of 20 | 18 | 15 (18 after the rules were improved with these reports) |
+| Planted typos named, of 20 | 3 | 11, and 3 wrong corrections |
+| Time per report, four processor cores | 36 s | 47 s |
+
+The old method finds a little more, but buries it: most of its notes ask what "VU" means or call "beidseits bis 14 mm" imprecise. (One of the 43 could be called justified: a joint effusion that only the impression mentions.)
+
+The new method on all 105 reports it had not seen, in two rounds (after the first, the gaps it had shown in the rules were closed). The fixed rules of the copy check already knew the reports of round 2, the AI and the rules for its answers did not:
+
+| | Round 1, 64 reports | Round 2, 41 reports |
+| --- | --- | --- |
+| Wrong notes on faultless reports | 7 on 37 | 3 on 24 |
+| Contradictions found by the AI | 18 of 27 | 11 of 17 |
+| Found by the AI or the fixed rules of the copy check | 22 of 27 | 12 of 17 |
+| Typos found | 15 of 27 | 11 of 17 |
+| Wrong corrections of typos | 3 | 3 |
+
+The gaps found in both rounds are closed. With the rules of today the same answers give 1 wrong note on 61 faultless reports and 37 of 44 contradictions, but these reports have now been used for improving, so expect numbers like in the table.
+
+Ministral 3B on 16 reports of round 2: 1 wrong note on 8 faultless reports, 4 of 8 contradictions (5 with the fixed rules), none of 8 typos, 38 s per report.
+
+What Gemma 4 E4B still misses: a wrong bone or lobe that the model takes for the same thing (radius/ulna, "Unterlappen" → "Oberlappen"), a statement it assigns to the wrong sentence, and about four in ten typos.
+
+### *Beurteilung entwerfen*
+
+| | Gemma 4 E4B, 5 GB | Ministral 3B, 2.1 GB |
+| --- | --- | --- |
+| Drafts, lines | 26, 88 | 18, 32 |
+| Wrong lines (read by hand) | 0 | 4 |
+| Time per draft, four processor cores | 16–18 s | 9–10 s |
+
+The drafts of Gemma 4 E4B were correct, but it sorts and shortens: most lines are sentences of the findings nearly word for word, sometimes with a normal finding among them. It does not sum up like a radiologist ("Fibrose vom UIP-Typ"). The four wrong lines of Ministral 3B: the position of the tube given to a catheter, a made-up bypass in place of a stenosis, a made-up vessel ("Aorten-Interstitiale" for the common iliac artery) and axillary lymph nodes of 14 instead of 21 mm. The rules mark the size, so *Übernehmen* asks; the other three are only named as hints (words that the sentences do not contain).
+
+### *Überarbeiten* with Gemma 4 E4B
+
+The twelve short reports of 2026-12-24, one answer each, 89 s per report: 27 sections changed, on 8 of them changed facts are listed, 6 of 8 typos corrected. It writes out clipped sentences ("Herz normal groß" → "Das Herz ist normal groß") and makes a few real mistakes: "LWK 1" became "LWS 1" twice, "p.a." became "anteroposterior (p.a.)" twice, and the question "Blutung?" became "Ausschluss einer Blutung". The rules listed all of these except "anteroposterior"; that gap is closed.
+
+**Recommendation**
+
+- **Best choice: Gemma 4 E4B** (instruction version, Q4_K_M, 5 GB) for *Prüfen* and *Beurteilung entwerfen*, if the computer can hold it and the app runs through the launcher, the desktop app or the website (a directly opened HTML file cannot hold a file of this size).
+- **For *Überarbeiten*, Qwen3 8B is more careful** (table below: it changed nothing but spelling), Gemma 4 E4B corrects more typos and changes more. It has not been measured with the small steps.
+- **With less memory: Ministral 3B.** In *Prüfen* it writes few wrong notes now, but finds little more than the fixed rules do without AI. Its drafts need a check of every line, and its suggestions for *Überarbeiten* change facts in most of the sections they touch.
+- **None of them replaces reading the report.** *Prüfen* misses about one contradiction in four, and an empty list is no all-clear.
 
 ## Results with the single request (2026-12-24)
 
@@ -60,12 +108,7 @@ Twelve short reports, eight of them with one planted contradiction (side, number
 | Qwen3 4B, 2.5 GB | 1 | 9 | 2 | 4, 0 |
 | Qwen3 8B, 5.0 GB | 7 | 8 | 3 | 4, 0 |
 
-**Recommendation**
-
-- **Best of the seven: Qwen3 8B**, for *Prüfen* and *Überarbeiten*, if the computer can hold a 5 GB model and the app runs through the launcher, the desktop app or the website (a directly opened HTML file cannot hold it). It finds as much as Ministral 3B with far fewer notes (23 instead of 40 in the twelve reviews), and it changed nothing but spelling.
-- **With less memory: Ministral 3B, only for *Prüfen*.** Its suggestions for *Überarbeiten* change facts in most of the sections they touch.
-- **Not worth using here:** the other five. They find hardly anything and call correct wording wrong.
-- **None of them replaces reading the report.** Each of the two best models missed one of the eight contradictions, and both wrote about two wrong notes per faultless report. On a longer report they did worse (below). *Prüfen* is a second look, not a release check.
+Of these seven, Qwen3 8B did best, Ministral 3B found as much with more wrong notes, and the other five hardly found anything. Both good ones wrote about two wrong notes per faultless report. This table is why *Prüfen* now asks in small steps.
 
 What stands behind the numbers:
 
@@ -84,6 +127,8 @@ The findings of the twelve reports are three to five sentences long. The two bes
 
 - **Qwen3 8B and Ministral 3B both missed the mix-up of sides**, which both had found in the short report `side`. None of their notes was useful; Qwen3 8B wrote, for example, that "Oberlappen" is wrong and should be "Oberlappen". The fixed left/right check of the app found it.
 - When revising, Qwen3 8B corrected one of two typos and shortened "Oberlappensegment" to "Oberlappen". The card lists this as missing, and *Übernehmen* asks.
+
+*Prüfen* in small steps with Gemma 4 E4B (2026-12-25, same report, in the app): the mix-up of sides came from the fixed rule again, not from the AI; the AI found the typo it was given and wrote no wrong note. The draft had five correct lines, copied the typo and left out the thyroid nodule, which stood in the list below it.
 
 One report is not a measurement, but it shows that the table is the favourable case. Times: [local-models.md](local-models.md).
 

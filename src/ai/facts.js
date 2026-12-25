@@ -23,7 +23,7 @@
 
   // Titles models like to repeat at the start of a section, besides its name in the report.
   const TITLES = {
-    indication: ['klinische angaben', 'klinische angabe', 'indikation', 'indication', 'clinical information'],
+    indication: ['klinische angaben', 'klinische angabe', 'klinische indikation', 'klinische fragestellung', 'fragestellung', 'indikation', 'indication', 'clinical information'],
     technique: ['technik', 'untersuchungstechnik', 'technique'],
     comparison: ['vergleich', 'voruntersuchung', 'voruntersuchungen', 'comparison'],
     findings: ['befund', 'befunde', 'findings'],
@@ -65,7 +65,7 @@
     [/(?<!\p{L})V\.?\s?a\.(?!\p{L})/gu, 'Verdacht auf '], [/(?<!\p{L})a\.\s?e\.(?!\p{L})/giu, 'am ehesten '], [/(?<!\p{L})D\.?D\.?(?!\p{L})/gu, 'Differentialdiagnose '],
     [/(?<!\p{L})Z(?:ust)?\.(?:\s?n\.)?(?!\p{L})/gu, 'Zustand nach '], [/(?<!\p{L})Pat\.(?!\p{L})/gu, 'Patient '], [/(?<!\p{L})o\.\s?B\.(?!\p{L})/giu, 'unauffällig '], [/(?<!\p{L})KM(?!\p{L})/gu, 'Kontrastmittel'],
     [/(?<!\p{L})i\.\s?v\.(?!\p{L})/giu, 'intravenös '], [/(?<!\p{L})LK(?!\p{L})/gu, 'Lymphknoten'], [/(?<!\p{L})RF(?!\p{L})/gu, 'Raumforderung'],
-    [/(?<!\p{L})WS(?!\p{L})/gu, 'Wirbelsäule'], [/(?<!\p{L})z\.\s?B\.(?!\p{L})/giu, 'zum Beispiel '], [/(?<!\p{L})Vgl\.?(?!\p{L})/gu, 'Vergleich '],
+    [/(?<!\p{L})WS(?!\p{L})/gu, 'Wirbelsäule'], [/(?<!\p{L})z\.\s?B\.(?!\p{L})/giu, 'zum Beispiel '], [/(?<!\p{L})Röntgenaufnahmen?(?!\p{L})/giu, 'Röntgen'], [/(?<!\p{L})Vgl\.?(?!\p{L})/gu, 'Vergleich '],
     [/(?<!\p{L})VKB(?!\p{L})/gu, 'vorderes Kreuzband'], [/(?<!\p{L})HKB(?!\p{L})/gu, 'hinteres Kreuzband'], [/(?<!\p{L})LAE(?!\p{L})/gu, 'Lungenarterienembolie'], [/(?<!\p{L})NNH(?!\p{L})/gu, 'Nasennebenhöhlen'],
     [/(?<!\p{L})HWK(?!\p{L})/gu, 'Halswirbelkörper '], [/(?<!\p{L})BWK(?!\p{L})/gu, 'Brustwirbelkörper '], [/(?<!\p{L})LWK(?!\p{L})/gu, 'Lendenwirbelkörper '], [/%-?ige[nmrs]?(?!\p{L})/gu, '%'],
     [/(?<!\p{L})Millimetern?(?!\p{L})/giu, 'mm'], [/(?<!\p{L})Zentimetern?(?!\p{L})/giu, 'cm'], [/(?<!\p{L})Millilitern?(?!\p{L})/giu, 'ml'],
@@ -106,6 +106,9 @@
     ['frisch', 'alt', '(?:e[nmrs]?)?'], ['auffällig', 'unauffällig'], ['innen', 'außen'], ['median', 'paramedian'], ['komplett|vollständig', 'inkomplett|unvollständig'], ['einseitig', 'beidseitig']
   ].map(([a, b, end = '\\p{L}*']) => [W('(?:' + a + ')', end), W('(?:' + b + ')', end)]);
 
+  // A model wrote "p.a." out as "anteroposterior (p.a.)": the counterpart counts here even if the right word stands beside it.
+  const PROJECTIONS = [/(?<!\p{L})(?:p\.\s?a\.|PA(?!\p{L})|postero-?anterior|posterior-anterior)\p{L}*/iu, /(?<!\p{L})(?:a\.\s?p\.|AP(?!\p{L})|antero-?posterior|anterior-posterior)\p{L}*/iu];
+
   const NUMBER_WORDS = { zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
   const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12 };
   const MONTHS = ['jan', 'feb', 'mär', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dez'];
@@ -145,7 +148,7 @@
   // Words without a clinical statement of their own: they come and go with every rephrasing.
   const NEUTRAL = new Set(('aber alle allem allen aller alles als also am an auch auf aus bei beim bereits bis bzw da dabei dabei damit dann daran das dass davon dazu dem den denen der deren des dessen die dies diese diesem diesen dieser dieses doch durch ein eine einem einen einer eines einmal entlang er erneut es etwa etwas für gegen gegenüber hat haben hier hierbei ihm ihr im in ins ist je jedoch jeweils kann können mit nach neben noch nun nur ob oder pro sehr sein seine seiner seit sich sie sind so sofern sowie sowohl teils über um und unter vom von vor war waren weiterhin weitere weiteren weiterer weiteres welche wenn werden wie wird wobei wurde wurden zeigen zeigt zu zudem zum zur zusätzlich zwischen ' +
     'and are as at been by for from has have in into is it its of on or that the their there these this to was were with which ' +
-    'abgrenzbar abgrenzen aktuell aktuelle angaben anhalt art aspekt auffindbar aufweisen aufweist ausdehnung befund befunde befindet befinden bereich besteht bestehen bezug breite darstellbar darstellen dargestellt darstellung deutlich durchmesser durchgeführt durchführung ebenfalls entsprechend entspricht ergibt ergeben erfolgt erfolgte erkennbar erkennen erscheint erscheinen findet finden folgt gabe gelegen gemessen gesamt gering geringe gesehen grenzen groß große großer großes größe größer größenbestimmung handelt hinblick höhe innerhalb insgesamt läsion läsionen projektion klein kleine kleiner kleinen kleines lage länge liegen liegend liegende liegt lokalisation lokalisiert lokalisierte maximal maximale messen messend messende messender messendes misst nachgewiesen nachweis nachweisbar nachweisbare nachweisbaren nachweisen patient patienten patientin präsentiert region seite seitig sichtbar sichtbare soweit stellt stelle struktur strukturen typisch untersuchung untersucht verabreicht verabreichung verwendet vorliegen vorliegend vorhanden weist zustand sonstige übrige übrigen restliche restlichen ' +
+    'strahlengang projektion abgrenzbar abgrenzen aktuell aktuelle angaben anhalt art aspekt auffindbar aufweisen aufweist ausdehnung befund befunde befindet befinden bereich besteht bestehen bezug breite darstellbar darstellen dargestellt darstellung deutlich durchmesser durchgeführt durchführung ebenfalls entsprechend entspricht ergibt ergeben erfolgt erfolgte erkennbar erkennen erscheint erscheinen findet finden folgt gabe gelegen gemessen gesamt gering geringe gesehen grenzen groß große großer großes größe größer größenbestimmung handelt hinblick höhe innerhalb insgesamt läsion läsionen projektion klein kleine kleiner kleinen kleines lage länge liegen liegend liegende liegt lokalisation lokalisiert lokalisierte maximal maximale messen messend messende messender messendes misst nachgewiesen nachweis nachweisbar nachweisbare nachweisbaren nachweisen patient patienten patientin präsentiert region seite seitig sichtbar sichtbare soweit stellt stelle struktur strukturen typisch untersuchung untersucht verabreicht verabreichung verwendet vorliegen vorliegend vorhanden weist zustand sonstige übrige übrigen restliche restlichen ' +
     'demonstrated evidence identified image measures measuring noted patient seen shows size visible visualized').split(' '));
 
   // Only German marks its nouns with a capital letter; in an English text every word with content counts.
@@ -343,6 +346,7 @@
         add('other', word(m1, has[0] ? a : b), word(m2, has[0] ? b : a));
       }
     }
+    for (const [own, other] of [PROJECTIONS, [...PROJECTIONS].reverse()]) if (own.test(m1) && !other.test(m1) && other.test(m2)) add('other', own.exec(m1)[0], other.exec(m2)[0]);
     // One finding more, less or replaced inside a sentence that is otherwise the same.
     const [w1, w2] = full.map(contentWords), done = new Set([...spelledOut(before, whole.revised), ...spelledOut(after, whole.original)]);
     const only = (list, others, small = false) => list.filter((w, i) => (small || w.noun || whole.english) && !done.has(w.stem) && !covered(w, others) && list.findIndex(x => x.stem === w.stem) === i);

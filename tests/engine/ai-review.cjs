@@ -45,6 +45,7 @@ const PAIRS = [
   ['course', '7 mm, zuvor 11 mm', 'Größenzunahme', 'Rundherd 7 mm, zuvor 11 mm.', 'Größenzunahme des Rundherds.', 'course'],
   ['course', '11 mm', 'Größenzunahme', 'Rundherd 11 mm, zuvor 7 mm.', 'Größenzunahme des Rundherds.', ''],
   ['course', 'mit zunehmendem Perifokalödem', 'leicht rückläufige', 'Blutung 38 mm, zuvor 41 mm, mit zunehmendem Perifokalödem.', 'Leicht rückläufige Blutung.', ''],
+  ['course', 'zuvor 41 mm', 'Zunehmendes Ödem', 'Blutung 38 mm, zuvor 41 mm, mit zunehmendem Perifokalödem.', 'Zunehmendes Ödem.', ''],
   ['course', 'VU', 'progredient', 'Rundherd 7 mm, VU vor 6 Monaten 7 mm.', 'Rundherd progredient.', 'course'],
   ['course', 'Rundherd', 'stabil', 'Rundherd 7 mm.', 'Rundherd stabil.', ''],
   ['course', 'schmaler als am Vortag', 'zunehmende Ventrikelweite', 'Seitenventrikel schmaler als am Vortag.', 'Zunehmende Ventrikelweite.', 'course'],
