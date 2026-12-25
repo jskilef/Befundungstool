@@ -44,6 +44,7 @@ const PAIRS = [
   // Course, also from two measurements
   ['course', '7 mm, zuvor 11 mm', 'Größenzunahme', 'Rundherd 7 mm, zuvor 11 mm.', 'Größenzunahme des Rundherds.', 'course'],
   ['course', '11 mm', 'Größenzunahme', 'Rundherd 11 mm, zuvor 7 mm.', 'Größenzunahme des Rundherds.', ''],
+  ['course', 'mit zunehmendem Perifokalödem', 'leicht rückläufige', 'Blutung 38 mm, zuvor 41 mm, mit zunehmendem Perifokalödem.', 'Leicht rückläufige Blutung.', ''],
   ['course', 'VU', 'progredient', 'Rundherd 7 mm, VU vor 6 Monaten 7 mm.', 'Rundherd progredient.', 'course'],
   ['course', 'Rundherd', 'stabil', 'Rundherd 7 mm.', 'Rundherd stabil.', ''],
   ['course', 'schmaler als am Vortag', 'zunehmende Ventrikelweite', 'Seitenventrikel schmaler als am Vortag.', 'Zunehmende Ventrikelweite.', 'course'],
@@ -54,6 +55,8 @@ const PAIRS = [
   // Places: only if the model says so and the words differ
   ['position', 'Mittellappen', 'Unterlappen', 'Konsolidierung im Mittellappen.', 'Pneumonie im Unterlappen.', 'position'],
   ['position', 'Segment VI', 'Segment V', 'Herd in Segment VI.', 'Herd in Segment V.', 'position'],
+  ['number', 'distalen Drittel über 7 cm', 'proximalen AFS (7 cm)', 'AFS im distalen Drittel über 7 cm verschlossen.', 'Verschluss der proximalen AFS (7 cm).', 'position'],
+  ['number', 'distalen Drittel', 'proximal', 'AFS im distalen Drittel verschlossen.', 'AFS proximal offen, distal verschlossen.', ''],
   ['position', 'Colon ascendens', 'Colon descendens', 'Blutung im Colon ascendens.', 'Blutung im Colon descendens.', 'position'],
   ['position', 'Oberlappen', 'Oberlappenpneumonie', 'Infiltrat im Oberlappen.', 'Oberlappenpneumonie.', ''],
   ['position', 'LWK 3', 'BWK 5', 'LWK 3 mit Einbruch der Grundplatte.', 'Pathologische Frakturen BWK 5 und LWK 3.', ''],
@@ -73,7 +76,7 @@ for (const [claim, a, b, A, B, kind] of PAIRS) assert.equal(confirm(claim, a, b,
 
 // ---- Typos: letters inside a word, nothing else
 const TYPOS = ['Unterlapen Unterlappen', 'Pleuraergus Pleuraerguss', 'Mediastium Mediastinum', 'retrokradial retrokardial', 'Verschatung Verschattung', 'Abszes Abszess', 'Knochen-Oedemm Knochenödem', 'ligamnet ligament'];
-const STYLE = ['kalkanearen Kalkanealen', 'terminalis terminales', 'rechten rechts', 'Befundes Befunds', 'grosser großer', 'Kontrastmittel-Aufnahme Kontrastmittelaufnahme', 'Rundherd Knoten', 'Hypodens hypodens', 'Coxarthrose Hüftgelenksarthrose', 'Coxarthrose Koxarthrose', 'Acetabulum Azetabulum', 'Haematom Hämatom', 'Frakturen Fraktur', 'degenerativ degenerative'];
+const STYLE = ['Arrosion Erosion', 'kalkanearen Kalkanealen', 'terminalis terminales', 'rechten rechts', 'Befundes Befunds', 'grosser großer', 'Kontrastmittel-Aufnahme Kontrastmittelaufnahme', 'Rundherd Knoten', 'Hypodens hypodens', 'Coxarthrose Hüftgelenksarthrose', 'Coxarthrose Koxarthrose', 'Acetabulum Azetabulum', 'Haematom Hämatom', 'Frakturen Fraktur', 'degenerativ degenerative'];
 for (const pair of TYPOS) assert(looksLikeTypo(...pair.split(' ')), pair);
 for (const pair of STYLE) assert(!looksLikeTypo(...pair.split(' ')), pair);
 assert(!looksLikeTypo('Unterlapen', 'Unterlappen (rechts)'), 'no explanations');

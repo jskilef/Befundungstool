@@ -76,7 +76,9 @@
   }
   // "LFTA" next to a written-out name: no rule can tell whether both mean the same place.
   const abbreviation = s => /^[A-ZÄÖÜ]{2,6}$/.test(s.trim());
-  const DIRECTIONS = ['medial', 'lateral', 'ventral', 'dorsal', 'kranial', 'kaudal', 'apikal', 'basal', 'proximal', 'distal'].map(w => new RegExp('(?<!\\p{L})' + w, 'iu'));
+  const OPPOSITES = [['medial', 'lateral'], ['ventral', 'dorsal'], ['kranial', 'kaudal'], ['apikal', 'basal'], ['proximal', 'distal']]
+    .map(pair => pair.map(w => new RegExp('(?<!\\p{L})' + w, 'iu')));
+  const DIRECTIONS = OPPOSITES.flat();
 
   // What a sentence excludes: "Höhenminderung ohne Ödem" excludes the edema only.
   function excluded(text) {
@@ -104,7 +106,8 @@
     },
     course(a, b, A, B) {
       const x = course(a) ?? course(A), y = course(b) ?? course(B);
-      return x !== null && y !== null && x !== y;
+      // "38 mm, zuvor 41 mm, mit zunehmendem Ödem" is smaller as well: silent if the whole sentences agree.
+      return x !== null && y !== null && x !== y && !(course(A) !== null && course(A) === course(B));
     },
     // "Geringe freie Flüssigkeit" and "Ausgeprägte freie Flüssigkeit"
     degree(a, b) {
@@ -112,6 +115,10 @@
       return (opposite(a, b) || opposite(b, a)) && related(a, b);
     },
     // Silent if the place of one sentence also stands somewhere in the other one ("LWK 3" in "BWK 5 und LWK 3").
+    // "distales Drittel" and "proximale AFS", whatever the model calls it
+    direction(a, b, A, B) {
+      return HOLDS.position(a, b, A, B) && related(A, B) && OPPOSITES.some(pair => [pair, [...pair].reverse()].some(([x, y]) => x.test(a) && y.test(b) && !y.test(A) && !x.test(B)));
+    },
     position(a, b, A = a, B = b) {
       if (abbreviation(a) !== abbreviation(b) || (NORMAL.test(a) && NORMAL.test(b))) return false;
       const shared = DIRECTIONS.some(d => d.test(a) && d.test(b));
@@ -129,7 +136,7 @@
     if (!quoted(b, B)) b = B;
     // "Innenmeniskus" and "Außenmeniskus" are sometimes called different sides.
     const kinds = [claim, 'side', 'number', 'course', 'degree', ...(claim === 'side' && !side(a) && !side(b) ? ['position'] : [])];
-    return kinds.find(kind => HOLDS[kind](a, b, A, B)) || '';
+    return kinds.find(kind => HOLDS[kind](a, b, A, B)) || (HOLDS.direction(a, b, A, B) ? 'position' : '');
   }
 
   // Edits between two words; swapped neighbours count as one.
@@ -158,7 +165,8 @@
     if (edits > 2 || edits > Math.ceil(a.length / 6)) return false;
     let same = 0;
     while (same < a.length && a[same] === b[same]) same++;
-    if (same < 4) return true;
+    // Near the beginning two changed letters are often another word ("Arrosion" -> "Erosion").
+    if (same < 4) return edits === 1;
     if (edits === 2) return same < Math.min(a.length, b.length) - 2;
     const longer = a.length > b.length ? a : b, doubled = a.length !== b.length && longer[same] === longer[same - 1];
     return doubled || ![a, b].every(w => ENDING.test(w.slice(same)));
