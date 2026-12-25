@@ -1,11 +1,12 @@
 /* "KI-Prüfung" panel: AI Review/Revise of the current report (decision D3).
-   Review shows notes. Revise shows a per-section diff with an editable draft; nothing reaches the
+   Review shows notes: many small questions whose answers are checked by fixed rules (review.js), or one request with the
+   user's own instructions. Revise shows a per-section diff with an editable draft; nothing reaches the
    editor until the user applies a section (replace / append), through the editor's own transfer path
    so frozen text, undo and draft saving keep working. Results remember their inputs and are marked
    outdated when the report changes. Report text is only sent when the user clicks Review/Revise/Test.
 
    bridge: { translate, notify, uiLanguage(), getSections(), getTemplate(), getAi(), setAi(ai),
-             apply(id, text, mode) -> { ok, message? }, confirm(text),
+             apply(id, text, mode) -> { ok, message? }, confirm(text), show({ sectionId, start, end }),
              contradictions(sections) -> notices of the copy check without open placeholders, [{ title, first, second? }]
                                          (none if that check is switched off) } */
 (function (root, factory) {
@@ -22,7 +23,7 @@
     'Connection': 'Verbindung', 'Provider': 'Anbieter', 'No AI': 'Keine KI', 'OpenAI': 'OpenAI', 'Google Gemini': 'Google Gemini',
     'Other OpenAI-compatible API': 'Andere OpenAI-kompatible API', 'Endpoint': 'Endpunkt', 'API key': 'API-Schlüssel', 'Model ID': 'Modell-ID',
     'Report language': 'Befundsprache', 'Same as original': 'Wie Original', 'German': 'Deutsch', 'English': 'Englisch',
-    'Test connection': 'Verbindung testen', 'Advanced settings': 'Erweiterte Einstellungen', 'Review prompt': 'Prompt für Prüfen',
+    'Test connection': 'Verbindung testen', 'Advanced settings': 'Erweiterte Einstellungen',
     'Revise prompt': 'Prompt für Überarbeiten', 'Reset': 'Zurücksetzen',
     'API keys are kept in memory only. Save an encrypted configuration file to keep them.': 'API-Schlüssel bleiben nur im Arbeitsspeicher. Zum Aufbewahren eine verschlüsselte Konfigurationsdatei speichern.',
     'No AI provider selected. Nothing is sent.': 'Keine KI ausgewählt. Es wird nichts gesendet.',
@@ -153,6 +154,45 @@
     'Revision complete. No text changes proposed.': 'Überarbeitung abgeschlossen. Keine Textänderungen vorgeschlagen.'
   });
 
+  Object.assign(DE, {
+    'Own instructions for Review (optional)': 'Eigene Anweisungen für Prüfen (optional)',
+    'Leave this empty for the built-in check: the model gets many small questions, and fixed rules check every answer. Your own instructions replace it by a single request, which usually gives more wrong notes.': 'Leer lassen für die eingebaute Prüfung: Das Modell bekommt viele kleine Fragen, und feste Regeln prüfen jede Antwort. Eigene Anweisungen ersetzen sie durch eine einzige Anfrage, dabei entstehen meist mehr falsche Hinweise.',
+    'Remove your own instructions for Review?': 'Eigene Anweisungen für Prüfen entfernen?',
+    'Assigning the sentences': 'Sätze werden zugeordnet', 'Comparing findings and impression': 'Befund und Beurteilung werden verglichen',
+    'Looking for typos': 'Tippfehler werden gesucht', 'Checking the spelling': 'Schreibweise wird geprüft',
+    'Spelling': 'Rechtschreibung', 'Normal and abnormal': 'Unauffällig und krankhaft', 'Different degree': 'Ausprägung verschieden',
+    'Compared with the findings:': 'Mit dem Befund verglichen:', 'statement of the impression': 'Aussage der Beurteilung', 'statements of the impression': 'Aussagen der Beurteilung',
+    'Only the spelling was checked: this needs findings and an impression.': 'Nur die Rechtschreibung wurde geprüft: Für den Vergleich braucht es Befund und Beurteilung.',
+    'unusable answers of the model were left out.': 'unbrauchbare Antworten des Modells wurden ausgelassen.',
+    'unusable answer of the model was left out.': 'unbrauchbare Antwort des Modells wurde ausgelassen.'
+  });
+
+  Object.assign(DE, {
+    'Draft impression': 'Beurteilung entwerfen',
+    'Draft of the impression': 'Entwurf der Beurteilung',
+    'Drafting…': 'Wird entworfen…',
+    'Enter findings first: the draft is written from them.': 'Zuerst einen Befund eingeben: Daraus entsteht der Entwurf.',
+    'Draft complete. Compare it with the findings before applying it.': 'Entwurf fertig. Vor der Übernahme mit dem Befund vergleichen.',
+    'Draft changed during generation. Your edits were kept; run the draft again.': 'Der Entwurf wurde während der Erzeugung bearbeitet. Ihre Änderungen bleiben erhalten; den Entwurf erneut starten.',
+    'Written by the model from the findings. Fixed rules compared every line with the sentences below it.': 'Vom Modell aus dem Befund geschrieben. Feste Regeln haben jede Zeile mit den Sätzen darunter verglichen.',
+    'Not covered by these sentences:': 'Nicht durch diese Sätze belegt:', 'findings:': 'Befund:', 'the word': 'das Wort', 'the words': 'die Wörter', 'in another sentence': 'aus einem anderen Satz', 'Diagnosis': 'Diagnose',
+    'excluded or normal': 'als ausgeschlossen oder unauffällig beschrieben', 'present, but excluded or normal in the findings': 'als vorhanden beschrieben, im Befund ausgeschlossen oder unauffällig',
+    'suspicion': 'Vermutung', 'certain, but only suspected in the findings': 'als sicher beschrieben, im Befund nur vermutet',
+    'No sentence of the findings named': 'Kein Satz des Befunds angegeben', 'Changed by you': 'Von Ihnen geändert',
+    'Not mentioned in the draft:': 'Im Entwurf nicht erwähnt:',
+    'The draft says something that the findings do not say:': 'Der Entwurf enthält Angaben, die so nicht im Befund stehen:',
+    'Replace': 'Ersetzen', 'Edit draft': 'Entwurf bearbeiten'
+  });
+
+  // Titles of the notes; the same words as in the notices of the copy check.
+  const CONFLICT_TITLES = {
+    side: 'Different sides', number: 'Different measurements', position: 'Different location',
+    negation: 'Present and excluded', normal: 'Normal and abnormal', course: 'Different course', degree: 'Different degree'
+  };
+  const REVIEW_STEPS = { match: 'Assigning the sentences', compare: 'Comparing findings and impression', words: 'Looking for typos', spelling: 'Checking the spelling' };
+  // Cloud services answer several small questions at once; a model on this computer takes them one by one.
+  const PARALLEL = { openai: 4, gemini: 4 };
+
   const REQUEST_TIMEOUT_MS = 180000;
   const LOCAL_TIMEOUT_MS = 1200000;
   const TEST_TIMEOUT_MS = 30000;
@@ -162,7 +202,7 @@
   // hosts: { actions, banner, settings, notes, chip }. Inline suggestions go into bridge.sectionHost(id).
   function mount(hosts, bridge) {
     const t = key => bridge.translate(key);
-    const Providers = root.AiProviders, Contract = root.AiContract, Diff = root.AiDiff, Facts = root.AiFacts, Local = root.AiLocal;
+    const Providers = root.AiProviders, Contract = root.AiContract, Review = root.AiReview, Draft = root.AiDraft, Diff = root.AiDiff, Facts = root.AiFacts, Local = root.AiLocal;
     const isLocal = provider => Local.LOCAL_PROVIDERS.includes(provider);
     // GGUF files run in the browser through llama.cpp (wllama); like the other browser modes, nothing leaves the device.
     const isOnDevice = provider => isLocal(provider) || provider === 'gguf';
@@ -207,6 +247,7 @@
       revisePrompt: node('textarea', { id: 'aiRevisePrompt', rows: '6', maxlength: String(Contract.MAX_PROMPT) }),
       review: node('button', { id: 'aiReview', type: 'button', text: 'Review' }),
       revise: node('button', { id: 'aiRevise', type: 'button', class: 'primary', text: 'Revise' }),
+      draft: node('button', { id: 'aiDraft', type: 'button', text: 'Draft impression' }),
       cancel: node('button', { id: 'aiCancel', type: 'button', disabled: true, text: 'Cancel' }),
       test: node('button', { id: 'aiTest', type: 'button', text: 'Test connection' }),
       destination: node('p', { id: 'aiDestination', class: 'ai-destination' }),
@@ -219,9 +260,9 @@
       apiRows: null
     };
     ui.rawBox = node('details', { id: 'aiRawBox', hidden: true }, [node('summary', { text: 'Raw model response' }), ui.raw]);
-    const resetButton = which => {
+    const resetButton = (question, prompt, standard) => {
       const b = node('button', { type: 'button', class: 'ai-reset', text: 'Reset' });
-      b.onclick = () => { if (bridge.confirm(t('Reset this prompt to its default?'))) { ui[which + 'Prompt'].value = Contract.defaultPrompts(promptLanguage())[which]; readForm(); } };
+      b.onclick = () => { if (bridge.confirm(t(question))) { prompt.value = standard(); readForm(); } };
       return b;
     };
     ui.keyField = field('API key', ui.key);
@@ -257,8 +298,10 @@
       ui.coresHint, ui.test,
       node('details', { id: 'aiAdvanced' }, [
         node('summary', { text: 'Advanced settings' }),
-        field('Review prompt', ui.reviewPrompt), resetButton('review'),
-        field('Revise prompt', ui.revisePrompt), resetButton('revise')
+        field('Own instructions for Review (optional)', ui.reviewPrompt),
+        node('p', { class: 'hint', text: 'Leave this empty for the built-in check: the model gets many small questions, and fixed rules check every answer. Your own instructions replace it by a single request, which usually gives more wrong notes.' }),
+        resetButton('Remove your own instructions for Review?', ui.reviewPrompt, () => ''),
+        field('Revise prompt', ui.revisePrompt), resetButton('Reset this prompt to its default?', ui.revisePrompt, () => Contract.defaultPrompts(promptLanguage()).revise)
       ])
     ]);
     // Workflow controls live in the report toolbar; setup lives in the settings sheet; notes in the side tab.
@@ -267,7 +310,7 @@
     ui.clear = node('button', { id: 'aiClear', type: 'button', class: 'ai-clear', text: 'Close AI results', hidden: true });
     ui.banner = node('div', { id: 'aiBanner', class: 'ai-banner ai-panel' }, [ui.destination, ui.status, ui.step, ui.clear, ui.rawBox]);
     hosts.settings.replaceChildren(connection);
-    hosts.actions.replaceChildren(node('div', { class: 'ai-actions', id: 'aiActions' }, [ui.setup, ui.review, ui.revise, ui.cancel]));
+    hosts.actions.replaceChildren(node('div', { class: 'ai-actions', id: 'aiActions' }, [ui.setup, ui.review, ui.draft, ui.revise, ui.cancel]));
     hosts.banner.replaceChildren(ui.banner);
     hosts.notes.replaceChildren(node('div', { class: 'ai-panel' }, [ui.notes]));
     hosts.chip.replaceChildren(ui.chip);
@@ -288,12 +331,13 @@
     const ggufRunner = Gguf.createRunner({ onProgress: (key, suffix = '') => {
       ggufProgress = { key, suffix };
       ui.ggufProgress.textContent = t(key) + suffix;
-      if (busy) ui.step.textContent = t(key) + suffix;
+      if (busy) ui.step.textContent = stage && key === 'Generating locally…' ? stage : t(key) + suffix;
     } });
+    let stage = ''; // which question of the check in steps is running
     function showStep({ read, total, written, perSecond }) {
-      ui.step.textContent = total
+      ui.step.textContent = (stage && stage + ' · ') + (total
         ? t('Reading the report') + ': ' + Math.round(100 * read / total) + ' %'
-        : t('Writing the answer') + ': ' + written + ' ' + t('tokens') + (perSecond ? ' (' + Math.round(perSecond) + '/s)' : '');
+        : t('Writing the answer') + ': ' + written + ' ' + t('tokens') + (perSecond ? ' (' + Math.round(perSecond) + '/s)' : ''));
     }
     const ggufKey = () => { const f = ggufRunner.file; return f ? [f.name, f.size, f.lastModified].join(':') : ''; };
     function setGgufStatus(key, suffix = '', error = false) {
@@ -339,9 +383,9 @@
       }
       ui.dtype.value = settings.customModelDtype || 'q8';
       ui.language.value = settings.reportLanguage;
-      const defaults = Contract.defaultPrompts(promptLanguage());
-      ui.reviewPrompt.value = settings.prompts?.review || defaults.review;
-      ui.revisePrompt.value = settings.prompts?.revise || defaults.revise;
+      const own = settings.prompts?.review || '';
+      ui.reviewPrompt.value = Contract.isDefaultPrompt('review', own) ? '' : own;
+      ui.revisePrompt.value = settings.prompts?.revise || Contract.defaultPrompts(promptLanguage()).revise;
       credentialOrigin = originOf(ui.endpoint.value);
       syncControls();
     }
@@ -354,9 +398,10 @@
       if (provider !== 'none') settings.profiles[provider] = currentProfile(provider);
       settings.customModelDtype = ui.dtype.value;
       syncDefaultPrompts();
-      const prompts = { review: ui.reviewPrompt.value, revise: ui.revisePrompt.value };
+      // The stored form always has both prompts; the unchanged one for Review stands for the check in steps.
+      const prompts = { review: ownReview() || Contract.defaultPrompts(promptLanguage()).review, revise: ui.revisePrompt.value };
       if (Contract.isDefaultPrompt('review', prompts.review) && Contract.isDefaultPrompt('revise', prompts.revise)) delete settings.prompts;
-      else if (prompts.review.trim() && prompts.revise.trim()) settings.prompts = prompts;
+      else if (prompts.revise.trim()) settings.prompts = prompts;
       bridge.setAi(clone(settings));
       syncControls();
       refresh();
@@ -368,11 +413,12 @@
       return settings.reportLanguage === 'German' ? 'de' : settings.reportLanguage === 'English' ? 'en' : bridge.uiLanguage() === 'de' ? 'de' : 'en';
     }
     function syncDefaultPrompts() {
-      const defaults = Contract.defaultPrompts(promptLanguage());
-      for (const which of ['review', 'revise']) {
-        const area = ui[which + 'Prompt'];
-        if (Contract.isDefaultPrompt(which, area.value)) area.value = defaults[which];
-      }
+      if (Contract.isDefaultPrompt('revise', ui.revisePrompt.value)) ui.revisePrompt.value = Contract.defaultPrompts(promptLanguage()).revise;
+    }
+    // The user's own instructions for Review; empty: the check in steps.
+    function ownReview() {
+      const text = ui.reviewPrompt.value;
+      return text.trim() && !Contract.isDefaultPrompt('review', text) ? text : '';
     }
 
     function syncControls() {
@@ -399,13 +445,18 @@
       ui.download.hidden = !page;
       if (page) ui.download.href = page;
       ui.test.disabled = none || !!busy;
-      for (const b of [ui.review, ui.revise]) { b.hidden = none; b.disabled = !!busy; }
+      for (const b of [ui.review, ui.revise, ui.draft]) { b.hidden = none; b.disabled = !!busy; }
+      syncDraft();
       ui.setup.hidden = !none;
       ui.cancel.hidden = !busy;
       renderDestination();
       renderChip();
       ui.banner.hidden = none && !statusMessage.key;
     }
+
+    // A draft needs a section of its own for the impression.
+    const impressionSection = () => bridge.getSections().find(s => root.ReportCheck.role(s) === 'impression');
+    function syncDraft() { ui.draft.hidden = ui.provider.value === 'none' || !impressionSection(); }
 
     const PROVIDER_NAMES = { openai: 'OpenAI', gemini: 'Gemini', compatible: 'API', lmstudio: 'LM Studio', webllm: 'on this device', wasm: 'on this device', gguf: 'on this device' };
     function renderChip() {
@@ -505,9 +556,12 @@
     function prepareGguf() {
       if (settings.provider !== 'gguf' || !ggufRunner.file || busy) return;
       const start = Contract.userInput({ sections: [], template: bridge.getTemplate(), reportLanguage: settings.reportLanguage }).slice(0, -2);
-      const prompts = ['review', 'revise'].filter(mode => ui[mode + 'Prompt'].value.trim())
-        .map(mode => [{ role: 'system', content: systemPrompt(mode, ui[mode + 'Prompt'].value, 'gguf') }, { role: 'user', content: start }]);
-      ggufRunner.prepare(prompts);
+      const prompt = (mode, text) => [{ role: 'system', content: systemPrompt(mode, text, 'gguf') }, { role: 'user', content: start }];
+      ggufRunner.prepare([
+        ...(ui.revisePrompt.value.trim() ? [prompt('revise', ui.revisePrompt.value)] : []),
+        ...(ownReview() ? [prompt('review', ownReview())] : Review.instructions(promptLanguage()).map(content => [{ role: 'system', content }, { role: 'user', content: '' }])),
+        [{ role: 'system', content: Draft.instructions(promptLanguage()) }, { role: 'user', content: '' }]
+      ]);
     }
     // Saves the outgoing provider's fields before switching.
     function readFormFor(provider) {
@@ -582,8 +636,9 @@
 
     // ---- Results ----------------------------------------------------------
     let busy = null;               // AbortController of the running request
-    let notes = null;              // { snapshot, issues, rules, changes, time }; rules: contradictions found by fixed rules
+    let notes = null;              // { snapshot, issues, rules, changes, checked?, time }; rules: contradictions found by fixed rules
     let revision = null;           // { snapshot, time, sections: [{ id, label, original, protected, proposed, tidied, facts, applied, discarded, el }] }
+                                   // a draft of the impression is a revision with one section and `lines`: [{ text, sources }]
     let notesFailed = false, revisionFailed = false, draftEditedDuringRequest = false;
 
     function snapshot(mode) {
@@ -597,11 +652,12 @@
         provider: settings.provider,
         endpoint: settings.provider === 'none' ? '' : profileFor(settings.provider).endpoint,
         model: settings.provider === 'none' ? '' : profileFor(settings.provider).model,
-        prompt: mode === 'review' ? ui.reviewPrompt.value : ui.revisePrompt.value,
+        prompt: mode === 'draft' ? 'draft:' + promptLanguage() : mode === 'review' ? ownReview() || 'steps:' + promptLanguage() : ui.revisePrompt.value,
         modelFiles: settings.provider === 'gguf' ? ggufKey() : runner.bundle && runner.bundle.model === profileFor(settings.provider).model ? runner.bundle.revision : 0
       };
     }
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     /* A result is current only while the complete request input is unchanged: every section, frozen
        text, template, language, connection, model and prompt (the model saw all sent sections, so an edit
        elsewhere can invalidate a suggestion; sections switched off for AI count only by that switch). Sections changed by applying a suggestion from the same
@@ -631,6 +687,7 @@
       ui.notes.append(node('h3', { text: 'Review notes' }));
       const provenance = node('p', { class: 'hint ai-provenance' });
       ui.notes.append(provenance);
+      if (notes.checked) { const p = node('p', { class: 'hint ai-checked' }); p.textContent = checkedText(notes.checked); ui.notes.append(p); }
       if (!notes.issues.length) ui.notes.append(node('p', { class: 'hint', text: 'The model flagged no potential inconsistencies. This does not establish clinical correctness.' }));
       for (const issue of issues) {
         const item = node('button', { type: 'button', class: 'ai-issue' });
@@ -638,7 +695,7 @@
         heading.textContent = issue.category + (issue.section ? ' · ' + labels[issue.section] : '');
         item.append(heading, document.createTextNode(issue.detail));
         item.disabled = !issue.section;
-        item.onclick = () => issue.section && bridge.focusSection(issue.section);
+        item.onclick = () => issue.section && showIssue(issue);
         ui.notes.append(item);
         if (issue.section) {
           const inline = node('div', { class: 'ai-inline-note', role: 'note' });
@@ -656,10 +713,26 @@
       }
     }
 
-    // A contradiction found by the fixed rules of the copy check (src/core/check-panel.js), shown like a note.
-    function ruleIssue({ title, first, second }) {
+    // Two places of the report: label, quote, label, quote. The note leads to the first one.
+    function pairIssue(category, first, second) {
       const label = id => bridge.getSections().find(s => s.id === id)?.label || id;
-      return { category: t(title) + ' (' + t('Fixed rule, no AI') + ')', section: first.sectionId, detail: [first, second].filter(Boolean).map(p => label(p.sectionId) + ': „' + p.text + '“').join(' – ') };
+      return { category, section: first.sectionId, spot: first, detail: [first, second].filter(Boolean).map(p => label(p.sectionId) + ': „' + p.text + '“').join(' – ') };
+    }
+    // A contradiction found by the fixed rules of the copy check (src/core/check-panel.js), shown like a note.
+    const ruleIssue = ({ title, first, second }) => pairIssue(t(title) + ' (' + t('Fixed rule, no AI') + ')', first, second);
+
+    // Jumps to the words of a note. After an edit they may stand elsewhere, or no longer at all.
+    function showIssue({ section, spot }) {
+      const text = bridge.getSections().find(s => s.id === section)?.text ?? '';
+      const at = !spot ? -1 : text.startsWith(spot.text, spot.start) ? spot.start : text.indexOf(spot.text);
+      if (at < 0) bridge.focusSection(section);
+      else bridge.show({ sectionId: section, start: at, end: at + spot.text.length });
+    }
+    function checkedText({ statements, unusable }) {
+      const scope = statements
+        ? t('Compared with the findings:') + ' ' + statements + ' ' + t(statements === 1 ? 'statement of the impression' : 'statements of the impression') + '.'
+        : t('Only the spelling was checked: this needs findings and an impression.');
+      return scope + (unusable ? ' ' + unusable + ' ' + t(unusable === 1 ? 'unusable answer of the model was left out.' : 'unusable answers of the model were left out.') : '');
     }
 
     function renderDiff(target, before, after) {
@@ -693,17 +766,59 @@
       return lines;
     }
 
+    /* A drafted impression: each line with the sentences of the findings it rests on, what the fixed rules did not find
+       there, and what the draft leaves out. A click on a sentence shows it in the report. */
+    function markText({ kind, before, after, swapped, says }) {
+      const quoted = text => '„' + text + '“', side = text => t(text.includes('+') ? 'right and left' : text || 'none');
+      const instead = text => ' (' + t('findings:') + ' ' + text + ')';
+      if (swapped) return t(kind === 'side' ? 'Sides assigned differently' : 'Numbers assigned differently');
+      if (kind === 'number') return after;
+      if (kind === 'side') return side(after) + instead(side(before));
+      if (kind === 'negation') return t(says ? 'excluded or normal' : 'present, but excluded or normal in the findings');
+      if (kind === 'certainty') return t(says ? 'suspicion' : 'certain, but only suspected in the findings');
+      if (kind === 'added' || kind === 'elsewhere') return t(after.includes(', ') ? 'the words' : 'the word') + ' ' + quoted(after) + (kind === 'elsewhere' ? ' (' + t('in another sentence') + ')' : '');
+      if (kind === 'diagnosis') return t('Diagnosis') + ' ' + quoted(after);
+      return quoted(after) + instead(quoted(before));
+    }
+    // A word that is new or stands in another sentence is often only another way to say it.
+    const HARD_MARK = mark => mark.kind !== 'added' && mark.kind !== 'elsewhere';
+    function renderDraftLines(target, section, text) {
+      const { rows, left } = Draft.check(text, section.lines, section.basis);
+      const source = s => {
+        const b = node('button', { type: 'button', class: 'ai-source' });
+        b.textContent = '„' + s.said + '“';
+        b.onclick = () => showIssue({ section: s.sectionId, spot: s });
+        return b;
+      };
+      const marks = list => {
+        const p = node('p', { class: list.some(HARD_MARK) ? 'ai-warning' : 'hint' });
+        p.textContent = t('Not covered by these sentences:') + ' ' + list.map(markText).join(' · ');
+        return p;
+      };
+      const items = rows.map(row => {
+        const line = node('p', { class: 'ai-draft-line' });
+        line.textContent = row.text;
+        const known = section.lines.some(l => l.text === row.text);
+        const basis = row.sources.length ? row.sources.map(source) : [node('span', { class: 'hint', text: known ? 'No sentence of the findings named' : 'Changed by you' })];
+        return node('li', {}, [line, node('div', { class: 'ai-sources' }, basis), ...(row.marks.length ? [marks(row.marks)] : [])]);
+      });
+      target.replaceChildren(node('ul', { class: 'ai-draft-lines' }, items),
+        ...(left.length ? [node('div', { class: 'ai-left' }, [node('p', { class: 'hint', text: 'Not mentioned in the draft:' }), ...left.map(source)])] : []));
+      return rows.flatMap(row => row.marks);
+    }
+
     // Suggestions appear directly under the section they change, as a diff with explicit actions.
     function renderRevision() {
       inlineCards.forEach(n => n.remove());
       inlineCards = [];
       if (!revision) return;
-      for (const s of revision.sections.filter(x => x.proposed !== x.original)) {
-        const diff = node('div', { class: 'diff-body' });
+      for (const s of revision.sections.filter(x => x.lines || x.proposed !== x.original)) {
+        const diff = node('div', { class: s.lines ? 'ai-draft-body' : 'diff-body' });
         const draft = node('textarea', { class: 'ai-draft', rows: '4', 'data-section': s.id, 'aria-label': s.label });
         draft.value = s.proposed;
-        draft.addEventListener('input', () => { if (busy) draftEditedDuringRequest = true; renderDiff(diff, s.original, draft.value); renderFacts(); });
-        const draftField = field('Edit suggestion', draft);
+        const renderText = () => { if (s.lines) renderDraftLines(diff, s, draft.value); else renderDiff(diff, s.original, draft.value); };
+        draft.addEventListener('input', () => { if (busy) draftEditedDuringRequest = true; renderText(); renderFacts(); });
+        const draftField = field(s.lines ? 'Edit draft' : 'Edit suggestion', draft);
         draftField.hidden = true;
         const state = node('span', { class: 'ai-section-state' });
         const frozenWarning = node('p', { class: 'ai-warning', text: 'The AI changed frozen text in this section. Check it before applying.', hidden: s.protectedOk });
@@ -716,8 +831,8 @@
         };
         const tidied = node('p', { class: 'hint ai-tidied', text: 'Formatting or a title added by the model was removed.', hidden: !s.tidied });
         const buttons = node('div', { class: 'ai-section-actions' }, [
-          node('button', { type: 'button', class: 'primary', 'data-apply': 'replace', text: 'Apply' }),
-          node('button', { type: 'button', 'data-apply': 'append', text: 'Append' }),
+          node('button', { type: 'button', class: 'primary', 'data-apply': 'replace', text: s.lines && s.original.trim() ? 'Replace' : 'Apply' }),
+          ...(s.lines && !s.original.trim() ? [] : [node('button', { type: 'button', 'data-apply': 'append', text: 'Append' })]),
           node('button', { type: 'button', 'data-action': 'edit', text: 'Edit' }),
           node('button', { type: 'button', 'data-apply': 'discard', text: 'Discard' })
         ]);
@@ -726,9 +841,10 @@
           if (button?.dataset.action === 'edit') { draftField.hidden = !draftField.hidden; if (!draftField.hidden) draft.focus(); return; }
           if (button?.dataset.apply) applySection(s, button.dataset.apply, draft.value);
         };
-        const head = node('div', { class: 'ai-section-head' }, [node('span', { class: 'ai-label', text: 'AI suggestion' }), state]);
-        const card = node('section', { class: 'ai-section', 'data-section': s.id, 'aria-label': s.label }, [head, frozenWarning, headingWarning, factWarning, diff, tidied, draftField, buttons]);
-        renderDiff(diff, s.original, s.proposed);
+        const head = node('div', { class: 'ai-section-head' }, [node('span', { class: 'ai-label', text: s.lines ? 'Draft of the impression' : 'AI suggestion' }), state]);
+        const about = s.lines ? [node('p', { class: 'hint', text: 'Written by the model from the findings. Fixed rules compared every line with the sentences below it.' })] : [];
+        const card = node('section', { class: 'ai-section', 'data-section': s.id, 'aria-label': s.label }, [head, ...about, frozenWarning, headingWarning, factWarning, diff, tidied, draftField, buttons]);
+        renderText();
         renderFacts();
         s.el = { card, state, buttons, draft };
         bridge.sectionHost(s.id).append(card);
@@ -742,10 +858,12 @@
       if (mode === 'discard') { section.discarded = true; removeCard(section); return; }
       const reasons = [];
       if (sectionStale(section) || revisionFailed) reasons.push(t('This result is outdated or the latest request failed.'));
-      if (!Contract.protectedIntact(section.protected, text)) reasons.push(t('The AI changed frozen text in this section.'));
-      if (!Contract.headingsIntact(section.original, text)) reasons.push(t('The AI removed, reordered or merged headings in this section.'));
+      if (!section.lines && !Contract.protectedIntact(section.protected, text)) reasons.push(t('The AI changed frozen text in this section.'));
+      if (!section.lines && !Contract.headingsIntact(section.original, text)) reasons.push(t('The AI removed, reordered or merged headings in this section.'));
       // Appending leaves the original in place, so nothing goes missing.
       const facts = changedFacts(section, text).filter(c => mode !== 'append' || c.after);
+      const invented = section.lines ? Draft.check(text, section.lines, section.basis).rows.flatMap(row => row.marks).filter(HARD_MARK) : [];
+      if (invented.length) reasons.push([t('The draft says something that the findings do not say:'), ...invented.slice(0, MAX_FACTS).map(mark => '– ' + markText(mark))].join('\n'));
       if (facts.length) reasons.push([t('The AI changed what the report says:'), ...factLines(facts).map(line => '– ' + line)].join('\n'));
       if (reasons.length && !bridge.confirm(reasons.join('\n\n') + '\n\n' + t('Apply anyway?'))) return;
       const result = bridge.apply(section.id, text, mode);
@@ -768,6 +886,7 @@
 
     // Cheap update of outdated/provenance labels; called on every editor change.
     function refresh() {
+      syncDraft();
       const provenance = ui.notes.querySelector('.ai-provenance');
       if (provenance && notes) {
         const stale = resultStale(notes);
@@ -806,40 +925,91 @@
     // Small CPU models follow the JSON contract more reliably with an example (as in Report Studio).
     const systemPrompt = (mode, prompt, provider) => Contract.systemPrompt(mode, prompt, bridge.uiLanguage(), { example: provider === 'wasm', promptLanguage: promptLanguage() });
 
+    // One request with the whole report: Revise, and Review with the user's own instructions.
+    async function askOnce(mode, prompt, sections, template, connection, signal) {
+      const { provider } = connection;
+      const input = Contract.userInput({ sections, template, reportLanguage: settings.reportLanguage });
+      const text = await send(connection, { system: systemPrompt(mode, prompt, provider), input, grammar: provider === 'gguf' && Contract.responseGrammar(mode, { sections }), schema: Contract.responseSchema(mode, { sections }), maxTokens: Contract.outputTokens(mode, sections) }, signal);
+      try {
+        return Contract.parse(text, mode, sections.map(s => s.id));
+      } catch {
+        throw Object.assign(new Error('The model did not return valid structured output. No result was accepted.'), { answer: text });
+      }
+    }
+    /* Review in small steps (review.js). What a fixed rule of the copy check has already found is not repeated.
+       renew: every question gets the full time again. */
+    async function askInSteps(sections, rules, connection, signal, renew) {
+      const { conflicts, typos, ...checked } = await Review.run(sections, {
+        language: promptLanguage(), parallel: PARALLEL[connection.provider] || 1,
+        onStep: ({ step, index, count }) => { stage = t(REVIEW_STEPS[step]) + (count > 1 ? ' (' + index + '/' + count + ')' : ''); ui.step.textContent = stage; },
+        ask: question => { renew(); return send(connection, { ...question, temperature: 0 }, signal); }
+      });
+      const overlap = (a, b) => a?.sectionId === b.sectionId && a.start < b.end && b.start < a.end;
+      const known = c => rules.some(r => [c.first, c.second].every(place => overlap(r.first, place) || overlap(r.second, place)));
+      return {
+        checked, changes: [],
+        issues: [
+          ...conflicts.filter(c => !known(c)).map(c => pairIssue(t(CONFLICT_TITLES[c.kind]), c.first, c.second)),
+          ...typos.map(({ first, right }) => ({ category: t('Spelling'), section: first.sectionId, spot: first, detail: '„' + first.text + '“ → „' + right + '“' }))
+        ]
+      };
+    }
+
+    // Draft of the impression (draft.js): one request with the sent sections except the impression itself.
+    async function askDraft(target, basis, template, connection, signal) {
+      const question = Draft.question(basis, { language: promptLanguage(), style: template.style });
+      const text = await send(connection, { ...question, temperature: 0 }, signal), lines = question.read(text);
+      if (!lines) throw Object.assign(new Error('The model did not return valid structured output. No result was accepted.'), { answer: text });
+      return { id: target.id, label: target.label, original: target.text, protected: target.protected, proposed: lines.map(l => l.text).join('\n'), lines, basis, tidied: false, facts: [], protectedOk: true, headingsOk: true, applied: false, discarded: false, el: null };
+    }
+
     async function runAction(mode) {
       if (busy) return;
       const before = snapshot(mode);
       // Empty sections are not sent: models tend to invent content for them (seen with local fine-tunes).
       // Sections the user switched off for AI ("Nicht an KI") are never sent either.
-      const filled = bridge.getSections().filter(s => s.text.trim());
+      const target = mode === 'draft' ? impressionSection() : null;
+      const filled = bridge.getSections().filter(s => s.text.trim() && s.id !== target?.id);
       const sections = filled.filter(s => s.ai !== false);
       const skipped = filled.length - sections.length;
+      if (target && !Draft.question(sections)) { setStatus(filled.length && !sections.length ? 'All sections with text are switched off for AI. Nothing was sent.' : 'Enter findings first: the draft is written from them.', true); return; }
       if (!sections.length) { setStatus(skipped ? 'All sections with text are switched off for AI. Nothing was sent.' : 'Enter a report first.', true); return; }
       ui.rawBox.hidden = true;
       ui.raw.textContent = '';
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), isOnDevice(settings.provider) ? LOCAL_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
+      let timer = 0;
+      const renew = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => controller.abort(), isOnDevice(settings.provider) ? LOCAL_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
+      };
+      renew();
       draftEditedDuringRequest = false;
       setBusy(controller);
-      setStatus(mode === 'review' ? 'Reviewing…' : 'Revising…');
+      setStatus({ review: 'Reviewing…', revise: 'Revising…', draft: 'Drafting…' }[mode]);
       try {
-        const { provider, endpoint, key, model } = connectionParts();
-        const system = systemPrompt(mode, before.prompt, provider);
-        const input = Contract.userInput({ sections, template: before.template, reportLanguage: settings.reportLanguage });
-        const data = await send(provider, endpoint, key, model, system, input, controller.signal, provider === 'gguf' ? Contract.responseGrammar(mode, { sections }) : Contract.responseSchema(mode, { sections }), Contract.outputTokens(mode, sections));
-        const text = Providers.responseText(data, isOnDevice(provider) ? 'compatible' : provider);
-        let parsed;
-        try {
-          parsed = Contract.parse(text, mode, sections.map(s => s.id));
-        } catch {
-          ui.raw.textContent = text.slice(0, RAW_LIMIT);
-          ui.rawBox.hidden = false;
-          throw new Error('The model did not return valid structured output. No result was accepted.');
+        const connection = connectionParts();
+        if (target) {
+          const section = await askDraft(target, sections, before.template, connection, controller.signal);
+          if (draftEditedDuringRequest) throw new Error('Draft changed during generation. Your edits were kept; run the draft again.');
+          revision = { snapshot: before, expected: new Map(), time: now(), sections: [section] };
+          revisionFailed = false;
+          renderRevision();
+          syncClear();
+          const changed = !same(before, snapshot(mode));
+          setStatus(changed ? 'Inputs changed during the request. Run the action again.' : 'Draft complete. Compare it with the findings before applying it.', changed,
+            skipped ? ' · ' + skipped + ' ' + t(skipped === 1 ? 'section not sent' : 'sections not sent') : '');
+          bridge.focusSection(target.id, { scrollOnly: true });
+          return;
         }
+        const rules = bridge.contradictions(filled);
+        const inSteps = mode === 'review' && !ownReview();
+        const parsed = inSteps
+          ? await askInSteps(sections, rules, connection, controller.signal, renew)
+          : await askOnce(mode, before.prompt, sections, before.template, connection, controller.signal);
         if (mode === 'revise' && draftEditedDuringRequest) throw new Error('Draft changed during generation. Your edits were kept; run Revise again.');
-        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const time = now();
         const expected = new Map();
-        notes = { snapshot: before, expected, issues: parsed.issues, rules: bridge.contradictions(filled), changes: parsed.changes, time };
+        notes = { snapshot: before, expected, issues: parsed.issues, rules, changes: parsed.changes, checked: parsed.checked, time };
         notesFailed = false;
         if (mode === 'revise') {
           const proposals = new Map(parsed.sections.map(s => [s.id, s.text]));
@@ -865,18 +1035,21 @@
           (skipped ? ' · ' + skipped + ' ' + t(skipped === 1 ? 'section not sent' : 'sections not sent') : ''));
         if (proposals) bridge.focusSection(revision.sections.find(s => s.proposed !== s.original).id, { scrollOnly: true });
       } catch (error) {
-        if (mode === 'revise' && revision) revisionFailed = true;
-        if (notes) notesFailed = true;
+        if (mode !== 'review' && revision) revisionFailed = true;
+        if (mode !== 'draft' && notes) notesFailed = true;
         refresh();
+        if (typeof error?.answer === 'string') { ui.raw.textContent = error.answer.slice(0, RAW_LIMIT); ui.rawBox.hidden = false; }
         const [key, suffix] = describeError(error);
         setStatus(key, true, suffix);
       } finally {
         clearTimeout(timer);
+        stage = '';
         setBusy(null);
       }
     }
     ui.review.onclick = () => runAction('review');
     ui.revise.onclick = () => runAction('revise');
+    ui.draft.onclick = () => runAction('draft');
 
     /* Limits fixed in the ported worker sources (local.js): Transformers.js generates at most 1,024 new
        tokens (its prompt limit of 2,048 is checked exactly in the worker); WebLLM at most 2,048 new tokens,
@@ -890,18 +1063,23 @@
       if (!cpu && (minOutput > 2048 || prompt + minOutput > 4096)) throw tooLong(prompt + minOutput, minOutput > 2048 && prompt + minOutput <= 4096 ? 2048 : 4096);
     }
 
-    // API providers go through fetch; browser-local providers through the worker runner. Never both.
-    // minOutput: tokens a complete answer needs (AiContract.outputTokens); omitted for the connection test.
-    // format: the enforced answer format, a JSON schema or for GGUF files a grammar.
-    function send(provider, endpoint, key, model, system, input, signal, format, minOutput) {
-      if (provider === 'gguf') return ggufRunner.request([{ role: 'system', content: system }, { role: 'user', content: input }], { grammar: format, signal, onStep: showStep, ...(minOutput ? { minOutput } : {}) });
+    /* Sends one question and returns the text of the answer. API providers go through fetch; browser-local providers
+       through the worker runner. Never both.
+       schema, grammar: the enforced answer format (the grammar is for GGUF files); maxTokens: what a complete answer
+       needs. Both are omitted for the connection test. */
+    async function send(connection, question, signal) {
+      const data = await request(connection, question, signal);
+      return Providers.responseText(data, isOnDevice(connection.provider) ? 'compatible' : connection.provider);
+    }
+    function request({ provider, endpoint, key, model }, { system, input, schema, grammar, maxTokens, temperature }, signal) {
+      if (provider === 'gguf') return ggufRunner.request([{ role: 'system', content: system }, { role: 'user', content: input }], { grammar, signal, onStep: showStep, ...(maxTokens ? { minOutput: maxTokens } : {}), ...(temperature === undefined ? {} : { temperature }) });
       if (isLocal(provider)) {
-        const request = Local.buildLocalRequest(provider, model, system, input);
-        if (minOutput) checkLocalFit(request, system + input, minOutput);
-        return runner.request(request, signal);
+        const local = Local.buildLocalRequest(provider, model, system, input);
+        if (maxTokens) checkLocalFit(local, system + input, maxTokens);
+        return runner.request(local, signal);
       }
-      const request = Providers.buildRequest(provider, endpoint, key, model, system, input, { schema: format });
-      return Providers.sendRequest(request, {
+      const api = Providers.buildRequest(provider, endpoint, key, model, system, input, { schema });
+      return Providers.sendRequest(api, {
         provider, signal, viaLocal: launcher, localToken: launcher ? root.BefundungstoolLocal.token : '',
         onRetry: ({ status, attempt, seconds }) => setStatus('Temporary provider failure. Retrying', false, ` ${attempt}/2 (HTTP ${status}, ${seconds} s)…`)
       });
@@ -915,9 +1093,7 @@
       setBusy(controller);
       setStatus(local ? 'Loading browser model and testing local generation…' : 'Testing connection (small billable request)…');
       try {
-        const { provider, endpoint, key, model } = connectionParts();
-        const data = await send(provider, endpoint, key, model, 'Return JSON only.', 'Return {"connected":true}.', controller.signal);
-        Providers.responseText(data, local ? 'compatible' : provider);
+        await send(connectionParts(), { system: 'Return JSON only.', input: 'Return {"connected":true}.' }, controller.signal);
         setStatus('Connection successful.');
       } catch (error) {
         const [key, suffix] = describeError(error);

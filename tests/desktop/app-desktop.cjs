@@ -56,7 +56,7 @@ const { configureAi } = require('../helpers/ui.cjs');
     console.log(`WebGPU adapter: ${adapter ? [adapter.info.vendor, adapter.info.architecture, adapter.isFallbackAdapter ? 'fallback' : 'hardware'].join(' / ') : 'none (' + (info.webgpu.error || 'no adapter') + ')'}; feature status webgpu=${info.featureStatus.webgpu}; threads=${info.hardwareConcurrency}`);
 
     // The AI panel recognises the launcher and sends the request through /api (Chromium's net.fetch upstream).
-    await configureAi(page, { provider: 'compatible', endpoint, key: 'sk-synthetic-desktop', model: 'synthetic-model' });
+    await configureAi(page, { provider: 'compatible', endpoint, key: 'sk-synthetic-desktop', model: 'synthetic-model', reviewPrompt: 'Eigene Prüfanweisung.' });
     await page.locator('#findings').fill('Synthetischer Befund für den Desktop-Test.');
     await page.locator('#aiReview').click();
     await page.waitForFunction(() => document.querySelector('#aiStatus').textContent.startsWith('Prüfung abgeschlossen'), null, { timeout: 30000 });

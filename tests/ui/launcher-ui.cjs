@@ -28,7 +28,7 @@ const { createServer } = require('../../server/local-server.cjs');
     assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'), './manifest.webmanifest');
     assert.equal((await page.request.get(base + 'manifest.webmanifest')).status(), 200);
 
-    await require('../helpers/ui.cjs').configureAi(page, { provider: 'openai', key: 'sk-synthetic-launcher', model: 'synthetic-model' });
+    await require('../helpers/ui.cjs').configureAi(page, { provider: 'openai', key: 'sk-synthetic-launcher', model: 'synthetic-model', reviewPrompt: 'Eigene Prüfanweisung.' });
     assert.equal(await page.locator('#aiDestination').textContent(), 'Befundziel: https://api.openai.com · über lokalen Starter');
     await page.locator('#findings').fill('Synthetischer Befund.');
     await page.locator('#aiReview').click();

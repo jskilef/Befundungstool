@@ -161,12 +161,12 @@
   /* Speed settings; measurements in docs/modules/local-models.md.
      - spec_type: a revision mostly repeats the report. When the last 4 tokens already occurred, the 8 that
        followed them are proposed and checked in one step. The model still decides on every token.
-     - n_parallel, cache_idle_slots: two prompts stay in memory, one for Review and one for Revise, so the
-       next request reads only what is new.
+     - n_parallel, cache_idle_slots: the instructions of all questions stay in memory (four for Review, one each
+       for Revise and the draft), so the next request reads only what is new. They share the context; a long report pushes them out.
      - n_ctx_checkpoints: such copies share the 4 GB of a WebAssembly instance with the model.
      - reasoning: "thinking" models otherwise write long notes to themselves first, which take minutes. */
   const LOAD = {
-    n_ctx: CONTEXT_TOKENS, n_parallel: 2, cache_idle_slots: false, n_ctx_checkpoints: 4, reasoning: false,
+    n_ctx: CONTEXT_TOKENS, n_parallel: 6, cache_idle_slots: false, n_ctx_checkpoints: 4, reasoning: false,
     spec_type: 'ngram-simple', spec_ngram_simple_size_n: 4, spec_ngram_simple_size_m: 8
   };
   // Tokens read per step. Small steps on the CPU end a cancelled request sooner, at the same speed.
@@ -387,7 +387,7 @@
 
     /* minOutput: tokens a complete answer needs (AiContract.outputTokens). If prompt + answer do not fit
        the context, nothing is generated: a cut-off answer would be useless and could look complete. */
-    async function request(messages, { grammar, signal, minOutput = 1024, onStep = () => {} } = {}) {
+    async function request(messages, { grammar, signal, minOutput = 1024, temperature = 0.2, onStep = () => {} } = {}) {
       if (busy) throw new Error('A browser model request is already running.');
       if (signal?.aborted) throw abortError();
       busy = true;
@@ -405,7 +405,7 @@
         if (room < minOutput) throw tooLong(prompt + minOutput);
         onProgress('Generating locally…');
         const response = await generate(instance, {
-          messages, max_tokens: Math.min(room, Math.max(4096, minOutput)), temperature: 0.2, abortSignal: signal, ...(grammar ? { grammar } : {})
+          messages, max_tokens: Math.min(room, Math.max(4096, minOutput)), temperature, abortSignal: signal, ...(grammar ? { grammar } : {})
         }, step => { if (started === generation) onStep(step); });
         if (signal?.aborted) throw abortError();
         if (started !== generation) throw new Error(SUPERSEDED);

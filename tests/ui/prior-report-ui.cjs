@@ -125,7 +125,7 @@ const PRIOR = `CT Thorax vom 12.03.2025\n\nBefund:\nRundherd im rechten Oberlapp
     await page.emulateMedia({ media: 'print' });
     assert(await page.locator('.prior-view').isHidden());
     await page.emulateMedia({ media: null });
-    await ui.configureAi(page, { provider: 'openai', key: 'synthetic-key', model: 'synthetic-model' });
+    await ui.configureAi(page, { provider: 'openai', key: 'synthetic-key', model: 'synthetic-model', reviewPrompt: 'Eigene Prüfanweisung.' });
     const sent = page.waitForResponse('https://api.openai.com/v1/chat/completions');
     await page.locator('#aiReview').click();
     await sent;

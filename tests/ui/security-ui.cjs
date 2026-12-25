@@ -108,7 +108,7 @@ const attack = () => new Promise(resolve => {
     await page.selectOption('#aiProvider', 'gguf');
     await page.locator('#aiGgufFile').setInputFiles(model);
     await page.waitForFunction(() => document.querySelector('#aiGgufStatus').textContent.startsWith('GGUF-Modell gewählt'));
-    await ui.closeSettings(page);
+    await ui.configureAi(page, { reviewPrompt: 'Eigene Prüfanweisung.' });
     await page.locator('#aiReview').click();
     await status('Prüfung abgeschlossen');
     assert.equal(await page.locator('#aiNotes .ai-issue').textContent(), 'wasmsynthetic wasm');

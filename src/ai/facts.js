@@ -23,7 +23,7 @@
 
   // Titles models like to repeat at the start of a section, besides its name in the report.
   const TITLES = {
-    indication: ['klinische angaben', 'klinische angabe', 'indikation', 'indication', 'clinical information'],
+    indication: ['klinische angaben', 'klinische angabe', 'klinische indikation', 'klinische fragestellung', 'fragestellung', 'indikation', 'indication', 'clinical information'],
     technique: ['technik', 'untersuchungstechnik', 'technique'],
     comparison: ['vergleich', 'voruntersuchung', 'voruntersuchungen', 'comparison'],
     findings: ['befund', 'befunde', 'findings'],
@@ -65,7 +65,7 @@
     [/(?<!\p{L})V\.?\s?a\.(?!\p{L})/gu, 'Verdacht auf '], [/(?<!\p{L})a\.\s?e\.(?!\p{L})/giu, 'am ehesten '], [/(?<!\p{L})D\.?D\.?(?!\p{L})/gu, 'Differentialdiagnose '],
     [/(?<!\p{L})Z(?:ust)?\.(?:\s?n\.)?(?!\p{L})/gu, 'Zustand nach '], [/(?<!\p{L})Pat\.(?!\p{L})/gu, 'Patient '], [/(?<!\p{L})o\.\s?B\.(?!\p{L})/giu, 'unauffällig '], [/(?<!\p{L})KM(?!\p{L})/gu, 'Kontrastmittel'],
     [/(?<!\p{L})i\.\s?v\.(?!\p{L})/giu, 'intravenös '], [/(?<!\p{L})LK(?!\p{L})/gu, 'Lymphknoten'], [/(?<!\p{L})RF(?!\p{L})/gu, 'Raumforderung'],
-    [/(?<!\p{L})WS(?!\p{L})/gu, 'Wirbelsäule'], [/(?<!\p{L})z\.\s?B\.(?!\p{L})/giu, 'zum Beispiel '], [/(?<!\p{L})Vgl\.?(?!\p{L})/gu, 'Vergleich '],
+    [/(?<!\p{L})WS(?!\p{L})/gu, 'Wirbelsäule'], [/(?<!\p{L})z\.\s?B\.(?!\p{L})/giu, 'zum Beispiel '], [/(?<!\p{L})Röntgenaufnahmen?(?!\p{L})/giu, 'Röntgen'], [/(?<!\p{L})Vgl\.?(?!\p{L})/gu, 'Vergleich '],
     [/(?<!\p{L})VKB(?!\p{L})/gu, 'vorderes Kreuzband'], [/(?<!\p{L})HKB(?!\p{L})/gu, 'hinteres Kreuzband'], [/(?<!\p{L})LAE(?!\p{L})/gu, 'Lungenarterienembolie'], [/(?<!\p{L})NNH(?!\p{L})/gu, 'Nasennebenhöhlen'],
     [/(?<!\p{L})HWK(?!\p{L})/gu, 'Halswirbelkörper '], [/(?<!\p{L})BWK(?!\p{L})/gu, 'Brustwirbelkörper '], [/(?<!\p{L})LWK(?!\p{L})/gu, 'Lendenwirbelkörper '], [/%-?ige[nmrs]?(?!\p{L})/gu, '%'],
     [/(?<!\p{L})Millimetern?(?!\p{L})/giu, 'mm'], [/(?<!\p{L})Zentimetern?(?!\p{L})/giu, 'cm'], [/(?<!\p{L})Millilitern?(?!\p{L})/giu, 'ml'],
@@ -80,8 +80,10 @@
   const SIDES = { right: W('rechts|rechte[nmrs]?|right', ''), left: W('links|linke[nmrs]?|left', ''), both: W('beidseit|beidseits|beid|bilateral|both') };
   // "rechtsseitig", "Rechtsherzbelastung": a side inside a word.
   const SIDE_PARTS = { right: W('rechtsseit|rechtslateral|rechtskonvex|rechtsventrik|rechtsherz'), left: W('linksseit|linkslateral|linkskonvex|linksventrik|linksherz') };
-  const NEGATED = W('kein(?:e[nmrs]?)?|nicht|ohne|weder|ausgeschlossen|ausschluss|(?:\\p{L}{3,})?frei(?:e[nmrs]?)?|fehlend\\p{L}*|fehl(?:en|t)|negativ|no|not|without|absent|excluded|free|neither|nor', '');
-  const NORMAL = W('unauffällig|unauffaellig|regelrecht|regelhaft|regulär|normal|altersentsprech|intakt|erhalten|offen|durchgängig|mittelständig|orthotop|zeitgerecht|unremarkable|intact|patent|preserved');
+  // "Lunge frei", but "freie Luft" is a finding.
+  const LOOSE = '(?!\\s+(?:\\p{L}+\\s+)?(?:Luft|Fl(?:ü|ue)ssigkeit|Gas|(?:Gelenkk|K)(?:ö|oe)rper|air|fluid|gas|bod(?:y|ies)))';
+  const NEGATED = W('kein(?:e[nmrs]?)?|nicht|ohne|weder|ausgeschlossen|ausschluss|(?:\\p{L}{3,})?frei(?:e[nmrs]?' + LOOSE + ')?|fehlend\\p{L}*|fehl(?:en|t)|negativ|no|not|without|absent|excluded|free' + LOOSE + '|neither|nor', '');
+  const NORMAL = W('unauffällig|unauffaellig|regelrecht|regelhaft|regulär|normal|altersentsprech|altersgemäß|signalgerecht|intakt|erhalten|offen|durchgängig|mittelständig|orthotop|zeitgerecht|unremarkable|intact|patent|preserved');
   const CERTAINTY = {
     possible: W('möglich|moeglich|möglicherweise|fraglich|frage|denkbar|eventuell|evtl|unklar|unsicher|possibl|questionable|uncertain|equivocal|may|might|could'),
     likely: W('wahrscheinlich|vermutlich|ehesten|likely|probabl'),
@@ -103,6 +105,9 @@
     ['(?:gering|diskret|minimal|leicht|klein|mild|slight|small)', '(?:hochgradig|höhergradig|ausgeprägt|deutlich|massiv|schwer|erheblich|(?<!(?:mm|cm|normal)\\s)groß|severe|marked|massive|(?<!(?:mm|cm)\\s)large)'], ['mittelgradig', '(?:geringgradig|hochgradig)'],
     ['frisch', 'alt', '(?:e[nmrs]?)?'], ['auffällig', 'unauffällig'], ['innen', 'außen'], ['median', 'paramedian'], ['komplett|vollständig', 'inkomplett|unvollständig'], ['einseitig', 'beidseitig']
   ].map(([a, b, end = '\\p{L}*']) => [W('(?:' + a + ')', end), W('(?:' + b + ')', end)]);
+
+  // A model wrote "p.a." out as "anteroposterior (p.a.)": the counterpart counts here even if the right word stands beside it.
+  const PROJECTIONS = [/(?<!\p{L})(?:p\.\s?a\.|PA(?!\p{L})|postero-?anterior|posterior-anterior)\p{L}*/iu, /(?<!\p{L})(?:a\.\s?p\.|AP(?!\p{L})|antero-?posterior|anterior-posterior)\p{L}*/iu];
 
   const NUMBER_WORDS = { zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
   const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12 };
@@ -143,13 +148,14 @@
   // Words without a clinical statement of their own: they come and go with every rephrasing.
   const NEUTRAL = new Set(('aber alle allem allen aller alles als also am an auch auf aus bei beim bereits bis bzw da dabei dabei damit dann daran das dass davon dazu dem den denen der deren des dessen die dies diese diesem diesen dieser dieses doch durch ein eine einem einen einer eines einmal entlang er erneut es etwa etwas für gegen gegenüber hat haben hier hierbei ihm ihr im in ins ist je jedoch jeweils kann können mit nach neben noch nun nur ob oder pro sehr sein seine seiner seit sich sie sind so sofern sowie sowohl teils über um und unter vom von vor war waren weiterhin weitere weiteren weiterer weiteres welche wenn werden wie wird wobei wurde wurden zeigen zeigt zu zudem zum zur zusätzlich zwischen ' +
     'and are as at been by for from has have in into is it its of on or that the their there these this to was were with which ' +
-    'abgrenzbar abgrenzen aktuell aktuelle angaben anhalt art aspekt auffindbar aufweisen aufweist ausdehnung befund befunde befindet befinden bereich besteht bestehen bezug breite darstellbar darstellen dargestellt darstellung deutlich durchmesser durchgeführt durchführung ebenfalls entsprechend entspricht ergibt ergeben erfolgt erfolgte erkennbar erkennen erscheint erscheinen findet finden folgt gabe gelegen gemessen gesamt gering geringe gesehen grenzen groß große großer großes größe größer größenbestimmung handelt hinblick höhe innerhalb insgesamt läsion läsionen projektion klein kleine kleiner kleinen kleines lage länge liegen liegend liegende liegt lokalisation lokalisiert lokalisierte maximal maximale messen messend messende messender messendes misst nachgewiesen nachweis nachweisbar nachweisbare nachweisbaren nachweisen patient patienten patientin präsentiert region seite seitig sichtbar sichtbare soweit stellt stelle struktur strukturen typisch untersuchung untersucht verabreicht verabreichung verwendet vorliegen vorliegend vorhanden weist zustand sonstige übrige übrigen restliche restlichen ' +
+    'strahlengang projektion abgrenzbar abgrenzen aktuell aktuelle angaben anhalt art aspekt auffindbar aufweisen aufweist ausdehnung befund befunde befindet befinden bereich besteht bestehen bezug breite darstellbar darstellen dargestellt darstellung deutlich durchmesser durchgeführt durchführung ebenfalls entsprechend entspricht ergibt ergeben erfolgt erfolgte erkennbar erkennen erscheint erscheinen findet finden folgt gabe gelegen gemessen gesamt gering geringe gesehen grenzen groß große großer großes größe größer größenbestimmung handelt hinblick höhe innerhalb insgesamt läsion läsionen projektion klein kleine kleiner kleinen kleines lage länge liegen liegend liegende liegt lokalisation lokalisiert lokalisierte maximal maximale messen messend messende messender messendes misst nachgewiesen nachweis nachweisbar nachweisbare nachweisbaren nachweisen patient patienten patientin präsentiert region seite seitig sichtbar sichtbare soweit stellt stelle struktur strukturen typisch untersuchung untersucht verabreicht verabreichung verwendet vorliegen vorliegend vorhanden weist zustand sonstige übrige übrigen restliche restlichen ' +
     'demonstrated evidence identified image measures measuring noted patient seen shows size visible visualized').split(' '));
 
   // Only German marks its nouns with a capital letter; in an English text every word with content counts.
   const ENGLISH = /(?<!\p{L})(?:the|of|with|no|is|are|and)(?!\p{L})/iu;
 
-  const plain = word => word.toLowerCase().replace(/ß/g, 'ss').replace(/ae/g, 'ä').replace(/oe/g, 'ö').replace(/ue/g, 'ü');
+  // "gross", "unauffaellig", but not "Pleuraerguss" and "Pleuraempyem"
+  const plain = word => word.toLowerCase().replace(/ß/g, 'ss').replace(/ae(?!rg|mpy)/g, 'ä').replace(/oe/g, 'ö').replace(/ue/g, 'ü');
   const stem = word => { const p = plain(word), s = p.replace(/(?:ären|ärer|äres|äre|är|aris|ungen|ung|ischen|ischer|isches|ische|isch|igen|iger|iges|ige|en|er|es|em|n|e|s)$/, ''); return s.length >= 4 || (s.length === 3 && p.length <= 4) ? s : p; };
   const NEUTRAL_STEMS = new Set([...NEUTRAL].map(stem));
   function distance(a, b, max) {
@@ -199,7 +205,8 @@
       if (s.endsWith(o)) return true;
       if (!s.startsWith(o)) return typo(o, s);
       const rest = s.slice(o.length).replace(/^(?:en|er|n|s|e)(?=\p{L}{4})/u, '');
-      return rest.length < 3 || NEUTRAL.has(rest) || NEUTRAL_STEMS.has(rest) || typo(o, s) || others.some(x => x.stem.length >= 3 && (rest.endsWith(x.stem) || x.stem.endsWith(rest)));
+      return rest.length < 3 || NEUTRAL.has(rest) || NEUTRAL_STEMS.has(rest) || typo(o, s) || others.some(x => (x.stem.length >= 3 && (rest.endsWith(x.stem) || x.stem.endsWith(rest)))
+        || (rest.length >= 6 && x.stem.startsWith(rest.slice(0, Math.max(6, rest.length - 2))) && !confusable(rest, x.stem))); // "Herz verbreitert", "Herzverbreiterung"
     });
   }
   /* "VCS" is "Vena cava superior", "LWK" is "Lendenwirbelkörper": abbreviations of one text that the other writes out,
@@ -307,6 +314,7 @@
     return a.some(c => c.words.some(w => { const x = of(a, w.stem), y = of(b, w.stem); return x && y && x !== y && w.stem !== x; }));
   }
 
+  const shown = n => (n.startsWith('date ') ? n.slice(5) : n.replace(/(\d)\.(\d)/, '$1,$2')); // of a number
   function compareGroup(g, whole, add) {
     const before = g.before.join(' '), after = g.after.join(' ');
     if (quote(before) === quote(after)) return;
@@ -315,8 +323,7 @@
 
     const [n1, n2] = full.map(t => [...new Set(numbers(t).map(n => n.value))]);
     const gone = n1.filter(n => !n2.includes(n)), fresh = n2.filter(n => !n1.includes(n));
-    const show = n => (n.startsWith('date ') ? n.slice(5) : n.replace(/(\d)\.(\d)/, '$1,$2'));
-    if (gone.length || fresh.length) add('number', gone.map(show).join(', '), fresh.map(show).join(', '));
+    if (gone.length || fresh.length) add('number', gone.map(shown).join(', '), fresh.map(shown).join(', '));
     else if (n1.length > 1 && swapped(...full, c => new Set(numbers(c).map(n => n.value)))) add('number', quote(before), quote(after), true);
 
     const [s1, s2] = full.map(sidesIn);
@@ -339,6 +346,7 @@
         add('other', word(m1, has[0] ? a : b), word(m2, has[0] ? b : a));
       }
     }
+    for (const [own, other] of [PROJECTIONS, [...PROJECTIONS].reverse()]) if (own.test(m1) && !other.test(m1) && other.test(m2)) add('other', own.exec(m1)[0], other.exec(m2)[0]);
     // One finding more, less or replaced inside a sentence that is otherwise the same.
     const [w1, w2] = full.map(contentWords), done = new Set([...spelledOut(before, whole.revised), ...spelledOut(after, whole.original)]);
     const only = (list, others, small = false) => list.filter((w, i) => (small || w.noun || whole.english) && !done.has(w.stem) && !covered(w, others) && list.findIndex(x => x.stem === w.stem) === i);
@@ -361,11 +369,19 @@
     if ((a > 0 || normal(before)) !== (b > 0 || normal(after))) return true;
     const list = t => /(?:^|\s)(?:oder|noch|und|sowie|bzw\.?|or|nor|and)\s/i.test(t);
     if (a && b && a !== b && !list(a < b ? before : after)) return true;
-    // A word that was denied in its own clause and no longer is, or the other way round.
-    const table = t => t.split(/[;:()\n.]|,|\s(?:aber|jedoch|but)\s|\s(?=(?:ohne|kein(?:e[nmrs]?)?|weder|no|without)\s)/i).map(c => ({ words: contentWords(c), no: NEGATED.test(c), open: !NEGATED.test(c) && /(?:^|\s)(?:oder|noch|sowie|und|or|nor)\s/i.test(c) }));
+    return a !== b && deniedOtherwise(before, after);
+  }
+  // A word that was denied in its own clause and no longer is, or the other way round.
+  // "Lunge ohne Infiltrat" is one statement about an organ, "Divertikulose ohne Entzündung" names a finding first.
+  const ORGAN = W('Lung(?:en?)?|Leber|Milz|Nieren?|Nebennieren?|Pankreas|Gallenblase|Gallenwege|Harnblase|Harnleiter|Magen|Dünndarm|Kolon|Darm|Schilddrüse|Prostata|Uterus|Herz|Mediastinum|Aorta|Arterien?|Venen?|Gefäße|Karotis|ACI|ACC|Hirnparenchym|Parenchym|Skelett|Weichteile|lungs?|liver|spleen|kidneys?|pancreas|gallbladder|heart|mediastinum|arter(?:y|ies)|veins?|bowel|thyroid|brain', '');
+  const bareOrgan = c => /\p{L}/u.test(c) && !/\d/.test(c) && contentWords(c).every(w => ORGAN.test(w.text)) && ORGAN.test(c);
+  const denialClauses = text => text.split(/[;:()\n.]|,|\s(?:aber|jedoch|but)\s|\s(?=(?:ohne|kein(?:e[nmrs]?)?|weder|no|without)\s)/i)
+    .reduce((list, c) => { if (/^\s*(?:ohne|kein|weder|no|without)/i.test(c) && list.length && bareOrgan(list.at(-1))) list[list.length - 1] += ' ' + c; else list.push(c); return list; }, []);
+  function deniedOtherwise(before, after) {
+    const table = t => denialClauses(t).map(c => ({ words: contentWords(c), no: NEGATED.test(c), open: !NEGATED.test(c) && /(?:^|\s)(?:oder|noch|sowie|und|or|nor)\s/i.test(c) }));
     const x = table(before), y = table(after);
     const status = (rows, word) => { const hits = rows.filter(c => c.words.some(w => w.stem === word)); return hits.length === 1 && !hits[0].open ? hits[0].no : null; };
-    return a !== b && x.some(c => c.words.some(w => { const s = status(x, w.stem), u = status(y, w.stem); return s !== null && u !== null && s !== u; }));
+    return x.some(c => c.words.some(w => { const s = status(x, w.stem), u = status(y, w.stem); return s !== null && u !== null && s !== u; }));
   }
 
   function changes(original, revised) {
@@ -390,18 +406,81 @@
     return list;
   }
 
+  /* ---- A line of a drafted impression against the sentences of the findings it rests on (draft.js) ---- */
+
+  // "53 mm" may become "5,3 cm" or "5 cm", but not "54 mm".
+  function sameAmount(source, line) {
+    if (source === line) return true;
+    const read = value => /^(\d+(?:\.(\d+))?) (mm|cm)$/.exec(value), a = read(source), b = read(line);
+    if (!a || !b) return false;
+    const value = Number(a[1]) * (a[3] === b[3] ? 1 : a[3] === 'cm' ? 10 : 0.1), decimals = (b[2] || '').length;
+    return (a[3] !== b[3] || (a[2] || '').length > decimals) && Math.abs(value - Number(b[1])) <= 0.5 / 10 ** decimals + 1e-9;
+  }
+
+  /* What the line says and its sentences do not: [{ kind, before, after }], kinds as in `changes`; says: true if the line is
+     the one that excludes something or is unsure about it. Shortening is wanted, so nothing is said about what is missing.
+     elsewhere: the word stands in another sentence of the report ("ZVK 4 cm oberhalb der Carina" for the tube), added: nowhere.
+     diagnosis: a new word that says what it is ("Karzinom" for a mass). What a line excludes may come from the question
+     ("Kein Nachweis einer Pneumonie"). */
+  const DIAGNOSIS = /karzinom|sarkom|lymphom|melanom|gliom|blastom|meningeom|schwannom|adenom|metasta|malign|tumor|neoplas|pneumoni|emboli|thrombos|infarkt|infarct|abszess|abscess|itis$|zirrho|cirrho|tuberkul|tubercul|ischämi|ischemi|carcinom|sarcom|lymphoma|perforation|ileus/i;
+  function unsupported(line, sources, { report = '', question = '' } = {}) {
+    const read = text => expand(text).replace(NO_SIGN, '$1 ').replace(new RegExp(NOT_EXCLUDED, 'giu'), ' fraglich ');
+    const out = read(line), all = sources.map(read), source = all.join('\n'), list = [];
+    const add = (kind, before, after, more = {}) => list.push({ kind, before, after, ...more });
+    const words = contentWords(out);
+    // Only sentences that speak of the same thing decide whether something is there, excluded or doubtful.
+    const about = all.filter(s => share(contentWords(s), words) > 0), related = about.length ? about : all;
+    const quoted = related.map(s => quote(sources[all.indexOf(s)])).join(' ');
+
+    const values = numbers(source).map(n => n.value), fresh = [...new Set(numbers(out).map(n => n.value))].filter(n => !values.some(v => sameAmount(v, n)));
+    if (fresh.length) add('number', '', fresh.map(shown).join(', '));
+    else if (values.length > 1 && swapped(source, out, c => new Set(numbers(c).map(n => n.value)))) add('number', quoted, quote(line), { swapped: true });
+
+    const [s1, s2] = [sidesIn(source), sidesIn(out)], single = SIDES.right.test(source) || SIDES.left.test(source);
+    if ([...s2].some(s => !s1.has(s)) || (s2.size === 1 && s1.size === 2 && !single)) add('side', [...s1].join('+'), [...s2].join('+'));
+    else if (!list.some(m => m.swapped) && s1.size > 1 && swapped(source, out, sidesIn)) add('side', quoted, quote(line), { swapped: true });
+
+    // "Fraktur BWK 8 ohne Hinterkantenbeteiligung" describes a fracture; "Pankreas regelrecht" describes nothing there.
+    const denies = t => NEGATED.test(t) || NORMAL.test(t), clauses = denialClauses(source).filter(c => contentWords(c).length || denies(c));
+    const near = clauses.filter(c => share(contentWords(c), words) > 0);
+    const absent = denies(out) ? !related.some(denies) : clauses.length > 0 && (near.length ? near : clauses).every(denies);
+    if (absent || deniedOtherwise(source, out)) add('negation', quoted, quote(line), { says: denies(out) });
+
+    const uncertain = t => /\?/.test(t) || Object.values(CERTAINTY).some(c => c.test(t));
+    if (uncertain(out) ? !all.some(uncertain) : related.length && related.every(uncertain)) add('certainty', quoted, quote(line), { says: uncertain(out) });
+    for (const [a, b] of OPPOSITES) {
+      const pair = a.test(source) && !b.test(source) && b.test(out) && !a.test(out) ? [a, b] : b.test(source) && !a.test(source) && a.test(out) && !b.test(out) ? [b, a] : null;
+      if (pair) add('other', pair[0].exec(source)[0], pair[1].exec(out)[0]);
+    }
+    const stands = known => { const others = contentWords(expand(known)), done = spelledOut(line, known); return w => done.has(w.stem) || covered(w, others); };
+    const here = stands(sources.join('\n')), asked = stands(question), written = contentWords(expand(report)), anywhere = w => written.some(o => o.stem === w.stem || inflected(o, w));
+    const excluded = new Set(denialClauses(out).filter(denies).flatMap(contentWords).map(w => w.stem));
+    const news = words.filter((w, i) => !here(w) && !(excluded.has(w.stem) && asked(w)) && !list.some(m => m.kind === 'other' && m.after.includes(w.text)) && words.findIndex(x => x.stem === w.stem) === i);
+    const kindOf = w => (DIAGNOSIS.test(w.text) && !excluded.has(w.stem) ? 'diagnosis' : anywhere(w) ? 'elsewhere' : 'added');
+    for (const [kind, some] of ['diagnosis', 'elsewhere', 'added'].map(k => [k, news.filter(w => kindOf(w) === k)])) if (some.length) add(kind, '', some.map(w => w.text).join(', '));
+    return list;
+  }
+  /* Does the text describe something abnormal that no line mentions? A line that only names the same structure ("AFS links
+     mit Plaques" for "AFS rechts verschlossen") does not mention it. */
+  function leftOut(sentence, lines) {
+    // "Oberbauch: …" is a heading, "Leber, Milz und Pankreas regelrecht" one statement.
+    const text = expand(sentence).replace(/^[^:.;,]{2,50}:\s+/, '').replace(/(?:\p{L}+,\s+)+(?=\p{L}+\s+(?:und|sowie|and)\s[^,;]*$)/u, list => (NORMAL.test(sentence) ? list.replace(/,/g, '') : list));
+    const abnormal = denialClauses(text).filter(c => !NEGATED.test(c) && !NORMAL.test(c)).flatMap(contentWords);
+    return (abnormal.some(w => w.noun) || abnormal.length > 1) && !lines.some(line => share(abnormal, contentWords(expand(line))) > 0.5);
+  }
+
   /* The user may edit a suggestion before applying it. What they set themselves is their decision; what the model
      changed stays in the list even if they edited the same sentence. Returns the changes of now that go back to model. */
   function byModel(model, now) {
     const overlap = (a, b) => a === b || (a && b && (a.includes(b) || b.includes(a)));
     return now.filter(c => model.some(m => {
       if (c.kind !== m.kind) return false;
-      if (c.kind === 'added') return overlap(c.after, m.after) || share(contentWords(m.after), contentWords(c.after)) > 0;
+      if (['added', 'elsewhere', 'diagnosis'].includes(c.kind)) return overlap(c.after, m.after) || share(contentWords(m.after), contentWords(c.after)) > 0;
       if (!overlap(c.before, m.before)) return false;
       if (c.swapped || m.swapped || c.kind === 'negation' || c.kind === 'certainty' || c.kind === 'missing' || !m.after) return true;
       return c.after.split(', ').some(value => m.after.split(', ').includes(value));
     }));
   }
 
-  return { tidy, changes, byModel, numbers, groups };
+  return { tidy, changes, unsupported, leftOut, byModel, numbers, groups };
 });

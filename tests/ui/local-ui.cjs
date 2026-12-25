@@ -72,7 +72,7 @@ function makeFolder(name, files) {
     assert.equal(await page.inputValue('#aiLocalModel'), 'onnx-community/Qwen3-0.6B-ONNX');
     assert.equal(await page.locator('#aiDestination').textContent(), 'Befundverarbeitung: auf diesem Gerät · CPU / WASM');
     assert.equal(await page.locator('#aiModelDownload').getAttribute('href'), 'https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/tree/' + PINNED['onnx-community/Qwen3-0.6B-ONNX'].revision);
-    await ui.closeSettings(page);
+    await ui.configureAi(page, { reviewPrompt: 'Eigene Prüfanweisung.' });
     assert.equal(await page.locator('#aiChip').textContent(), 'KI: auf diesem Gerät');
 
     // Preset CPU model: real worker, synthetic runtime, per-section result.

@@ -506,6 +506,7 @@ aiPanel=AiPanel.mount({actions:$('aiActionsHost'),banner:$('aiBannerHost'),setti
   // Inline suggestions and notes live at the end of each report section.
   sectionHost:id=>{const section=$(id).closest('.section');let host=section.querySelector(':scope > .ai-inline');if(!host){host=document.createElement('div');host.className='ai-inline';section.append(host)}return host},
   focusSection:(id,{scrollOnly=false}={})=>{const el=$(id);if(!el)return;el.closest('.section').scrollIntoView({block:'center'});if(!scrollOnly)el.focus({preventScroll:true})},
+  show:({sectionId,start,end})=>CheckPanel.reveal($(sectionId),start,end),
   setNotesCount:n=>{$('notesCount').hidden=!n;$('notesCount').textContent=n?String(n):''},
   openSettings,openUnlock,vaultState
 });

@@ -48,7 +48,7 @@ const completion = content => ({ choices: [{ finish_reason: 'stop', message: { c
       await page.locator('#templateForm button.primary').click();
     }
 
-    await ui.configureAi(page, { provider: 'openai', key: 'sk-synthetic-sections', model: 'synthetic-model' });
+    await ui.configureAi(page, { provider: 'openai', key: 'sk-synthetic-sections', model: 'synthetic-model', reviewPrompt: 'Eigene Prüfanweisung.' });
     await page.selectOption('#template', 'combined');
     await page.locator('#indication').fill('Synthetische Fragestellung mit Patientenangaben.');
     await page.locator('#technique').fill('Synthetische Technik.');
