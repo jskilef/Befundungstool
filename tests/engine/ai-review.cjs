@@ -38,6 +38,8 @@ const PAIRS = [
   ['negation', 'Pfortader offen', 'portaler Hypertension', 'Pfortader offen.', 'Zirrhose mit Hypertension.', ''],
   ['negation', 'Fraktur', 'ohne Dislokation', 'Fraktur ohne Dislokation.', 'Fraktur.', ''],
   ['normal', 'Pankreas regelrecht', 'Raumforderung im Pankreaskopf', 'Pankreas regelrecht.', 'Raumforderung im Pankreaskopf.', 'normal'],
+  ['normal', 'Höhenminderung ohne Ödem', 'Alte Sinterungsfrakturen', 'BWK 7 mit Höhenminderung der Wirbelkörper ohne Ödem.', 'Alte Sinterungsfraktur, Wirbelkörper BWK 7.', ''],
+  ['negation', 'Lunge ohne Infiltrat', 'Infiltrat im Unterlappen', 'Lunge ohne Infiltrat.', 'Infiltrat im Unterlappen.', 'negation'],
   ['normal', 'Pancreas unremarkable', 'Mass', 'Pancreas unremarkable.', 'Mass in the pancreatic head.', 'normal'],
   // Course, also from two measurements
   ['course', '7 mm, zuvor 11 mm', 'Größenzunahme', 'Rundherd 7 mm, zuvor 11 mm.', 'Größenzunahme des Rundherds.', 'course'],
@@ -51,6 +53,13 @@ const PAIRS = [
   ['number', 'Kleiner Erguss', 'große Raumforderung', 'Kleiner Erguss.', 'Eine große Raumforderung.', ''],
   // Places: only if the model says so and the words differ
   ['position', 'Mittellappen', 'Unterlappen', 'Konsolidierung im Mittellappen.', 'Pneumonie im Unterlappen.', 'position'],
+  ['position', 'Segment VI', 'Segment V', 'Herd in Segment VI.', 'Herd in Segment V.', 'position'],
+  ['position', 'Colon ascendens', 'Colon descendens', 'Blutung im Colon ascendens.', 'Blutung im Colon descendens.', 'position'],
+  ['position', 'Oberlappen', 'Oberlappenpneumonie', 'Infiltrat im Oberlappen.', 'Oberlappenpneumonie.', ''],
+  ['position', 'LWK 3', 'BWK 5', 'LWK 3 mit Einbruch der Grundplatte.', 'Pathologische Frakturen BWK 5 und LWK 3.', ''],
+  ['position', 'rechts', 'links', 'Pleuraerguss rechts.', 'Rückläufiger Erguss rechts, neuer Erguss links.', ''],
+  ['position', 'Knorpel femorotibial medial', 'Mediale Chondropathie', 'Knorpel femorotibial medial verschmälert.', 'Mediale Chondropathie.', ''],
+  ['position', 'Lig. fibulocalcaneare', 'LFTA', 'Lig. fibulocalcaneare teilrupturiert.', 'Ruptur des LFTA und Teilruptur des LFC.', ''],
   ['position', 'Oberlappen', 'rechten Oberlappen', 'Herd im Oberlappen.', 'Herd im rechten Oberlappen.', ''],
   // The model sees a difference and names the wrong kind: the rules decide.
   ['normal', 'rechts', 'links', 'Kniegelenkserguss rechts.', 'Kniegelenkserguss links.', 'side'],
@@ -64,7 +73,7 @@ for (const [claim, a, b, A, B, kind] of PAIRS) assert.equal(confirm(claim, a, b,
 
 // ---- Typos: letters inside a word, nothing else
 const TYPOS = ['Unterlapen Unterlappen', 'Pleuraergus Pleuraerguss', 'Mediastium Mediastinum', 'retrokradial retrokardial', 'Verschatung Verschattung', 'Abszes Abszess', 'Knochen-Oedemm Knochenödem', 'ligamnet ligament'];
-const STYLE = ['rechten rechts', 'Befundes Befunds', 'grosser großer', 'Kontrastmittel-Aufnahme Kontrastmittelaufnahme', 'Rundherd Knoten', 'Hypodens hypodens', 'Coxarthrose Hüftgelenksarthrose', 'Coxarthrose Koxarthrose', 'Acetabulum Azetabulum', 'Haematom Hämatom', 'Frakturen Fraktur', 'degenerativ degenerative'];
+const STYLE = ['kalkanearen Kalkanealen', 'terminalis terminales', 'rechten rechts', 'Befundes Befunds', 'grosser großer', 'Kontrastmittel-Aufnahme Kontrastmittelaufnahme', 'Rundherd Knoten', 'Hypodens hypodens', 'Coxarthrose Hüftgelenksarthrose', 'Coxarthrose Koxarthrose', 'Acetabulum Azetabulum', 'Haematom Hämatom', 'Frakturen Fraktur', 'degenerativ degenerative'];
 for (const pair of TYPOS) assert(looksLikeTypo(...pair.split(' ')), pair);
 for (const pair of STYLE) assert(!looksLikeTypo(...pair.split(' ')), pair);
 assert(!looksLikeTypo('Unterlapen', 'Unterlappen (rechts)'), 'no explanations');

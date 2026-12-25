@@ -68,6 +68,22 @@
     return (plain(a).match(/\p{L}{5,}/gu) || []).some(w => Array.from({ length: w.length - 4 }, (_, i) => w.slice(i, i + 5)).some(part => other.includes(part)));
   }
 
+  // Is this place in the sentence? "Oberlappen" in "Oberlappenpneumonie", but not "Segment V" in "Segment VI".
+  function names(sentence, place) {
+    const s = plain(sentence), p = plain(place), open = /\p{L}{4,}$/u.test(p);
+    for (let at = s.indexOf(p); at >= 0; at = s.indexOf(p, at + 1)) if (open || !/[\p{L}\d]/u.test(s[at + p.length] || '')) return true;
+    return false;
+  }
+  // "LFTA" next to a written-out name: no rule can tell whether both mean the same place.
+  const abbreviation = s => /^[A-ZÄÖÜ]{2,6}$/.test(s.trim());
+  const DIRECTIONS = ['medial', 'lateral', 'ventral', 'dorsal', 'kranial', 'kaudal', 'apikal', 'basal', 'proximal', 'distal'].map(w => new RegExp('(?<!\\p{L})' + w, 'iu'));
+
+  // What a sentence excludes: "Höhenminderung ohne Ödem" excludes the edema only.
+  function excluded(text) {
+    const at = text.search(/(?<!\p{L})(?:ohne|kein\p{L}*|without|no)(?!\p{L})/iu);
+    return at > 0 && !NORMAL.test(text.slice(0, at)) ? text.slice(at) : text;
+  }
+
   // Does this kind of difference exist between the statements a and b (from the sentences A and B)?
   const HOLDS = {
     // "Erguss rechts, neuer Erguss links" fits both sides.
@@ -83,7 +99,8 @@
     },
     // One excludes, the sentence that describes something excludes nothing itself, and both speak of the same thing.
     negation(a, b, A, B) {
-      return NORMAL.test(a) !== NORMAL.test(b) && !NORMAL.test(NORMAL.test(a) ? B : A) && related(A, B);
+      const [no, yes] = NORMAL.test(a) ? [A, B] : [B, A];
+      return NORMAL.test(a) !== NORMAL.test(b) && !NORMAL.test(yes) && related(excluded(no), yes);
     },
     course(a, b, A, B) {
       const x = course(a) ?? course(A), y = course(b) ?? course(B);
@@ -94,9 +111,11 @@
       const opposite = (x, y) => SMALL.test(x) && !LARGE.test(x) && LARGE.test(y) && !SMALL.test(y);
       return (opposite(a, b) || opposite(b, a)) && related(a, b);
     },
-    position(a, b) {
-      const x = plain(a), y = plain(b);
-      return !x.includes(y) && !y.includes(x) && !(NORMAL.test(a) && NORMAL.test(b));
+    // Silent if the place of one sentence also stands somewhere in the other one ("LWK 3" in "BWK 5 und LWK 3").
+    position(a, b, A = a, B = b) {
+      if (abbreviation(a) !== abbreviation(b) || (NORMAL.test(a) && NORMAL.test(b))) return false;
+      const shared = DIRECTIONS.some(d => d.test(a) && d.test(b));
+      return !shared && !names(B, a) && !names(A, b);
     }
   };
   HOLDS.normal = HOLDS.negation;
@@ -128,7 +147,9 @@
      is doubled or should be ("Ergus"). Other hyphens, capitals or spellings of the same word ("ss", "ae", "Coxarthrose")
      are style, and more letters are another word. */
   function looksLikeTypo(wrong, right) {
-    if (!/^[\p{L}-]+$/u.test(right)) return false;
+    // "kalkanearen" -> "Kalkaneal…" is an adjective turned into a noun, "terminalis" -> "terminales" a Latin ending.
+    if (!/^[\p{L}-]+$/u.test(right) || /^\p{Lu}/u.test(wrong) !== /^\p{Lu}/u.test(right)) return false;
+    if (/[aeiu]s$/.test(wrong) && /[aeiu]s$/.test(right) && wrong.slice(0, -2) === right.slice(0, -2)) return false;
     const spelled = { ß: 'ss', ä: 'ae', ö: 'oe', ü: 'ue', c: 'k', z: 'k', '-': '' };
     const letters = w => w.toLowerCase().replace(/[ßäöücz-]/g, x => spelled[x]);
     const a = letters(wrong), b = letters(right);
