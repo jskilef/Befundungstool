@@ -19,7 +19,8 @@ async function setSetting(page, selector, value) {
 }
 
 // Fills the AI connection form in the settings sheet, then closes it.
-async function configureAi(page, { provider, key, model, endpoint, reportLanguage, localModel } = {}) {
+// reviewPrompt: own instructions make Review a single request instead of many small questions.
+async function configureAi(page, { provider, key, model, endpoint, reportLanguage, localModel, reviewPrompt } = {}) {
   await openSettings(page, 'ai');
   if (provider) await page.selectOption('#aiProvider', provider);
   if (endpoint !== undefined) await page.locator('#aiEndpoint').fill(endpoint);
@@ -27,6 +28,10 @@ async function configureAi(page, { provider, key, model, endpoint, reportLanguag
   if (model !== undefined) await page.locator('#aiModel').fill(model);
   if (localModel) await page.selectOption('#aiLocalModel', localModel);
   if (reportLanguage) await page.selectOption('#aiReportLanguage', reportLanguage);
+  if (reviewPrompt !== undefined) {
+    await page.locator('#aiAdvanced').evaluate(details => { details.open = true; });
+    await page.locator('#aiReviewPrompt').fill(reviewPrompt);
+  }
   await closeSettings(page);
 }
 

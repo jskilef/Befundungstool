@@ -13,14 +13,14 @@ A request has two parts: the model **reads** the prompt (instructions, template,
 | wllama 4.1.0 instead of 3.8.1 | `src/core/runtime.js` | faster calculation routines (WebAssembly relaxed SIMD, 32-bit addresses) |
 | Threads: all of up to 4 logical cores, otherwise half | `threadCount` in `src/core/runtime.js`; also for the Transformers.js CPU worker | wllama alone always takes half, the Transformers.js worker used one |
 | The chosen file is loaded at once and reads the fixed instructions | `prepare` | the first request reads only the report |
-| Two prompts stay in memory (Review, Revise) | `LOAD.n_parallel`, `cache_idle_slots` | later requests read only the report as well |
+| Six prompts stay in memory (Revise, the four questions of *Prüfen*, the draft of the impression) | `LOAD.n_parallel`, `cache_idle_slots` | later requests read only the report as well |
 | Passages of the report are reused | `LOAD.spec_type` | a revision mostly repeats the report: if the last 4 tokens occurred before, the 8 that followed are proposed and checked in one step |
 | Compact answer | `AiContract.responseGrammar` | the JSON schema leaves indentation to the model, which can double the answer |
 | No thinking phase | `LOAD.reasoning` | "thinking" models otherwise write long notes to themselves first |
 
 The reuse of passages does not change what the model says: every token is still chosen by the model.
 
-`prepare` sends the instructions, the report language and the template name and style notes, up to the point where the report begins. It never contains report text. If a request arrives meanwhile, it waits for its own instructions; those for the other action are dropped.
+`prepare` sends the instructions of every action, for *Überarbeiten* also the report language and the template name and style notes, up to the point where the report begins. It never contains report text. If a request arrives meanwhile, it waits for its own instructions; those for the other action are dropped.
 
 ### Gemma
 

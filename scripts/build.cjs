@@ -47,7 +47,7 @@ const slots = {
     'src/builders/persistence.js', 'src/builders/ui.js'
   ]),
   SETTINGS_SCRIPTS: () => scripts(['src/settings/config.js', 'src/settings/crypto.js', 'src/settings/vault.js', 'src/settings/unified.js']),
-  AI_SCRIPTS: () => scripts(['src/core/runtime.js', 'src/ai/diff.js', 'src/ai/facts.js', 'src/ai/providers.js', 'src/ai/contract.js', 'src/ai/local.js', 'src/ai/gguf.js', 'src/ai/panel.js']),
+  AI_SCRIPTS: () => scripts(['src/core/runtime.js', 'src/ai/diff.js', 'src/ai/facts.js', 'src/ai/providers.js', 'src/ai/contract.js', 'src/ai/review.js', 'src/ai/draft.js', 'src/ai/local.js', 'src/ai/gguf.js', 'src/ai/panel.js']),
   SPEECH_SCRIPTS: () => scripts(['src/speech/text.js', 'src/speech/capture.js', 'src/speech/whisper.js', 'src/speech/panel.js']),
   CHECK_SCRIPTS: () => scripts(['src/core/report-check.js', 'src/core/report-text.js', 'src/core/measurements.js', 'src/core/consistency.js', 'src/core/check-panel.js']),
   PRIOR_SCRIPTS: () => scripts(['src/core/prior-report.js']),

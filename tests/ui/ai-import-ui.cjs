@@ -7,11 +7,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ui = require('../helpers/ui.cjs');
 const { saveConfiguration } = require('../helpers/config-file.cjs');
+const { reviewAnswer } = require('../helpers/review-model.cjs');
 
 const html = fs.readFileSync(path.join(__dirname, '../../dist/befundungstool.html'), 'utf8');
 const OPENAI = 'https://api.openai.com/v1/chat/completions';
 const OTHER = 'https://unknown-server.example.test/v1';
-const completion = { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ issues: [], changes: [] }) } }] };
+const completion = ({ messages: [system, user] }) => {
+  const [, content] = reviewAnswer({ system: system.content, input: user.content });
+  return JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content } }] });
+};
 
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.BT_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
@@ -23,7 +27,7 @@ const completion = { choices: [{ finish_reason: 'stop', message: { content: JSON
       if (url.startsWith('https://befundungstool.test/')) return route.fulfill({ contentType: 'text/html', body: html });
       calls.push(url);
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type', 'Access-Control-Allow-Methods': 'POST' } });
-      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(completion) });
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: completion(route.request().postDataJSON()) });
     });
     const page = await context.newPage();
     page.on('pageerror', e => errors.push(e.message));

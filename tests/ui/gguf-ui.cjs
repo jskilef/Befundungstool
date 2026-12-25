@@ -20,9 +20,9 @@ export class Wllama {
     const { onData, abortSignal, ...plain } = options;
     window.__wllama[onData ? 'chats' : 'prepared'].push(plain);
     if (!onData) return;
-    const findings = JSON.parse(options.messages[1].content).sections.find(s => s.id === 'findings');
-    const revise = options.grammar.includes('sections');
-    const text = JSON.stringify({ ...(revise ? { sections: [{ id: 'findings', text: findings.text.replace('gross', 'groß') }] } : {}), issues: [], changes: [] });
+    const input = options.messages[1].content;
+    const revise = () => ({ sections: [{ id: 'findings', text: JSON.parse(input).sections.find(s => s.id === 'findings').text.replace('gross', 'groß') }], issues: [], changes: [] });
+    const text = JSON.stringify(input.startsWith('{') ? revise() : { typos: [] });
     const piece = (content, finish_reason, predicted_n) => onData({ choices: [{ delta: { content }, finish_reason }], timings: { predicted_n, predicted_per_second: 11.6 } });
     onData({ choices: [], prompt_progress: { total: 500, cache: 300, processed: 350 } });
     if (window.__hold) await window.__hold('read');
@@ -79,13 +79,15 @@ const html = runtime.expecting(fs.readFileSync(path.join(__dirname, '../../dist/
     await page.locator('#aiGgufFile').setInputFiles(modelPath);
     await page.waitForFunction(() => document.querySelector('#aiGgufStatus').textContent.startsWith('GGUF-Modell gewählt'));
     assert.match(await page.locator('#aiGgufStatus').textContent(), /radgen-synthetic-Q4_K_M\.gguf · 0\.0 GB · mistral3$/);
-    // The chosen model is loaded at once and reads both instructions up to the report, without report text.
+    // The chosen model is loaded at once and reads all instructions up to the report, without report text: Revise,
+    // the four questions of Review and the draft of the impression.
     await page.waitForFunction(() => document.querySelector('#aiGgufProgress').textContent === 'Browser-Modell bereit. (CPU)');
     const prepared = await page.evaluate(() => window.__wllama.prepared);
-    assert.equal(prepared.length, 2);
-    for (const { messages, max_tokens } of prepared) {
+    assert.equal(prepared.length, 6);
+    for (const [i, { messages, max_tokens }] of prepared.entries()) {
       assert.equal(max_tokens, 1);
-      assert.match(messages[1].content, /^\{"language":.*"template":\{.*\},"sections":\[$/);
+      if (i) assert.equal(messages[1].content, '');
+      else assert.match(messages[1].content, /^\{"language":.*"template":\{.*\},"sections":\[$/);
       assert(!JSON.stringify(messages).includes('Herz normal gross'), 'no report text');
     }
     await ui.closeSettings(page);
@@ -112,7 +114,7 @@ const html = runtime.expecting(fs.readFileSync(path.join(__dirname, '../../dist/
     assert(!/^section1 ::=/m.test(state.chats[0].grammar));
     for (const { messages } of prepared) {
       const same = messages[0].content === state.chats[0].messages[0].content;
-      assert.equal(same, messages === prepared[1].messages, 'one instruction for each action');
+      assert.equal(same, messages === prepared[0].messages, 'one instruction for each action');
       if (same) assert(state.chats[0].messages[1].content.startsWith(messages[1].content), 'the request continues exactly what was prepared');
     }
     assert.deepEqual(JSON.parse(state.chats[0].messages[1].content).sections.map(s => s.id), ['findings']);
@@ -134,6 +136,10 @@ const html = runtime.expecting(fs.readFileSync(path.join(__dirname, '../../dist/
     await page.locator('#aiReview').click();
     await waitStatus('Prüfung abgeschlossen');
     assert.equal((await page.evaluate(() => window.__wllama.loads.length)), 1);
+    const question = (await page.evaluate(() => window.__wllama.chats)).at(-1);
+    assert(prepared.slice(1).some(p => p.messages[0].content === question.messages[0].content), 'Review asks with instructions the model has read');
+    assert.match(question.grammar, /^word ::= "normal"$/m, 'only words of the report can be named');
+    assert.equal(question.temperature, 0);
     await ui.openSettings(page, 'ai');
     await page.locator('#aiGgufUnload').click();
     assert.equal(await page.locator('#aiGgufProgress').textContent(), 'Browser-Modell entladen.');

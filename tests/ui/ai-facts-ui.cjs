@@ -31,7 +31,7 @@ const IMPRESSION = 'Rundherd im linken Oberlappen.';
     await page.selectOption('#aiProvider', 'openai');
     await page.locator('#aiKey').fill('sk-synthetic-facts');
     await page.locator('#aiModel').fill('synthetic-model');
-    await ui.closeSettings(page);
+    await ui.configureAi(page, { reviewPrompt: 'Eigene Prüfanweisung.' });
     const run = async (button, reply) => {
       answer = { issues: [], changes: [], ...reply };
       const before = sent.length;
